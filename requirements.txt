@@ -1,14 +1,29 @@
-# OmniPost - Dependencies
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-python-multipart>=0.0.9
-jinja2>=3.1.3
-python-dotenv>=1.0.1
-requests>=2.31.0
-google-api-python-client>=2.122.0
-google-auth-oauthlib>=1.2.0
-google-auth-httplib2>=0.2.0
-aiofiles>=23.2.1
-pydantic-settings>=2.2.1
-httpx>=0.27.0
-apscheduler>=3.10.4
+# ==============================================================================
+# OmniPost - Complete Python Dependencies & Requirements
+# ==============================================================================
+# To install all dependencies in your virtual environment:
+# pip install -r requirements.txt
+# ==============================================================================
+
+# Web Framework & Server
+fastapi>=0.110.0            # High-performance async REST API and Web backend
+uvicorn[standard]>=0.28.0   # Lightning-fast ASGI web server with auto-reload
+python-multipart>=0.0.9     # Form data & multipart file streaming (for video uploads)
+jinja2>=3.1.3               # HTML template rendering engine for the Web UI
+
+# Environment & Configuration Management
+python-dotenv>=1.0.1        # Reads and updates .env file dynamically from Web UI
+pydantic-settings>=2.2.1    # Type-safe configuration and settings management
+
+# HTTP Clients (for Meta Graph API & REST calls)
+requests>=2.31.0            # Synchronous HTTP requests for Meta Graph API & token exchange
+httpx>=0.27.0               # Async HTTP client for background network calls
+aiofiles>=23.2.1            # Async file I/O for saving uploaded video files locally
+
+# Google YouTube Data API v3 & OAuth 2.0
+google-api-python-client>=2.122.0  # Official Google API client for YouTube Shorts upload
+google-auth-oauthlib>=1.2.0        # OAuth 2.0 flow for desktop browser authorization
+google-auth-httplib2>=0.2.0        # Transport adapter for Google Auth requests
+
+# Background Job Scheduling
+apscheduler>=3.10.4         # Persistent scheduler for delayed/scheduled social posts
