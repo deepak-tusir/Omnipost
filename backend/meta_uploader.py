@@ -1,0 +1,284 @@
+import time
+from pathlib import Path
+from typing import Optional, Dict, Any, Callable
+import requests
+
+from backend.config import (
+    META_BASE_URL,
+    META_USER_ACCESS_TOKEN,
+    FACEBOOK_PAGE_ID,
+    FACEBOOK_PAGE_ACCESS_TOKEN,
+    INSTAGRAM_BUSINESS_ACCOUNT_ID,
+    PUBLIC_BASE_URL
+)
+
+
+class MetaUploader:
+    def __init__(
+        self,
+        fb_page_id: Optional[str] = None,
+        fb_page_token: Optional[str] = None,
+        ig_user_id: Optional[str] = None,
+        user_token: Optional[str] = None,
+        public_base_url: Optional[str] = None
+    ):
+        self.default_fb_page_id = fb_page_id or FACEBOOK_PAGE_ID
+        self.default_fb_page_token = fb_page_token or FACEBOOK_PAGE_ACCESS_TOKEN
+        self.default_ig_user_id = ig_user_id or INSTAGRAM_BUSINESS_ACCOUNT_ID
+        self.default_user_token = user_token or META_USER_ACCESS_TOKEN or self.default_fb_page_token
+        self.public_base_url = (public_base_url or PUBLIC_BASE_URL).rstrip("/")
+
+    # --------------------------------------------------------------------------
+    # FACEBOOK PAGE REELS UPLOAD (Multi-Page & Scheduling Support)
+    # --------------------------------------------------------------------------
+    def upload_facebook_reel(
+        self,
+        video_path: Path | str,
+        description: str,
+        page_id: Optional[str] = None,
+        page_token: Optional[str] = None,
+        scheduled_publish_time: Optional[int] = None,  # Unix timestamp
+        progress_callback: Optional[Callable[[float, str], None]] = None
+    ) -> Dict[str, Any]:
+        video_file = Path(video_path)
+        if not video_file.exists():
+            raise FileNotFoundError(f"Video file not found: {video_file}")
+
+        target_page_id = page_id or self.default_fb_page_id
+        target_page_token = page_token or self.default_fb_page_token
+
+        if not target_page_id or not target_page_token:
+            raise ValueError(
+                f"Facebook Page ID or Token is missing for target '{target_page_id}'."
+            )
+
+        file_size = video_file.stat().st_size
+
+        if progress_callback:
+            progress_callback(10.0, f"[Facebook: {target_page_id}] Initializing upload session...")
+
+        # Phase 1: Initialize upload session
+        init_url = f"{META_BASE_URL}/{target_page_id}/video_reels"
+        init_payload = {
+            "upload_phase": "start",
+            "access_token": target_page_token
+        }
+        res = requests.post(init_url, data=init_payload, timeout=30)
+        data = res.json()
+
+        if "error" in data:
+            raise RuntimeError(f"Meta FB Init Error: {data['error'].get('message', data['error'])}")
+
+        video_id = data.get("video_id")
+        upload_url = data.get("upload_url")
+
+        if not video_id or not upload_url:
+            raise RuntimeError(f"Failed to obtain upload session from Facebook: {data}")
+
+        if progress_callback:
+            progress_callback(30.0, f"[Facebook] Uploading binary ({round(file_size/(1024*1024), 2)} MB)...")
+
+        # Phase 2: Upload binary bytes to upload_url
+        headers = {
+            "Authorization": f"OAuth {target_page_token}",
+            "offset": "0",
+            "file_size": str(file_size)
+        }
+        with open(video_file, "rb") as f:
+            upload_res = requests.post(upload_url, headers=headers, data=f, timeout=300)
+
+        if upload_res.status_code not in (200, 201):
+            raise RuntimeError(f"Facebook binary upload failed (HTTP {upload_res.status_code}): {upload_res.text}")
+
+        if progress_callback:
+            progress_callback(80.0, "[Facebook] Finalizing publication...")
+
+        # Phase 3: Finish upload & publish / schedule Reel
+        finish_payload = {
+            "upload_phase": "finish",
+            "access_token": target_page_token,
+            "video_id": video_id,
+            "description": description
+        }
+
+        if scheduled_publish_time:
+            finish_payload["video_state"] = "SCHEDULED"
+            finish_payload["scheduled_publish_time"] = str(scheduled_publish_time)
+        else:
+            finish_payload["video_state"] = "PUBLISHED"
+
+        finish_res = requests.post(init_url, data=finish_payload, timeout=30)
+        finish_data = finish_res.json()
+
+        if "error" in finish_data:
+            raise RuntimeError(f"Facebook Finish Error: {finish_data['error'].get('message', finish_data['error'])}")
+
+        post_url = f"https://www.facebook.com/watch/?v={video_id}"
+
+        status_label = f"Scheduled for {scheduled_publish_time}" if scheduled_publish_time else "Published"
+        if progress_callback:
+            progress_callback(100.0, f"[Facebook] Reel {status_label}: {post_url}")
+
+        return {
+            "platform": "facebook",
+            "success": True,
+            "page_id": target_page_id,
+            "video_id": video_id,
+            "url": post_url,
+            "scheduled": bool(scheduled_publish_time),
+            "response": finish_data
+        }
+
+    # --------------------------------------------------------------------------
+    # INSTAGRAM REELS UPLOAD (Multi-Account Support)
+    # --------------------------------------------------------------------------
+    def upload_instagram_reel(
+        self,
+        video_path: Path | str,
+        caption: str,
+        ig_user_id: Optional[str] = None,
+        access_token: Optional[str] = None,
+        relative_video_url_path: Optional[str] = None,
+        progress_callback: Optional[Callable[[float, str], None]] = None
+    ) -> Dict[str, Any]:
+        video_file = Path(video_path)
+        if not video_file.exists():
+            raise FileNotFoundError(f"Video file not found: {video_file}")
+
+        target_ig_id = ig_user_id or self.default_ig_user_id
+        target_token = access_token or self.default_fb_page_token or self.default_user_token
+
+        if not target_ig_id:
+            raise ValueError("Target Instagram Business Account ID is missing.")
+        if not target_token:
+            raise ValueError("Meta access token is missing.")
+
+        video_url = None
+        if self.public_base_url and relative_video_url_path:
+            video_url = f"{self.public_base_url}/{relative_video_url_path.lstrip('/')}"
+
+        if progress_callback:
+            progress_callback(10.0, f"[Instagram: {target_ig_id}] Creating media container...")
+
+        container_url = f"{META_BASE_URL}/{target_ig_id}/media"
+        container_payload = {
+            "media_type": "REELS",
+            "caption": caption,
+            "share_to_feed": "true",
+            "access_token": target_token
+        }
+
+        if video_url:
+            container_payload["video_url"] = video_url
+            res = requests.post(container_url, data=container_payload, timeout=60)
+            data = res.json()
+        else:
+            container_payload["upload_type"] = "resumable"
+            res = requests.post(container_url, data=container_payload, timeout=60)
+            data = res.json()
+
+            if "uri" in data:
+                upload_uri = data["uri"]
+                file_size = video_file.stat().st_size
+                headers = {
+                    "Authorization": f"OAuth {target_token}",
+                    "offset": "0",
+                    "file_size": str(file_size)
+                }
+                if progress_callback:
+                    progress_callback(30.0, "[Instagram] Uploading video binary chunks...")
+                with open(video_file, "rb") as f:
+                    up_res = requests.post(upload_uri, headers=headers, data=f, timeout=300)
+                if up_res.status_code not in (200, 201):
+                    raise RuntimeError(f"Instagram binary upload failed: {up_res.text}")
+
+        if "error" in data:
+            error_msg = data["error"].get("message", str(data["error"]))
+            if "video_url" in error_msg or "upload_type" in error_msg:
+                raise RuntimeError(
+                    f"Instagram API Error: {error_msg}. "
+                    "Note: Set PUBLIC_BASE_URL in your .env or run ngrok http 8000!"
+                )
+            raise RuntimeError(f"Instagram Container Error: {error_msg}")
+
+        container_id = data.get("id")
+        if not container_id:
+            raise RuntimeError(f"Failed to create Instagram container: {data}")
+
+        # Poll status
+        if progress_callback:
+            progress_callback(50.0, f"[Instagram] Container created ({container_id}). Processing...")
+
+        status_url = f"{META_BASE_URL}/{container_id}"
+        max_attempts = 30
+        attempt = 0
+        container_ready = False
+
+        while attempt < max_attempts:
+            time.sleep(4)
+            attempt += 1
+            check_res = requests.get(
+                status_url,
+                params={"fields": "status_code,status", "access_token": target_token},
+                timeout=30
+            )
+            check_data = check_res.json()
+            status_code = check_data.get("status_code", "").upper()
+
+            if progress_callback:
+                progress_callback(
+                    50.0 + min(35.0, attempt * 2),
+                    f"[Instagram] Processing: {status_code or 'IN_PROGRESS'} ({attempt}/{max_attempts})..."
+                )
+
+            if status_code == "FINISHED":
+                container_ready = True
+                break
+            elif status_code in ("ERROR", "EXPIRED"):
+                raise RuntimeError(f"Instagram media processing failed: {check_data}")
+
+        if not container_ready:
+            raise TimeoutError("Instagram video processing timed out after 120 seconds.")
+
+        # Publish container
+        if progress_callback:
+            progress_callback(90.0, "[Instagram] Publishing Reel...")
+
+        publish_url = f"{META_BASE_URL}/{target_ig_id}/media_publish"
+        publish_payload = {
+            "creation_id": container_id,
+            "access_token": target_token
+        }
+        pub_res = requests.post(publish_url, data=publish_payload, timeout=60)
+        pub_data = pub_res.json()
+
+        if "error" in pub_data:
+            raise RuntimeError(f"Instagram Publish Error: {pub_data['error'].get('message', pub_data['error'])}")
+
+        media_id = pub_data.get("id")
+        permalink = None
+        try:
+            media_info_url = f"{META_BASE_URL}/{media_id}"
+            info_res = requests.get(
+                media_info_url,
+                params={"fields": "permalink", "access_token": target_token},
+                timeout=15
+            )
+            info_data = info_res.json()
+            permalink = info_data.get("permalink")
+        except Exception:
+            permalink = f"https://www.instagram.com/reel/{media_id}"
+
+        display_url = permalink or f"https://www.instagram.com/p/{media_id}/"
+
+        if progress_callback:
+            progress_callback(100.0, f"[Instagram] Reel published: {display_url}")
+
+        return {
+            "platform": "instagram",
+            "success": True,
+            "account_id": target_ig_id,
+            "media_id": media_id,
+            "url": display_url,
+            "response": pub_data
+        }

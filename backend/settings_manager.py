@@ -1,0 +1,72 @@
+import os
+import json
+from pathlib import Path
+from typing import Dict, Any
+from dotenv import set_key, load_dotenv
+
+from backend.config import (
+    BASE_DIR,
+    ENV_PATH,
+    CREATOR_HANDLE,
+    META_APP_ID,
+    YOUTUBE_CLIENT_SECRETS_FILE
+)
+
+
+def get_current_settings() -> Dict[str, Any]:
+    load_dotenv(dotenv_path=ENV_PATH, override=True)
+    
+    meta_token = os.getenv("META_USER_ACCESS_TOKEN", "")
+    masked_token = ""
+    if meta_token:
+        masked_token = f"{meta_token[:10]}...{meta_token[-6:]}" if len(meta_token) > 16 else "********"
+
+    has_yt_secrets = YOUTUBE_CLIENT_SECRETS_FILE.is_file()
+
+    return {
+        "creator_handle": os.getenv("CREATOR_HANDLE", "@dot.deepax"),
+        "meta_app_id": os.getenv("META_APP_ID", ""),
+        "meta_app_secret": os.getenv("META_APP_SECRET", ""),
+        "has_meta_token": bool(meta_token),
+        "meta_token_masked": masked_token,
+        "has_youtube_secrets": has_yt_secrets,
+        "youtube_default_privacy": os.getenv("YOUTUBE_DEFAULT_PRIVACY", "public"),
+        "public_base_url": os.getenv("PUBLIC_BASE_URL", "")
+    }
+
+
+def update_env_settings(updates: Dict[str, str]) -> Dict[str, Any]:
+    if not ENV_PATH.exists():
+        ENV_PATH.touch()
+
+    for key, value in updates.items():
+        if value is not None:
+            clean_val = str(value).strip()
+            set_key(str(ENV_PATH), key, clean_val)
+            os.environ[key] = clean_val
+
+    load_dotenv(dotenv_path=ENV_PATH, override=True)
+    return get_current_settings()
+
+
+def save_uploaded_client_secrets(file_content: bytes) -> Dict[str, Any]:
+    """
+    Validates and saves the uploaded Google Cloud OAuth JSON file
+    directly as client_secrets.json in the project root.
+    """
+    try:
+        data = json.loads(file_content.decode("utf-8"))
+    except Exception as e:
+        raise ValueError(f"Invalid JSON file: {str(e)}")
+
+    if "installed" not in data and "web" not in data:
+        raise ValueError("JSON file does not appear to be a valid Google OAuth Client ID file.")
+
+    target_file = BASE_DIR / "client_secrets.json"
+    with open(target_file, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+    return {
+        "success": True,
+        "message": "client_secrets.json uploaded and configured successfully!"
+    }

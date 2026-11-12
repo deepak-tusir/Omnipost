@@ -1,0 +1,26 @@
+/* Custom scrollbar for dark terminal */
+#logTerminal::-webkit-scrollbar {
+    width: 6px;
+}
+#logTerminal::-webkit-scrollbar-track {
+    background: #090d16;
+}
+#logTerminal::-webkit-scrollbar-thumb {
+    background: #273142;
+    border-radius: 3px;
+}
+#logTerminal::-webkit-scrollbar-thumb:hover {
+    background: #7c3aed;
+}
+
+/* Shimmer animation on progress bar */
+@keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+.shimmer-active {
+    background: linear-gradient(90deg, #7c3aed 0%, #ec4899 50%, #7c3aed 100%);
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite linear;
+}

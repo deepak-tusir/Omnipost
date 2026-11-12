@@ -1,0 +1,287 @@
+import uuid
+import time
+import threading
+from pathlib import Path
+from typing import Dict, List, Any, Optional
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from backend.config import CREATOR_HANDLE
+from backend.video_validator import get_video_metadata, validate_for_short_form
+from backend.youtube_uploader import YouTubeUploader
+from backend.meta_uploader import MetaUploader
+from backend.accounts_manager import AccountsManager
+
+# In-memory store for background publish jobs
+_JOBS: Dict[str, Dict[str, Any]] = {}
+_LOCK = threading.Lock()
+
+
+class Orchestrator:
+    def __init__(self):
+        self.youtube = YouTubeUploader()
+        self.meta = MetaUploader()
+        self.accounts_mgr = AccountsManager()
+
+    @staticmethod
+    def create_job(
+        video_path: str,
+        title: str,
+        caption: str,
+        tags: List[str],
+        targets: List[Dict[str, Any]] | List[str]
+    ) -> str:
+        job_id = str(uuid.uuid4())
+        
+        # Normalize targets
+        normalized_targets = []
+        for t in targets:
+            if isinstance(t, str):
+                normalized_targets.append({"platform": t, "account_id": "default", "name": t.capitalize()})
+            else:
+                normalized_targets.append(t)
+
+        target_names = [t.get("name", t.get("platform", "target")) for t in normalized_targets]
+
+        with _LOCK:
+            _JOBS[job_id] = {
+                "id": job_id,
+                "status": "QUEUED",
+                "progress": 0,
+                "created_at": time.time(),
+                "video_path": video_path,
+                "title": title,
+                "caption": caption,
+                "tags": tags,
+                "targets": normalized_targets,
+                "logs": [f"[{time.strftime('%H:%M:%S')}] Job created. Targets ({len(normalized_targets)}): {', '.join(target_names)}"],
+                "results": {},
+                "errors": {}
+            }
+        return job_id
+
+    @staticmethod
+    def get_job(job_id: str) -> Optional[Dict[str, Any]]:
+        with _LOCK:
+            return _JOBS.get(job_id)
+
+    @staticmethod
+    def append_log(job_id: str, message: str, progress: Optional[float] = None):
+        with _LOCK:
+            job = _JOBS.get(job_id)
+            if job:
+                timestamp = time.strftime("%H:%M:%S")
+                job["logs"].append(f"[{timestamp}] {message}")
+                if progress is not None:
+                    job["progress"] = min(100.0, max(job["progress"], round(progress, 1)))
+
+    @staticmethod
+    def set_job_completed(job_id: str, results: Dict[str, Any], errors: Dict[str, Any]):
+        with _LOCK:
+            job = _JOBS.get(job_id)
+            if job:
+                job["results"] = results
+                job["errors"] = errors
+                job["progress"] = 100.0
+                if errors and not results:
+                    job["status"] = "FAILED"
+                    job["logs"].append(f"[{time.strftime('%H:%M:%S')}] Job failed across all targets.")
+                elif errors:
+                    job["status"] = "PARTIAL_SUCCESS"
+                    job["logs"].append(f"[{time.strftime('%H:%M:%S')}] Finished with some platform warnings/errors.")
+                else:
+                    job["status"] = "SUCCESS"
+                    job["logs"].append(f"[{time.strftime('%H:%M:%S')}] 🚀 Successfully published to all target accounts!")
+
+    def format_content_for_platforms(
+        self,
+        title: str,
+        caption: str,
+        tags: List[str]
+    ) -> Dict[str, Dict[str, Any]]:
+        clean_tags = [t.strip().lstrip("#") for t in tags if t.strip()]
+        hashtag_string = " ".join([f"#{t}" for t in clean_tags])
+
+        # 1. YouTube Shorts formatting
+        yt_title = title.strip()
+        if "#Shorts" not in yt_title and "#shorts" not in yt_title:
+            if len(yt_title) + len(" #Shorts") <= 100:
+                yt_title = f"{yt_title} #Shorts"
+        
+        yt_description = (
+            f"{caption.strip()}\n\n"
+            f"{hashtag_string}\n\n"
+            f"Created by {CREATOR_HANDLE}"
+        ).strip()
+
+        # 2. Instagram Reels formatting
+        ig_caption = (
+            f"{title.strip()}\n\n"
+            f"{caption.strip()}\n\n"
+            f"• • •\n"
+            f"{hashtag_string}\n\n"
+            f"Follow {CREATOR_HANDLE} for more!"
+        ).strip()
+
+        # 3. Facebook Page formatting
+        fb_description = (
+            f"{title.strip()}\n\n"
+            f"{caption.strip()}\n\n"
+            f"{hashtag_string}\n\n"
+            f"Via {CREATOR_HANDLE}"
+        ).strip()
+
+        return {
+            "youtube": {
+                "title": yt_title,
+                "description": yt_description,
+                "tags": clean_tags
+            },
+            "instagram": {
+                "caption": ig_caption
+            },
+            "facebook": {
+                "description": fb_description
+            }
+        }
+
+    def execute_publish_pipeline(
+        self,
+        job_id: str,
+        video_path: Path | str,
+        title: str,
+        caption: str,
+        tags: List[str],
+        targets: List[Dict[str, Any]] | List[str],
+        privacy_status: str = "public",
+        scheduled_iso: Optional[str] = None,
+        relative_web_url: Optional[str] = None
+    ):
+        video_file = Path(video_path)
+        self.append_log(job_id, f"Validating video file: {video_file.name}", progress=5.0)
+
+        # 1. Video Validation
+        metadata = get_video_metadata(video_file)
+        val = validate_for_short_form(metadata)
+
+        for w in val.get("warnings", []):
+            self.append_log(job_id, f"⚠️ Note: {w}")
+
+        if not val["valid"]:
+            for err in val.get("errors", []):
+                self.append_log(job_id, f"❌ Error: {err}")
+            self.set_job_completed(job_id, {}, {"validation": val["errors"]})
+            return
+
+        self.append_log(
+            job_id,
+            f"Video Verified: {metadata.get('width')}x{metadata.get('height')}, "
+            f"duration {metadata.get('duration_str')}, size {metadata.get('size_mb')} MB",
+            progress=15.0
+        )
+
+        formatted = self.format_content_for_platforms(title, caption, tags)
+
+        # Normalize targets
+        normalized_targets: List[Dict[str, Any]] = []
+        for t in targets:
+            if isinstance(t, str):
+                normalized_targets.append({"platform": t, "account_id": "default", "name": t.capitalize()})
+            else:
+                normalized_targets.append(t)
+
+        results = {}
+        errors = {}
+        total_targets = len(normalized_targets)
+        progress_per_target = 80.0 / max(1, total_targets)
+
+        def run_target(target: Dict[str, Any], base_prog: float):
+            platform = target.get("platform", "").lower()
+            acc_id = str(target.get("account_id", "default"))
+            acc_name = target.get("name") or acc_id
+            result_key = f"{platform}_{acc_id}"
+
+            try:
+                if platform == "youtube":
+                    self.append_log(job_id, f"▶ Starting YouTube Shorts upload for '{acc_name}'...", progress=base_prog)
+                    yt_data = formatted["youtube"]
+
+                    # Lookup custom token if configured
+                    account = self.accounts_mgr.get_account("youtube", acc_id)
+                    token_file = account.get("token_file") if account else None
+
+                    def yt_cb(pct, msg):
+                        current = base_prog + (pct / 100.0) * progress_per_target
+                        self.append_log(job_id, f"[YouTube: {acc_name}] {msg}", progress=current)
+
+                    res = self.youtube.upload_short(
+                        video_path=video_file,
+                        title=yt_data["title"],
+                        description=yt_data["description"],
+                        tags=yt_data["tags"],
+                        privacy_status=privacy_status,
+                        publish_at_iso=scheduled_iso,
+                        custom_token_path=token_file,
+                        progress_callback=yt_cb
+                    )
+                    results[result_key] = {**res, "account_name": acc_name}
+                    self.append_log(job_id, f"✅ YouTube [{acc_name}] Upload Complete: {res['url']}")
+
+                elif platform == "facebook":
+                    self.append_log(job_id, f"▶ Starting Facebook Reel upload for '{acc_name}'...", progress=base_prog)
+                    fb_data = formatted["facebook"]
+
+                    account = self.accounts_mgr.get_account("facebook", acc_id)
+                    page_id = account.get("id") if account else acc_id
+                    page_token = account.get("access_token") if account else None
+
+                    def fb_cb(pct, msg):
+                        current = base_prog + (pct / 100.0) * progress_per_target
+                        self.append_log(job_id, f"[Facebook: {acc_name}] {msg}", progress=current)
+
+                    res = self.meta.upload_facebook_reel(
+                        video_path=video_file,
+                        description=fb_data["description"],
+                        page_id=page_id,
+                        page_token=page_token,
+                        progress_callback=fb_cb
+                    )
+                    results[result_key] = {**res, "account_name": acc_name}
+                    self.append_log(job_id, f"✅ Facebook [{acc_name}] Reel Upload Complete: {res['url']}")
+
+                elif platform == "instagram":
+                    self.append_log(job_id, f"▶ Starting Instagram Reel upload for '{acc_name}'...", progress=base_prog)
+                    ig_data = formatted["instagram"]
+
+                    account = self.accounts_mgr.get_account("instagram", acc_id)
+                    ig_user_id = account.get("id") if account else acc_id
+                    ig_token = account.get("access_token") if account else None
+
+                    def ig_cb(pct, msg):
+                        current = base_prog + (pct / 100.0) * progress_per_target
+                        self.append_log(job_id, f"[Instagram: {acc_name}] {msg}", progress=current)
+
+                    res = self.meta.upload_instagram_reel(
+                        video_path=video_file,
+                        caption=ig_data["caption"],
+                        ig_user_id=ig_user_id,
+                        access_token=ig_token,
+                        relative_video_url_path=relative_web_url,
+                        progress_callback=ig_cb
+                    )
+                    results[result_key] = {**res, "account_name": acc_name}
+                    self.append_log(job_id, f"✅ Instagram [{acc_name}] Reel Upload Complete: {res['url']}")
+
+            except Exception as e:
+                errors[result_key] = str(e)
+                self.append_log(job_id, f"❌ [{acc_name}] Upload Failed: {str(e)}")
+
+        # Execute all target uploads in parallel threads
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            futures = []
+            for i, target in enumerate(normalized_targets):
+                base_p = 15.0 + (i * progress_per_target)
+                futures.append(executor.submit(run_target, target, base_p))
+            for f in as_completed(futures):
+                pass
+
+        self.set_job_completed(job_id, results, errors)

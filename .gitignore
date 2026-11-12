@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.env
+.env
+venv/
+env/
+ENV/
+
+# Master Blueprint & Private Docs
+PROJECT_MASTER_BLUEPRINT.md
+
+# Google OAuth Secrets & Tokens
+client_secrets.json
+token.json
+tokens/*
+!tokens/.gitkeep
+
+# Config & Accounts Data
+config/accounts.json
+config/scheduled_jobs.json
+
+# Temporary uploads & media
+uploads/*
+!uploads/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

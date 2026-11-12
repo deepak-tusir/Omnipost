@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniPost – Multi-Platform Auto-Poster & Scheduler</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                        },
+                        darkbg: '#0B0F19',
+                        cardbg: '#111827',
+                        borderbg: '#1F2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-darkbg text-gray-100 min-h-screen antialiased flex flex-col font-sans selection:bg-purple-600 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-gray-800 bg-[#0F172A]/90 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                    <i data-lucide="layers" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-white via-gray-200 to-purple-300 bg-clip-text text-transparent">OmniPost</span>
+                    <span class="text-xs text-purple-400 font-mono ml-2 border border-purple-500/30 px-2 py-0.5 rounded-full">Multi-Hub v2.0</span>
+                </div>
+            </div>
+
+            <!-- Top Actions: Manage Accounts, Schedules & Settings -->
+            <div class="flex items-center space-x-3">
+                <button type="button" id="openSchedulesBtn" onclick="openSchedulesModal()" class="flex items-center space-x-2 text-xs font-mono bg-gray-900 hover:bg-gray-800 border border-gray-800 px-3 py-1.5 rounded-lg transition text-gray-300 hover:text-white cursor-pointer">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-purple-400"></i>
+                    <span>Schedules</span>
+                    <span id="schedCountBadge" class="bg-purple-600/30 text-purple-300 text-[10px] px-1.5 py-0.2 rounded-full border border-purple-500/30">{{ scheduled_count }}</span>
+                </button>
+
+                <button type="button" id="openAccountsBtn" onclick="openAccountsModal()" class="flex items-center space-x-2 text-xs font-medium bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 px-3 py-1.5 rounded-lg transition text-purple-300 hover:text-white cursor-pointer">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-purple-400"></i>
+                    <span>Accounts</span>
+                </button>
+
+                <button type="button" id="openSettingsBtn" onclick="openSettingsModal()" class="flex items-center space-x-2 text-xs font-medium bg-gray-900 hover:bg-gray-800 border border-gray-800 px-3 py-1.5 rounded-lg transition text-gray-300 hover:text-white cursor-pointer">
+                    <i data-lucide="settings" class="w-3.5 h-3.5 text-purple-400"></i>
+                    <span>Settings & Keys</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <form id="uploadForm" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- LEFT COLUMN: Video Uploader & Multi-Account Selector (5 Cols) -->
+            <div class="lg:col-span-5 space-y-6">
+                <!-- Video Uploader -->
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl relative overflow-hidden">
+                    <h2 class="text-base font-semibold text-white mb-4 flex items-center justify-between">
+                        <span class="flex items-center">
+                            <i data-lucide="video" class="w-5 h-5 mr-2 text-purple-400"></i>
+                            Video File (Shorts / Reels)
+                        </span>
+                        <span class="text-xs text-gray-500 font-mono">9:16 Vertical</span>
+                    </h2>
+
+                    <!-- Drag & Drop Zone -->
+                    <div id="dropZone" class="border-2 border-dashed border-gray-700 hover:border-purple-500 rounded-xl p-6 transition-all duration-200 text-center cursor-pointer bg-gray-900/40 group relative">
+                        <input type="file" id="videoInput" name="video" accept="video/mp4,video/quicktime,video/webm" class="hidden">
+                        
+                        <div id="dropPrompt" class="py-6 flex flex-col items-center">
+                            <div class="w-14 h-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform mb-3">
+                                <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+                            </div>
+                            <p class="text-sm font-medium text-gray-200">Drag & drop video here</p>
+                            <p class="text-xs text-gray-400 mt-1">or <span class="text-purple-400 underline">browse files</span></p>
+                        </div>
+
+                        <!-- Video Preview Box -->
+                        <div id="previewContainer" class="hidden flex flex-col items-center">
+                            <div class="relative w-full max-w-[220px] aspect-[9/16] bg-black rounded-lg overflow-hidden border border-gray-700 shadow-2xl">
+                                <video id="videoPreview" class="w-full h-full object-cover" controls playsinline></video>
+                            </div>
+                            <div class="w-full mt-3 bg-gray-900 border border-gray-800 rounded-lg p-2.5 text-left space-y-1 text-xs font-mono">
+                                <div class="flex justify-between text-gray-300">
+                                    <span>File:</span>
+                                    <span id="metaFileName" class="text-purple-300 truncate max-w-[160px]">video.mp4</span>
+                                </div>
+                                <div class="flex justify-between text-gray-300">
+                                    <span>Size:</span>
+                                    <span id="metaFileSize" class="text-gray-400">0 MB</span>
+                                </div>
+                            </div>
+                            <button type="button" id="removeVideoBtn" class="mt-2 text-xs text-red-400 hover:text-red-300 flex items-center">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1"></i> Change video
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MULTI-ACCOUNT TARGET SELECTOR -->
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-300 flex items-center">
+                            <i data-lucide="share-2" class="w-4 h-4 mr-2 text-purple-400"></i>
+                            Publish Destinations
+                        </h3>
+                        <div class="space-x-2">
+                            <button type="button" id="selectAllAccountsBtn" class="text-[11px] text-purple-400 hover:text-purple-300 font-mono">Select All</button>
+                            <span class="text-gray-600">•</span>
+                            <button type="button" id="deselectAllAccountsBtn" class="text-[11px] text-gray-500 hover:text-gray-400 font-mono">Clear</button>
+                        </div>
+                    </div>
+
+                    <!-- Target Accounts List Container -->
+                    <div id="accountTargetsContainer" class="space-y-4 max-h-[320px] overflow-y-auto pr-1">
+                        <!-- Loaded dynamically via JS -->
+                        <div class="text-xs text-gray-500 font-mono py-4 text-center">Loading accounts...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Metadata, Publishing Mode & Controls (7 Cols) -->
+            <div class="lg:col-span-7 space-y-6">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
+                    
+                    <!-- Publishing Mode Switcher (Post Now vs Schedule) -->
+                    <div class="bg-gray-900 p-1.5 rounded-xl border border-gray-800 flex items-center space-x-1">
+                        <button type="button" id="modePostNow" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-purple-600 text-white shadow">
+                            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                            <span>Post Immediately</span>
+                        </button>
+                        <button type="button" id="modeSchedule" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white">
+                            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                            <span>Schedule for Later</span>
+                        </button>
+                    </div>
+
+                    <!-- Schedule DateTime Picker (Hidden by default) -->
+                    <div id="scheduleTimeContainer" class="hidden p-4 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="scheduleTime" class="text-xs font-medium text-purple-300 flex items-center">
+                                <i data-lucide="calendar" class="w-4 h-4 mr-1.5"></i>
+                                Select Target Date & Time (Local Time)
+                            </label>
+                            <span class="text-[10px] text-purple-400 font-mono">Survives server restarts</span>
+                        </div>
+                        <input type="datetime-local" id="scheduleTime" name="schedule_time" class="w-full bg-gray-900 border border-purple-500/40 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-purple-400">
+                    </div>
+
+                    <!-- Title -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="title" class="text-sm font-medium text-gray-300">Video Title</label>
+                            <span id="titleCounter" class="text-xs text-gray-500 font-mono">0 / 100</span>
+                        </div>
+                        <input type="text" id="title" name="title" required maxlength="100" placeholder="e.g. 3 Coding Mistakes You Must Avoid #Shorts" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 text-sm">
+                    </div>
+
+                    <!-- Caption / Description -->
+                    <div>
+                        <label for="caption" class="block text-sm font-medium text-gray-300 mb-1.5">Caption & Description</label>
+                        <textarea id="caption" name="caption" rows="4" placeholder="Write your hook, context, or call to action here... OmniPost auto-formats hashtags & creator handles for each platform!" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 text-sm"></textarea>
+                    </div>
+
+                    <!-- Tags & Privacy Row -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="tags" class="block text-sm font-medium text-gray-300 mb-1.5">Tags / Hashtags</label>
+                            <input type="text" id="tags" name="tags" placeholder="python, coding, tech, ai" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 text-sm">
+                            <span class="text-[11px] text-gray-500 mt-1 block">Comma-separated</span>
+                        </div>
+
+                        <div>
+                            <label for="privacy" class="block text-sm font-medium text-gray-300 mb-1.5">YouTube Visibility</label>
+                            <select id="privacy" name="privacy" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 text-sm">
+                                <option value="public">Public (Immediate)</option>
+                                <option value="unlisted">Unlisted (Review first)</option>
+                                <option value="private">Private</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="pt-2">
+                        <button type="submit" id="publishBtn" class="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-base shadow-lg shadow-purple-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0">
+                            <i data-lucide="rocket" class="w-5 h-5"></i>
+                            <span id="publishBtnText">🚀 Publish Everywhere</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Progress & Log Terminal (Hidden before trigger) -->
+                <div id="jobTrackerCard" class="hidden bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-300 flex items-center">
+                            <i data-lucide="activity" class="w-4 h-4 mr-2 text-purple-400"></i>
+                            Multi-Account Pipeline
+                        </h3>
+                        <span id="jobStatusBadge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                            Processing
+                        </span>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div>
+                        <div class="flex justify-between text-xs font-mono text-gray-400 mb-1">
+                            <span id="progressMessage">Preparing multi-destination upload...</span>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-gray-900 rounded-full overflow-hidden border border-gray-800">
+                            <div id="progressBar" class="h-full bg-gradient-to-r from-purple-600 to-pink-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Results Links Box -->
+                    <div id="resultsBox" class="hidden p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-2">
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-purple-300">Published Content URLs:</h4>
+                        <div id="resultsLinks" class="space-y-1.5 text-xs font-mono"></div>
+                    </div>
+
+                    <!-- Live Log Terminal -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1 text-xs text-gray-400">
+                            <span>Execution Log:</span>
+                            <span class="font-mono text-[10px]">auto-scrolling</span>
+                        </div>
+                        <div id="logTerminal" class="h-44 bg-black/90 border border-gray-800 rounded-xl p-3 font-mono text-xs text-gray-300 overflow-y-auto space-y-1 leading-relaxed selection:bg-purple-900"></div>
+                    </div>
+                </div>
+
+            </div>
+        </form>
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 1: ACCOUNTS MANAGER MODAL -->
+    <!-- ========================================================================= -->
+    <div id="accountsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-cardbg border border-gray-700 w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-gray-800 pb-4">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-purple-400"></i>
+                    <h3 class="text-base font-semibold text-white">Connected Social Accounts</h3>
+                </div>
+                <button type="button" id="closeAccountsBtn" class="text-gray-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Quick Action Sync Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" id="syncMetaBtn" class="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/30 text-blue-400 text-xs font-semibold transition">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span>Sync Meta (FB Pages & IGs)</span>
+                </button>
+                <button type="button" id="addYoutubeBtn" class="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-red-600/10 hover:bg-red-600/20 border border-red-500/30 text-red-400 text-xs font-semibold transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Connect YouTube Channel</span>
+                </button>
+            </div>
+
+            <!-- Manual Business Page ID Add Section -->
+            <div class="p-3 rounded-xl bg-gray-900/60 border border-gray-800">
+                <label for="manualPageIdInput" class="block text-[11px] font-medium text-gray-400 mb-1.5 flex items-center justify-between">
+                    <span>Add Business / Specific Facebook Page by ID</span>
+                    <span class="text-gray-500 text-[10px]">For pages not appearing in auto-sync</span>
+                </label>
+                <div class="flex space-x-2">
+                    <input type="text" id="manualPageIdInput" placeholder="Enter Page ID (e.g. 1119710884565937)" class="flex-1 bg-black/60 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-gray-200 font-mono focus:outline-none focus:border-blue-500">
+                    <button type="button" id="manualPageIdBtn" class="py-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Add Page</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="syncFeedback" class="hidden text-xs p-3 rounded-lg font-mono"></div>
+
+            <!-- Accounts Lists by Platform -->
+            <div class="space-y-4">
+                <!-- YouTube List -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase text-red-400 tracking-wider mb-2 flex items-center">
+                        <i data-lucide="youtube" class="w-3.5 h-3.5 mr-1.5"></i> YouTube Channels
+                    </h4>
+                    <div id="modalYtList" class="space-y-1.5 text-xs"></div>
+                </div>
+
+                <!-- Instagram List -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase text-pink-400 tracking-wider mb-2 flex items-center">
+                        <i data-lucide="instagram" class="w-3.5 h-3.5 mr-1.5"></i> Instagram Accounts
+                    </h4>
+                    <div id="modalIgList" class="space-y-1.5 text-xs"></div>
+                </div>
+
+                <!-- Facebook List -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase text-blue-400 tracking-wider mb-2 flex items-center">
+                        <i data-lucide="facebook" class="w-3.5 h-3.5 mr-1.5"></i> Facebook Pages
+                    </h4>
+                    <div id="modalFbList" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 2: SCHEDULED POSTS QUEUE MODAL -->
+    <!-- ========================================================================= -->
+    <div id="schedulesModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-cardbg border border-gray-700 w-full max-w-3xl rounded-2xl p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-gray-800 pb-4">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="calendar" class="w-5 h-5 text-purple-400"></i>
+                    <h3 class="text-base font-semibold text-white">Scheduled Publishing Queue</h3>
+                </div>
+                <button type="button" id="closeSchedulesBtn" class="text-gray-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Schedules Table / List -->
+            <div id="schedulesListContainer" class="space-y-3">
+                <!-- Dynamically loaded -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL 3: DASHBOARD SETTINGS & API KEYS MANAGER -->
+    <!-- ========================================================================= -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-cardbg border border-gray-700 w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-gray-800 pb-4">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="sliders" class="w-5 h-5 text-purple-400"></i>
+                    <h3 class="text-base font-semibold text-white">API Keys & Credentials Hub</h3>
+                </div>
+                <button type="button" id="closeSettingsBtn" onclick="closeSettingsModal()" class="text-gray-400 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="settingsToast" class="hidden text-xs p-3 rounded-xl font-mono"></div>
+
+            <!-- SECTION 1: Meta Graph API (Facebook & Instagram) -->
+            <div class="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="facebook" class="w-4 h-4 text-blue-500"></i>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-blue-400">Meta (Facebook Pages & Instagram)</span>
+                    </div>
+                    <span id="metaTokenBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Active</span>
+                </div>
+
+                <div>
+                    <label for="metaUserTokenInput" class="block text-xs font-medium text-gray-300 mb-1">
+                        Meta User Access Token
+                    </label>
+                    <textarea id="metaUserTokenInput" rows="2" placeholder="Paste your Access Token (EAA...)" class="w-full bg-black/60 border border-gray-700 rounded-lg p-2.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500"></textarea>
+                    <span id="metaTokenHint" class="text-[10px] text-gray-500 font-mono mt-0.5 block">Current: EAAQ0bUW...</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="metaAppIdInput" class="block text-[11px] font-medium text-gray-400 mb-0.5">Meta App ID</label>
+                        <input type="text" id="metaAppIdInput" placeholder="1183543830770876" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
+                    </div>
+                    <div>
+                        <label for="metaAppSecretInput" class="block text-[11px] font-medium text-gray-400 mb-0.5">Meta App Secret (Enables Permanent Token)</label>
+                        <input type="password" id="metaAppSecretInput" placeholder="App Secret from Basic Settings" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
+                    </div>
+                </div>
+
+                <div class="text-right pt-1">
+                    <button type="button" id="saveMetaSettingsBtn" class="py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                        <span>Save & Sync Pages</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- SECTION 2: Google Cloud YouTube OAuth Credentials -->
+            <div class="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="youtube" class="w-4 h-4 text-red-500"></i>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-red-400">YouTube Data API (client_secrets.json)</span>
+                    </div>
+                    <span id="ytSecretsBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Configured</span>
+                </div>
+
+                <!-- Client Secrets File Drag-and-Drop Zone -->
+                <div id="secretsDropZone" class="border border-dashed border-gray-700 hover:border-red-500/60 rounded-xl p-4 text-center cursor-pointer bg-black/40 group transition">
+                    <input type="file" id="secretsFileInput" accept=".json" class="hidden">
+                    <div class="flex flex-col items-center">
+                        <i data-lucide="upload" class="w-6 h-6 text-red-400 mb-1 group-hover:scale-110 transition-transform"></i>
+                        <span class="text-xs font-medium text-gray-200">Upload your Google Cloud JSON file</span>
+                        <span class="text-[10px] text-gray-400 mt-0.5">Drag & drop downloaded JSON here (auto-renames & configures)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 3: Creator & Publishing Preferences -->
+            <div class="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-purple-400 block">Creator Preferences</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="prefCreatorHandle" class="block text-[11px] font-medium text-gray-400 mb-1">Creator Handle</label>
+                        <input type="text" id="prefCreatorHandle" placeholder="@dot.deepax" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-200 font-mono focus:outline-none focus:border-purple-500">
+                    </div>
+                    <div>
+                        <label for="prefPublicBaseUrl" class="block text-[11px] font-medium text-gray-400 mb-1">Public Base URL (for ngrok / Instagram)</label>
+                        <input type="text" id="prefPublicBaseUrl" placeholder="https://your-ngrok.app" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-gray-200 font-mono focus:outline-none focus:border-purple-500">
+                    </div>
+                </div>
+                <div class="text-right pt-1">
+                    <button type="button" id="savePreferencesBtn" class="py-2 px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        <span>Save Preferences</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- Footer -->
+    <footer class="border-t border-gray-900 py-6 text-center text-xs text-gray-500 font-mono">
+        OmniPost Multi-Hub • Cross-Platform Auto-Poster & Scheduler • Creator: {{ creator_handle }}
+    </footer>
+
+    <script src="/static/js/app.js?v=2.7"></script>
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>
