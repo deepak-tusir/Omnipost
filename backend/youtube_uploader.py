@@ -2,6 +2,7 @@ import os
 import time
 import json
 import socket
+import re
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Callable
 from google.auth.transport.requests import Request
@@ -25,6 +26,42 @@ SCOPES = [
     "https://www.googleapis.com/auth/youtube",
     "https://www.googleapis.com/auth/youtube.readonly"
 ]
+
+
+def _clean_tags_for_youtube(raw_tags: Optional[List[str]]) -> List[str]:
+    """
+    YouTube Data API strictly validates snippet.tags:
+    - Keywords must NOT start with '#' (hashtags belong in title/description)
+    - Keywords cannot contain angle brackets '<', '>', quotes, commas, newlines, or emojis
+    - Combined total character count of all tags cannot exceed 450 chars
+    """
+    if not raw_tags:
+        return ["Shorts"]
+
+    clean_list = []
+    total_chars = 0
+    for item in raw_tags:
+        if not item:
+            continue
+        # Strip hashtags, quotes, angle brackets, commas, newlines
+        s = str(item).strip().lstrip("#")
+        s = re.sub(r'[#<>"\r\n\t,]', '', s).strip()
+        # Keep alphanumeric, spaces, hyphens, and underscores (removes emojis and weird punctuation)
+        s = re.sub(r'[^\w\s\-]', '', s).strip()
+        if not s:
+            continue
+        # Max 40 chars per keyword
+        s = s[:40]
+        if total_chars + len(s) + 1 > 450:
+            break
+        if s.lower() not in [x.lower() for x in clean_list]:
+            clean_list.append(s)
+            total_chars += len(s) + 1
+
+    if not any(x.lower() == "shorts" for x in clean_list):
+        clean_list.append("Shorts")
+
+    return clean_list
 
 
 class YouTubeUploader:
@@ -130,9 +167,7 @@ class YouTubeUploader:
         else:
             clean_description = f"{clean_description}\n\nUploaded by {CREATOR_HANDLE}"
 
-        tags_list = tags or []
-        if "Shorts" not in tags_list and "shorts" not in tags_list:
-            tags_list.append("Shorts")
+        tags_list = _clean_tags_for_youtube(tags)
 
         category = category_id or YOUTUBE_CATEGORY_ID
 
