@@ -573,6 +573,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     function startJobPolling(jobId) {
         if (pollInterval) clearInterval(pollInterval);
 
@@ -588,14 +597,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (job.logs && job.logs.length > 0) {
                     logTerminal.innerHTML = job.logs.map(line => {
+                        const safeLine = escapeHtml(line);
                         if (line.includes('❌') || line.includes('Failed') || line.includes('Error')) {
-                            return `<div class="text-red-400">${line}</div>`;
+                            return `<div class="text-red-400">${safeLine}</div>`;
                         } else if (line.includes('✅') || line.includes('Complete') || line.includes('Success')) {
-                            return `<div class="text-emerald-400 font-semibold">${line}</div>`;
+                            return `<div class="text-emerald-400 font-semibold">${safeLine}</div>`;
                         } else if (line.includes('⚠️')) {
-                            return `<div class="text-amber-400">${line}</div>`;
+                            return `<div class="text-amber-400">${safeLine}</div>`;
                         }
-                        return `<div>${line}</div>`;
+                        return `<div>${safeLine}</div>`;
                     }).join('');
                     logTerminal.scrollTop = logTerminal.scrollHeight;
                 }

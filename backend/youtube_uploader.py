@@ -1,5 +1,6 @@
 import os
 import time
+import json
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Callable
 from google.auth.transport.requests import Request
@@ -7,6 +8,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
+from googleapiclient.errors import HttpError
 
 from backend.config import (
     BASE_DIR,
@@ -173,15 +175,28 @@ class YouTubeUploader:
         if progress_callback:
             progress_callback(5.0, "Initiating YouTube chunked upload...")
 
-        while response is None:
-            status, response = request.next_chunk()
-            if status:
-                progress = float(status.progress()) * 100
-                if progress_callback:
-                    progress_callback(
-                        progress,
-                        f"Uploading to YouTube: {int(progress)}%"
-                    )
+        try:
+            while response is None:
+                status, response = request.next_chunk()
+                if status:
+                    progress = float(status.progress()) * 100
+                    if progress_callback:
+                        progress_callback(
+                            progress,
+                            f"Uploading to YouTube: {int(progress)}%"
+                        )
+        except HttpError as he:
+            err_details = ""
+            try:
+                raw_json = json.loads(he.content.decode("utf-8"))
+                err_details = raw_json.get("error", {}).get("message", "")
+            except Exception:
+                err_details = str(he)
+            clean_err = (err_details or str(he)).replace("<", "[").replace(">", "]")
+            raise RuntimeError(f"YouTube API Error (HTTP {he.resp.status}): {clean_err}")
+        except Exception as e:
+            clean_err = str(e).replace("<", "[").replace(">", "]") or repr(e)
+            raise RuntimeError(f"YouTube Upload Failed: {clean_err}")
 
         video_id = response.get("id")
         shorts_url = f"https://youtube.com/shorts/{video_id}"

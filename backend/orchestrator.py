@@ -272,8 +272,9 @@ class Orchestrator:
                     self.append_log(job_id, f"✅ Instagram [{acc_name}] Reel Upload Complete: {res['url']}")
 
             except Exception as e:
-                errors[result_key] = str(e)
-                self.append_log(job_id, f"❌ [{acc_name}] Upload Failed: {str(e)}")
+                err_text = str(e).strip() or repr(e)
+                errors[result_key] = err_text
+                self.append_log(job_id, f"❌ [{acc_name}] Upload Failed: {err_text}")
 
         # Execute all target uploads in parallel threads
         with ThreadPoolExecutor(max_workers=5) as executor:

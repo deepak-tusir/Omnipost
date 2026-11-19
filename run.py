@@ -53,4 +53,11 @@ if __name__ == "__main__":
     print(f"  Web Dashboard running at: http://{APP_HOST}:{APP_PORT}")
     print("=" * 60)
 
-    uvicorn.run("app:app", host=APP_HOST, port=APP_PORT, reload=True)
+    uvicorn.run(
+        "app:app",
+        host=APP_HOST,
+        port=APP_PORT,
+        reload=True,
+        reload_dirs=[str(BASE_DIR / "backend"), str(BASE_DIR / "web")],
+        reload_excludes=["*.mp4", "*.mov", "uploads/*", "config/*", "tokens/*"]
+    )
