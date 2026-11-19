@@ -1,6 +1,7 @@
 import os
 import time
 import json
+import socket
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Callable
 from google.auth.transport.requests import Request
@@ -176,15 +177,27 @@ class YouTubeUploader:
             progress_callback(5.0, "Initiating YouTube chunked upload...")
 
         try:
+            retries = 0
+            max_retries = 5
             while response is None:
-                status, response = request.next_chunk()
-                if status:
-                    progress = float(status.progress()) * 100
+                try:
+                    status, response = request.next_chunk()
+                    if status:
+                        progress = float(status.progress()) * 100
+                        if progress_callback:
+                            progress_callback(
+                                progress,
+                                f"Uploading to YouTube: {int(progress)}%"
+                            )
+                    retries = 0
+                except (TimeoutError, socket.timeout, ConnectionResetError, BrokenPipeError, ConnectionError) as net_err:
+                    retries += 1
+                    err_name = type(net_err).__name__
+                    if retries > max_retries:
+                        raise RuntimeError(f"Network Timeout: YouTube connection failed after multiple retries ({err_name})")
                     if progress_callback:
-                        progress_callback(
-                            progress,
-                            f"Uploading to YouTube: {int(progress)}%"
-                        )
+                        progress_callback(5.0, f"Network busy, retrying upload chunk (Attempt {retries}/{max_retries})...")
+                    time.sleep(2)
         except HttpError as he:
             err_details = ""
             try:

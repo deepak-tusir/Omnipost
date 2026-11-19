@@ -276,11 +276,19 @@ class Orchestrator:
                 errors[result_key] = err_text
                 self.append_log(job_id, f"❌ [{acc_name}] Upload Failed: {err_text}")
 
+        # Prioritize YouTube first so its session and initial handshake register cleanly
+        normalized_targets.sort(key=lambda x: 0 if str(x.get("platform", "")).lower() == "youtube" else 1)
+
+        has_youtube = any(str(t.get("platform", "")).lower() == "youtube" for t in normalized_targets)
+
         # Execute all target uploads in parallel threads
-        with ThreadPoolExecutor(max_workers=5) as executor:
+        with ThreadPoolExecutor(max_workers=3) as executor:
             futures = []
             for i, target in enumerate(normalized_targets):
                 base_p = 15.0 + (i * progress_per_target)
+                # If YouTube is uploading, give it a 1.5-second head start before flooding with Meta binary uploads
+                if has_youtube and str(target.get("platform", "")).lower() != "youtube" and i > 0:
+                    time.sleep(1.5)
                 futures.append(executor.submit(run_target, target, base_p))
             for f in as_completed(futures):
                 pass
