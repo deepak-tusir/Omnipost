@@ -15,6 +15,7 @@ let calCurrentDate = new Date();
 document.addEventListener('DOMContentLoaded', () => {
     initViewRouter();
     initDropZone();
+    initBulkDropZone();
     initModeSwitcher();
     initMockupListeners();
     initSettingsListeners();
@@ -33,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function initViewRouter() {
     const hash = window.location.hash.replace('#', '');
-    const validViews = ['dashboard', 'ai', 'create', 'calendar', 'queue', 'history', 'templates', 'accounts', 'settings'];
+    const validViews = ['dashboard', 'ai', 'bulk', 'create', 'calendar', 'queue', 'history', 'templates', 'accounts', 'settings'];
     const initialView = validViews.includes(hash) ? hash : 'dashboard';
     switchView(initialView, false);
 }
@@ -46,7 +47,7 @@ function switchView(viewName, updateHash = true) {
 
     // 1. Hide all views
     const views = [
-        'viewDashboard', 'viewAi', 'viewCreate', 'viewCalendar',
+        'viewDashboard', 'viewAi', 'viewBulk', 'viewCreate', 'viewCalendar',
         'viewQueue', 'viewHistory', 'viewTemplates',
         'viewAccounts', 'viewSettings'
     ];
@@ -72,6 +73,7 @@ function switchView(viewName, updateHash = true) {
     const viewMeta = {
         dashboard: { title: 'Dashboard Overview', sub: 'System Metrics & Live Activity' },
         ai: { title: 'AI Social Assistant', sub: 'Gemini AI Content Engine & Viral Metadata Generator' },
+        bulk: { title: 'Bulk Upload & Scheduling', sub: 'Multi-Video Staging, AI Title Assignment & Batch Scheduling' },
         create: { title: 'Create & Publish Post', sub: 'Multi-Platform Video Studio' },
         calendar: { title: 'Visual Content Calendar', sub: 'Monthly Schedule & Publishing Grid' },
         queue: { title: 'Publishing Queue', sub: 'Auto-Post Slots & Pending Runs' },
@@ -89,6 +91,7 @@ function switchView(viewName, updateHash = true) {
     // 5. Trigger view-specific data fetches
     if (viewName === 'dashboard') loadDashboardStats();
     if (viewName === 'ai') loadAiHistory();
+    if (viewName === 'bulk') { loadBulkBatches(); renderBulkAccounts(); }
     if (viewName === 'calendar') renderCalendar();
     if (viewName === 'queue') { loadQueueSettings(); loadQueueItems(); }
     if (viewName === 'history') loadHistoryPosts();
@@ -1899,6 +1902,438 @@ loadSettings = async function() {
         console.error('Settings load error:', e);
     }
 };
+
+// =============================================================================
+// MODULE 02: BULK UPLOAD & BULK SCHEDULING CONTROLLER
+// =============================================================================
+let currentBulkBatch = null;
+let currentBulkMode = 'queue';
+let currentBulkBatchItems = [];
+
+function initBulkDropZone() {
+    const dropZone = document.getElementById('bulkDropZone');
+    const input = document.getElementById('bulkVideoInput');
+    if (!dropZone || !input) return;
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('border-indigo-500', 'bg-indigo-950/20');
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-950/20');
+        }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files && files.length > 0) {
+            handleBulkFiles(files);
+        }
+    }, false);
+
+    dropZone.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        input.click();
+    });
+
+    input.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+            handleBulkFiles(e.target.files);
+        }
+    });
+}
+
+function setBulkMode(mode) {
+    currentBulkMode = mode;
+    ['queue', 'interval', 'custom'].forEach(m => {
+        const btn = document.getElementById(`bulkModeBtn-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow cursor-pointer';
+        } else {
+            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer';
+        }
+    });
+
+    const intervalCont = document.getElementById('bulkIntervalSettings');
+    if (intervalCont) {
+        if (mode === 'interval') {
+            intervalCont.classList.remove('hidden');
+        } else {
+            intervalCont.classList.add('hidden');
+        }
+    }
+}
+
+function renderBulkAccounts() {
+    const cont = document.getElementById('bulkAccountsContainer');
+    if (!cont) return;
+
+    let html = '';
+    // YouTube
+    (currentAccounts.youtube || []).forEach(acc => {
+        html += `
+            <label class="flex items-center space-x-1.5 bg-gray-900 border border-gray-800 rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-red-500/40">
+                <input type="checkbox" class="bulk-acc-checkbox rounded bg-gray-800 border-gray-700 text-red-500 focus:ring-0" data-platform="youtube" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
+                <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-400"></i>
+                <span class="text-xs text-gray-200">${escapeHtml(acc.name)}</span>
+            </label>
+        `;
+    });
+    // Facebook
+    (currentAccounts.facebook || []).forEach(acc => {
+        html += `
+            <label class="flex items-center space-x-1.5 bg-gray-900 border border-gray-800 rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-blue-500/40">
+                <input type="checkbox" class="bulk-acc-checkbox rounded bg-gray-800 border-gray-700 text-blue-500 focus:ring-0" data-platform="facebook" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
+                <i data-lucide="facebook" class="w-3.5 h-3.5 text-blue-400"></i>
+                <span class="text-xs text-gray-200">${escapeHtml(acc.name)}</span>
+            </label>
+        `;
+    });
+    // Instagram
+    (currentAccounts.instagram || []).forEach(acc => {
+        html += `
+            <label class="flex items-center space-x-1.5 bg-gray-900 border border-gray-800 rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-pink-500/40">
+                <input type="checkbox" class="bulk-acc-checkbox rounded bg-gray-800 border-gray-700 text-pink-500 focus:ring-0" data-platform="instagram" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
+                <i data-lucide="instagram" class="w-3.5 h-3.5 text-pink-400"></i>
+                <span class="text-xs text-gray-200">${escapeHtml(acc.name)}</span>
+            </label>
+        `;
+    });
+
+    if (!html) {
+        cont.innerHTML = '<span class="text-xs text-gray-500 font-mono">No accounts connected. Go to Accounts view to connect.</span>';
+    } else {
+        cont.innerHTML = html;
+    }
+    if (window.lucide) lucide.createIcons();
+}
+
+async function handleBulkFiles(files) {
+    if (!files || files.length === 0) return;
+
+    const promptCont = document.getElementById('bulkDropPrompt');
+    const progCont = document.getElementById('bulkUploadProgressCont');
+    const bar = document.getElementById('bulkProgressBar');
+    const pct = document.getElementById('bulkProgressPercent');
+    const label = document.getElementById('bulkProgressLabel');
+
+    if (promptCont) promptCont.classList.add('hidden');
+    if (progCont) progCont.classList.remove('hidden');
+
+    const formData = new FormData();
+    for (let i = 0; i < files.length; i++) {
+        formData.append('files', files[i]);
+    }
+    formData.append('mode', currentBulkMode);
+    const intervalHours = parseFloat(document.getElementById('bulkIntervalHours')?.value || '2');
+    formData.append('interval_hours', intervalHours);
+
+    try {
+        if (label) label.textContent = `Uploading ${files.length} video(s)...`;
+        if (bar) bar.style.width = '45%';
+        if (pct) pct.textContent = '45%';
+
+        const res = await fetch('/api/bulk/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (bar) bar.style.width = '100%';
+        if (pct) pct.textContent = '100%';
+
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'Upload failed');
+
+        currentBulkBatch = json.batch;
+        currentBulkBatchItems = json.items;
+
+        // Reveal Batch Workspace
+        const ws = document.getElementById('bulkBatchWorkspace');
+        if (ws) ws.classList.remove('hidden');
+
+        renderBulkBatchItems(json.items);
+        renderBulkAccounts();
+
+        // Refresh batches drawer
+        loadBulkBatches();
+    } catch (e) {
+        alert(`Bulk Upload Error: ${e.message}`);
+    } finally {
+        setTimeout(() => {
+            if (promptCont) promptCont.classList.remove('hidden');
+            if (progCont) progCont.classList.add('hidden');
+            if (bar) bar.style.width = '0%';
+            if (pct) pct.textContent = '0%';
+        }, 1200);
+    }
+}
+
+function renderBulkBatchItems(items) {
+    const tbody = document.getElementById('bulkTableBody');
+    const badge = document.getElementById('bulkItemsCountBadge');
+    if (badge) badge.textContent = `${items.length} Videos`;
+
+    if (!tbody) return;
+    if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-gray-500 font-mono">No items in this batch.</td></tr>';
+        return;
+    }
+
+    let rowsHtml = '';
+    items.forEach((item, idx) => {
+        const sizeMb = (item.file_size / (1024 * 1024)).toFixed(1);
+        const isoTime = item.scheduled_time ? item.scheduled_time.slice(0, 16) : '';
+        const statusClass = item.status === 'SCHEDULED' 
+            ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
+            : (item.status === 'FAILED' ? 'bg-red-500/10 text-red-300 border-red-500/20' : 'bg-gray-800 text-gray-300 border-gray-700');
+
+        rowsHtml += `
+            <tr id="bulkRow-${item.id}" class="hover:bg-gray-800/30 transition">
+                <td class="py-3 px-3 text-gray-400 font-mono text-[11px]">${idx + 1}</td>
+                <td class="py-3 px-3">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="video" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+                        <div class="truncate max-w-[150px]">
+                            <div class="font-medium text-gray-200 truncate text-xs" title="${escapeHtml(item.file_name)}">${escapeHtml(item.file_name)}</div>
+                            <div class="text-[10px] text-gray-500 font-mono">${sizeMb} MB</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="py-3 px-3">
+                    <input type="text" value="${escapeHtml(item.title || '')}" 
+                        onchange="updateBulkItemField('${item.id}', 'title', this.value)"
+                        class="w-full bg-gray-900 border border-gray-800 focus:border-indigo-500 rounded-lg px-2.5 py-1 text-xs text-white" 
+                        placeholder="Video Title...">
+                </td>
+                <td class="py-3 px-3">
+                    <input type="datetime-local" value="${isoTime}" 
+                        onchange="updateBulkItemField('${item.id}', 'scheduled_time', this.value)"
+                        class="bg-gray-900 border border-gray-800 focus:border-indigo-500 rounded-lg px-2 py-1 text-xs text-indigo-300 font-mono">
+                </td>
+                <td class="py-3 px-3">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono border ${statusClass}">${item.status || 'STAGED'}</span>
+                </td>
+                <td class="py-3 px-3 text-right">
+                    <button type="button" onclick="deleteBulkBatchItem('${item.id}')" class="p-1 rounded hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition cursor-pointer" title="Delete">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+
+    tbody.innerHTML = rowsHtml;
+    if (window.lucide) lucide.createIcons();
+}
+
+async function updateBulkItemField(itemId, field, value) {
+    try {
+        const res = await fetch(`/api/bulk/items/${itemId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ [field]: value })
+        });
+        if (!res.ok) throw new Error('Failed to update item');
+    } catch (e) {
+        console.error('Update error:', e);
+    }
+}
+
+async function deleteBulkBatchItem(itemId) {
+    if (!confirm('Remove this video from the batch?')) return;
+    try {
+        const res = await fetch(`/api/bulk/items/${itemId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to delete');
+        
+        currentBulkBatchItems = currentBulkBatchItems.filter(i => i.id !== itemId);
+        renderBulkBatchItems(currentBulkBatchItems);
+    } catch (e) {
+        alert(`Delete failed: ${e.message}`);
+    }
+}
+
+async function triggerBulkAiTitles() {
+    if (!currentBulkBatch) {
+        alert('No active batch selected.');
+        return;
+    }
+
+    const btn = document.getElementById('bulkAiTitleBtn');
+    const btnText = document.getElementById('bulkAiTitleBtnText');
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Generating AI Titles...';
+
+    try {
+        const res = await fetch(`/api/bulk/batches/${currentBulkBatch.id}/ai-titles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language: 'hinglish', tone: 'viral' })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'AI title generation failed');
+
+        // Fetch refreshed batch items
+        const bRes = await fetch(`/api/bulk/batches/${currentBulkBatch.id}`);
+        const bJson = await bRes.json();
+        currentBulkBatchItems = bJson.items;
+        renderBulkBatchItems(currentBulkBatchItems);
+    } catch (e) {
+        alert(`AI Generation Error: ${e.message}`);
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = '✨ AI Auto-Title All';
+    }
+}
+
+async function confirmScheduleBulkBatch() {
+    if (!currentBulkBatch) {
+        alert('No active batch.');
+        return;
+    }
+
+    // Gather selected targets
+    const selectedBoxes = document.querySelectorAll('.bulk-acc-checkbox:checked');
+    const targets = [];
+    selectedBoxes.forEach(box => {
+        targets.push({
+            platform: box.dataset.platform,
+            id: box.dataset.id,
+            name: box.dataset.name
+        });
+    });
+
+    if (targets.length === 0) {
+        alert('Please select at least one social destination account before scheduling.');
+        return;
+    }
+
+    const btn = document.getElementById('bulkScheduleConfirmBtn');
+    if (btn) btn.disabled = true;
+
+    try {
+        const res = await fetch(`/api/bulk/batches/${currentBulkBatch.id}/schedule`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                targets: targets,
+                privacy: 'public'
+            })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'Scheduling failed');
+
+        const scheduled = json.result.scheduled_count;
+        alert(`Success! Scheduled ${scheduled} videos into the publishing queue.`);
+        
+        // Refresh batch items & past batches
+        const bRes = await fetch(`/api/bulk/batches/${currentBulkBatch.id}`);
+        const bJson = await bRes.json();
+        currentBulkBatchItems = bJson.items;
+        renderBulkBatchItems(currentBulkBatchItems);
+        loadBulkBatches();
+
+        // Switch to Queue or Calendar
+        switchView('queue');
+    } catch (e) {
+        alert(`Scheduling Error: ${e.message}`);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function loadBulkBatches() {
+    const listCont = document.getElementById('bulkBatchesList');
+    if (!listCont) return;
+
+    try {
+        const res = await fetch('/api/bulk/batches');
+        const batches = await res.json();
+
+        if (!batches || batches.length === 0) {
+            listCont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-4 text-center">No previous batches found.</div>';
+            return;
+        }
+
+        let html = '';
+        batches.forEach(b => {
+            const dateStr = b.created_at ? new Date(b.created_at).toLocaleString() : 'N/A';
+            const statusBadge = b.status === 'SCHEDULED'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">SCHEDULED</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20">STAGED</span>';
+
+            html += `
+                <div class="flex items-center justify-between p-3.5 bg-gray-900/60 border border-gray-800 rounded-xl hover:border-gray-700 transition">
+                    <div class="space-y-1">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-semibold text-gray-200">${escapeHtml(b.batch_name || 'Batch ' + b.id.slice(0, 8))}</span>
+                            ${statusBadge}
+                            <span class="text-[10px] font-mono text-gray-400 bg-gray-800 px-1.5 py-0.5 rounded">${b.total_items} items</span>
+                        </div>
+                        <div class="text-[10px] text-gray-500 font-mono">Created: ${dateStr} • Mode: ${b.mode}</div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button type="button" onclick="viewBulkBatch('${b.id}')" class="py-1 px-3 rounded-lg bg-indigo-600/10 hover:bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 text-xs font-medium transition cursor-pointer">
+                            Open
+                        </button>
+                        <button type="button" onclick="removeBulkBatch('${b.id}')" class="p-1.5 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer" title="Delete Batch">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        listCont.innerHTML = html;
+        if (window.lucide) lucide.createIcons();
+    } catch (e) {
+        listCont.innerHTML = `<div class="text-xs text-red-400 font-mono py-2">Error: ${e.message}</div>`;
+    }
+}
+
+async function viewBulkBatch(batchId) {
+    try {
+        const res = await fetch(`/api/bulk/batches/${batchId}`);
+        const data = await res.json();
+        currentBulkBatch = { id: batchId };
+        currentBulkBatchItems = data.items;
+
+        const ws = document.getElementById('bulkBatchWorkspace');
+        if (ws) ws.classList.remove('hidden');
+
+        renderBulkBatchItems(data.items);
+        renderBulkAccounts();
+
+        // Scroll to workspace
+        ws.scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+        alert(`Error opening batch: ${e.message}`);
+    }
+}
+
+async function removeBulkBatch(batchId) {
+    if (!confirm('Delete this bulk batch and its staged items?')) return;
+    try {
+        const res = await fetch(`/api/bulk/batches/${batchId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Delete failed');
+        loadBulkBatches();
+        if (currentBulkBatch && currentBulkBatch.id === batchId) {
+            const ws = document.getElementById('bulkBatchWorkspace');
+            if (ws) ws.classList.add('hidden');
+            currentBulkBatch = null;
+            currentBulkBatchItems = [];
+        }
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+    }
+}
 
 // =============================================================================
 // UTILITY: HTML ESCAPING

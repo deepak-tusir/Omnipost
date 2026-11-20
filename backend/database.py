@@ -108,6 +108,128 @@ def init_db():
             )
         """)
 
+        # Module 02: Bulk Upload & Bulk Scheduling Tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS bulk_upload_batches (
+                id TEXT PRIMARY KEY,
+                batch_name TEXT,
+                total_items INTEGER DEFAULT 0,
+                mode TEXT DEFAULT 'queue',
+                status TEXT DEFAULT 'DRAFT',
+                created_at TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS bulk_upload_items (
+                id TEXT PRIMARY KEY,
+                batch_id TEXT,
+                video_path TEXT,
+                relative_video_url TEXT,
+                file_name TEXT,
+                file_size INTEGER DEFAULT 0,
+                title TEXT,
+                caption TEXT,
+                tags TEXT,
+                platform_metadata TEXT,
+                targets TEXT,
+                scheduled_time TEXT,
+                status TEXT DEFAULT 'PENDING',
+                job_id TEXT,
+                created_at TEXT
+            )
+        """)
+
+        # Module 03: Analytics Tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS account_analytics (
+                id TEXT PRIMARY KEY,
+                platform TEXT,
+                account_id TEXT,
+                account_name TEXT,
+                total_views INTEGER DEFAULT 0,
+                total_likes INTEGER DEFAULT 0,
+                total_comments INTEGER DEFAULT 0,
+                subscribers_or_followers INTEGER DEFAULT 0,
+                last_synced_at TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS post_analytics (
+                id TEXT PRIMARY KEY,
+                post_id TEXT,
+                platform TEXT,
+                account_id TEXT,
+                external_video_id TEXT,
+                views INTEGER DEFAULT 0,
+                likes INTEGER DEFAULT 0,
+                comments INTEGER DEFAULT 0,
+                shares INTEGER DEFAULT 0,
+                updated_at TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS analytics_snapshots (
+                id TEXT PRIMARY KEY,
+                snapshot_date TEXT,
+                platform TEXT,
+                total_views INTEGER DEFAULT 0,
+                total_likes INTEGER DEFAULT 0,
+                created_at TEXT
+            )
+        """)
+
+        # Module 04: Media Library Tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS media_folders (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                parent_id TEXT,
+                created_at TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS media_files (
+                id TEXT PRIMARY KEY,
+                folder_id TEXT,
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                relative_url TEXT NOT NULL,
+                file_type TEXT DEFAULT 'video',
+                file_size INTEGER DEFAULT 0,
+                duration REAL DEFAULT 0,
+                thumbnail_url TEXT,
+                created_at TEXT
+            )
+        """)
+
+        # Module 05: Notification System Tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS notifications (
+                id TEXT PRIMARY KEY,
+                type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT,
+                link TEXT,
+                is_read INTEGER DEFAULT 0,
+                metadata TEXT,
+                created_at TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS notification_preferences (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                in_app INTEGER DEFAULT 1,
+                email_enabled INTEGER DEFAULT 0,
+                email_recipient TEXT DEFAULT ''
+            )
+        """)
+        cursor.execute("INSERT OR IGNORE INTO notification_preferences (id) VALUES (1)")
+
         conn.commit()
 
 
@@ -455,6 +577,134 @@ def get_ai_usage_stats() -> Dict[str, Any]:
             "total_tokens_used": total_tokens,
             "model_breakdown": model_counts
         }
+
+
+# ------------------------------------------------------------------------------
+# MODULE 02: BULK UPLOAD DATABASE FUNCTIONS
+# ------------------------------------------------------------------------------
+def create_bulk_batch(batch_name: str = "", mode: str = "queue") -> Dict[str, Any]:
+    bid = f"batch_{uuid.uuid4().hex[:10]}"
+    now_iso = datetime.now().isoformat()
+    name = batch_name or f"Batch {datetime.now().strftime('%d %b %H:%M')}"
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO bulk_upload_batches (id, batch_name, total_items, mode, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (bid, name, 0, mode, "DRAFT", now_iso))
+        conn.commit()
+    return {"id": bid, "batch_name": name, "total_items": 0, "mode": mode, "status": "DRAFT", "created_at": now_iso}
+
+
+def add_bulk_item(
+    batch_id: str,
+    video_path: str,
+    relative_video_url: str,
+    file_name: str,
+    file_size: int,
+    title: str = "",
+    caption: str = "",
+    tags: str = "",
+    targets: Optional[List[Dict[str, Any]]] = None,
+    scheduled_time: Optional[str] = None,
+    platform_metadata: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    item_id = f"bitem_{uuid.uuid4().hex[:10]}"
+    now_iso = datetime.now().isoformat()
+    raw_title = title or file_name.replace(".mp4", "").replace(".mov", "").replace("_", " ").strip()
+    
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO bulk_upload_items (
+                id, batch_id, video_path, relative_video_url, file_name, file_size,
+                title, caption, tags, platform_metadata, targets, scheduled_time,
+                status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            item_id, batch_id, video_path, relative_video_url, file_name, file_size,
+            raw_title, caption, tags, json.dumps(platform_metadata or {}),
+            json.dumps(targets or []), scheduled_time, "PENDING", now_iso
+        ))
+        cursor.execute("UPDATE bulk_upload_batches SET total_items = total_items + 1 WHERE id = ?", (batch_id,))
+        conn.commit()
+
+    return {
+        "id": item_id,
+        "batch_id": batch_id,
+        "video_path": video_path,
+        "relative_video_url": relative_video_url,
+        "file_name": file_name,
+        "file_size": file_size,
+        "title": raw_title,
+        "caption": caption,
+        "tags": tags,
+        "scheduled_time": scheduled_time,
+        "status": "PENDING"
+    }
+
+
+def get_bulk_batch_items(batch_id: str) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM bulk_upload_items WHERE batch_id = ? ORDER BY created_at ASC", (batch_id,))
+        rows = cursor.fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            for k in ("platform_metadata", "targets"):
+                try:
+                    d[k] = json.loads(d.get(k) or ("[]" if k == "targets" else "{}"))
+                except Exception:
+                    d[k] = [] if k == "targets" else {}
+            out.append(d)
+        return out
+
+
+def list_bulk_batches(limit: int = 30) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM bulk_upload_batches ORDER BY datetime(created_at) DESC LIMIT ?", (limit,))
+        return [dict(r) for r in cursor.fetchall()]
+
+
+def update_bulk_item(item_id: str, updates: Dict[str, Any]) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        fields = []
+        values = []
+        for k, v in updates.items():
+            if k in ("platform_metadata", "targets") and isinstance(v, (dict, list)):
+                v = json.dumps(v)
+            fields.append(f"{k} = ?")
+            values.append(v)
+        values.append(item_id)
+        query = f"UPDATE bulk_upload_items SET {', '.join(fields)} WHERE id = ?"
+        cursor.execute(query, tuple(values))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def delete_bulk_item(item_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT batch_id FROM bulk_upload_items WHERE id = ?", (item_id,))
+        row = cursor.fetchone()
+        batch_id = row["batch_id"] if row else None
+        cursor.execute("DELETE FROM bulk_upload_items WHERE id = ?", (item_id,))
+        if batch_id:
+            cursor.execute("UPDATE bulk_upload_batches SET total_items = MAX(0, total_items - 1) WHERE id = ?", (batch_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def delete_bulk_batch(batch_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM bulk_upload_items WHERE batch_id = ?", (batch_id,))
+        cursor.execute("DELETE FROM bulk_upload_batches WHERE id = ?", (batch_id,))
+        conn.commit()
+        return cursor.rowcount > 0
 
 
 def _format_post_row(row: sqlite3.Row) -> Dict[str, Any]:

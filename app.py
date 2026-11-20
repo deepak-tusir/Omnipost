@@ -54,9 +54,17 @@ from backend.database import (
     list_ai_generations,
     get_ai_generation,
     delete_ai_generation,
-    get_ai_usage_stats
+    get_ai_usage_stats,
+    create_bulk_batch,
+    add_bulk_item,
+    get_bulk_batch_items,
+    list_bulk_batches,
+    update_bulk_item,
+    delete_bulk_batch,
+    delete_bulk_item
 )
 from backend.ai_assistant import AIAssistant
+from backend.bulk_uploader import calculate_schedule_times, execute_bulk_scheduling
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -607,3 +615,148 @@ async def api_ai_delete_history(gen_id: str):
 @app.get("/api/ai/usage")
 async def api_ai_usage():
     return get_ai_usage_stats()
+
+
+# ------------------------------------------------------------------------------
+# MODULE 02: BULK UPLOAD & SCHEDULING ENDPOINTS
+# ------------------------------------------------------------------------------
+@app.post("/api/bulk/upload")
+async def api_bulk_upload(
+    files: List[UploadFile] = File(...),
+    batch_name: Optional[str] = Form(None),
+    mode: str = Form("queue"),
+    interval_hours: float = Form(2.0),
+    start_time: Optional[str] = Form(None)
+):
+    if not files:
+        raise HTTPException(status_code=400, detail="No files uploaded")
+
+    batch = create_bulk_batch(batch_name=batch_name, mode=mode)
+    schedule_times = calculate_schedule_times(
+        count=len(files),
+        mode=mode,
+        start_time_iso=start_time,
+        interval_hours=interval_hours
+    )
+
+    created_items = []
+    for idx, f in enumerate(files):
+        unique_name = f"{uuid.uuid4().hex[:10]}_{f.filename.replace(' ', '_')}"
+        saved_path = UPLOAD_DIR / unique_name
+        with open(saved_path, "wb") as buffer:
+            shutil.copyfileobj(f.file, buffer)
+
+        file_size = saved_path.stat().st_size
+        rel_url = f"uploads/{unique_name}"
+        raw_title = f.filename.rsplit(".", 1)[0].replace("_", " ").replace("-", " ").strip()
+
+        item = add_bulk_item(
+            batch_id=batch["id"],
+            video_path=str(saved_path),
+            relative_video_url=rel_url,
+            file_name=f.filename,
+            file_size=file_size,
+            title=raw_title,
+            scheduled_time=schedule_times[idx] if idx < len(schedule_times) else None
+        )
+        created_items.append(item)
+
+    return {
+        "success": True,
+        "batch": batch,
+        "total_items": len(created_items),
+        "items": created_items
+    }
+
+
+@app.get("/api/bulk/batches")
+async def api_list_bulk_batches(limit: int = 30):
+    return list_bulk_batches(limit=limit)
+
+
+@app.get("/api/bulk/batches/{batch_id}")
+async def api_get_bulk_batch(batch_id: str):
+    items = get_bulk_batch_items(batch_id)
+    return {"batch_id": batch_id, "items": items}
+
+
+@app.put("/api/bulk/items/{item_id}")
+async def api_update_bulk_item(item_id: str, payload: Dict[str, Any] = Body(...)):
+    success = update_bulk_item(item_id, payload)
+    if not success:
+        raise HTTPException(status_code=404, detail="Bulk item not found")
+    return {"success": True}
+
+
+@app.delete("/api/bulk/items/{item_id}")
+async def api_delete_bulk_item(item_id: str):
+    success = delete_bulk_item(item_id)
+    return {"success": success}
+
+
+@app.delete("/api/bulk/batches/{batch_id}")
+async def api_delete_bulk_batch(batch_id: str):
+    success = delete_bulk_batch(batch_id)
+    return {"success": success}
+
+
+@app.post("/api/bulk/batches/{batch_id}/schedule")
+async def api_schedule_bulk_batch(batch_id: str, payload: Dict[str, Any] = Body(...)):
+    targets = payload.get("targets", [])
+    privacy = payload.get("privacy", "public")
+    try:
+        res = execute_bulk_scheduling(batch_id=batch_id, global_targets=targets, global_privacy=privacy)
+        return {"success": True, "result": res}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/bulk/batches/{batch_id}/ai-titles")
+async def api_ai_generate_bulk_titles(batch_id: str, payload: Optional[Dict[str, Any]] = Body(None)):
+    items = get_bulk_batch_items(batch_id)
+    if not items:
+        raise HTTPException(status_code=404, detail="Batch has no items")
+
+    language = (payload or {}).get("language", "hinglish")
+    tone = (payload or {}).get("tone", "viral")
+
+    updated_items = []
+    for item in items:
+        try:
+            res = ai_assistant.generate_social_content(
+                topic=item["title"] or item["file_name"],
+                language=language,
+                tone=tone,
+                num_suggestions=1
+            )
+            data = res.get("data", {})
+            first_title = (data.get("titles") or [""])[0]
+            gen_desc = (data.get("descriptions") or {}).get("general", "")
+            yt_tags = ", ".join(data.get("tags", {}).get("youtube", []))
+
+            updates = {
+                "title": first_title or item["title"],
+                "caption": gen_desc or item.get("caption", ""),
+                "tags": yt_tags or item.get("tags", ""),
+                "platform_metadata": {
+                    "youtube": {
+                        "title": first_title,
+                        "description": data.get("descriptions", {}).get("youtube", ""),
+                        "tags": data.get("tags", {}).get("youtube", [])
+                    },
+                    "facebook": {
+                        "description": data.get("descriptions", {}).get("facebook", ""),
+                        "tags": data.get("tags", {}).get("facebook", [])
+                    },
+                    "instagram": {
+                        "caption": data.get("descriptions", {}).get("instagram", "")
+                    }
+                }
+            }
+            update_bulk_item(item["id"], updates)
+            item.update(updates)
+            updated_items.append(item)
+        except Exception as e:
+            print(f"Error AI generating for bulk item {item['id']}: {e}")
+
+    return {"success": True, "updated_count": len(updated_items), "items": updated_items}
