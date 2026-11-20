@@ -33,7 +33,23 @@ from backend.scheduler import (
     schedule_post,
     list_scheduled_jobs,
     cancel_scheduled_job,
+    reschedule_job,
     restore_scheduled_jobs_on_startup
+)
+from backend.database import (
+    get_dashboard_stats,
+    list_posts,
+    get_post,
+    create_post,
+    update_post,
+    delete_post,
+    get_calendar_events,
+    reschedule_post,
+    list_templates,
+    create_template,
+    delete_template,
+    get_queue_settings,
+    update_queue_settings
 )
 
 @asynccontextmanager
@@ -72,6 +88,8 @@ async def index_view(request: Request):
     platform_info = get_platform_statuses()
     all_accounts = accounts_mgr.load_accounts()
     scheduled_jobs = list_scheduled_jobs()
+    stats = get_dashboard_stats()
+    queue_settings = get_queue_settings()
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -79,7 +97,9 @@ async def index_view(request: Request):
             "creator_handle": CREATOR_HANDLE,
             "platforms": platform_info,
             "accounts": all_accounts,
-            "scheduled_count": len([j for j in scheduled_jobs if j.get("status") == "PENDING"])
+            "scheduled_count": len([j for j in scheduled_jobs if j.get("status") == "PENDING"]),
+            "stats": stats,
+            "queue_settings": queue_settings
         }
     )
 
@@ -203,6 +223,7 @@ async def api_publish_video(
     tags: str = Form(""),
     privacy: str = Form("public"),
     targets: str = Form(...),  # JSON array string of target account objects
+    platform_metadata: Optional[str] = Form(None),
     is_scheduled: str = Form("false"),
     schedule_time: Optional[str] = Form(None)
 ):
@@ -212,7 +233,6 @@ async def api_publish_video(
     try:
         target_list = json.loads(targets)
     except Exception:
-        # Fallback to comma separated
         target_list = [{"platform": p.strip(), "account_id": "default", "name": p.capitalize()} for p in targets.split(",") if p.strip()]
 
     if not target_list:
@@ -228,6 +248,13 @@ async def api_publish_video(
     relative_url = f"uploads/{unique_filename}"
     scheduled_mode = is_scheduled.lower() in ("true", "1", "yes")
 
+    meta_dict = {}
+    if platform_metadata:
+        try:
+            meta_dict = json.loads(platform_metadata)
+        except Exception:
+            meta_dict = {}
+
     # If Scheduled
     if scheduled_mode:
         if not schedule_time:
@@ -242,7 +269,8 @@ async def api_publish_video(
                 targets=target_list,
                 scheduled_time_iso=schedule_time,
                 privacy_status=privacy,
-                relative_web_url=relative_url
+                relative_web_url=relative_url,
+                platform_metadata=meta_dict
             )
             return {
                 "scheduled": True,
@@ -258,7 +286,10 @@ async def api_publish_video(
         title=title,
         caption=caption,
         tags=tag_list,
-        targets=target_list
+        targets=target_list,
+        platform_metadata=meta_dict,
+        relative_video_url=relative_url,
+        privacy=privacy
     )
 
     threading.Thread(
@@ -271,7 +302,8 @@ async def api_publish_video(
             "tags": tag_list,
             "targets": target_list,
             "privacy_status": privacy,
-            "relative_web_url": relative_url
+            "relative_web_url": relative_url,
+            "platform_metadata": meta_dict
         },
         daemon=True
     ).start()
@@ -290,3 +322,235 @@ async def api_job_status(job_id: str):
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
+
+
+# ------------------------------------------------------------------------------
+# BLUEPRINT PHASE 1: DASHBOARD, POSTS, DRAFTS, CALENDAR & TEMPLATES ENDPOINTS
+# ------------------------------------------------------------------------------
+@app.get("/api/dashboard/stats")
+async def api_dashboard_stats():
+    return get_dashboard_stats()
+
+
+@app.get("/api/posts")
+async def api_list_posts(status: Optional[str] = None, limit: int = 150):
+    return list_posts(status_filter=status, limit=limit)
+
+
+@app.get("/api/posts/{post_id}")
+async def api_get_post(post_id: str):
+    post = get_post(post_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    return post
+
+
+@app.post("/api/drafts")
+async def api_save_draft(
+    title: str = Form(""),
+    caption: str = Form(""),
+    tags: str = Form(""),
+    privacy: str = Form("public"),
+    targets: str = Form("[]"),
+    platform_metadata: Optional[str] = Form("{}"),
+    scheduled_time: Optional[str] = Form(None),
+    existing_video_url: Optional[str] = Form(None),
+    existing_video_path: Optional[str] = Form(None),
+    post_id: Optional[str] = Form(None),
+    video: Optional[UploadFile] = File(None)
+):
+    saved_path = existing_video_path
+    relative_url = existing_video_url
+
+    if video and video.filename:
+        unique_filename = f"{uuid.uuid4().hex[:12]}_{video.filename.replace(' ', '_')}"
+        sp = UPLOAD_DIR / unique_filename
+        with open(sp, "wb") as buffer:
+            shutil.copyfileobj(video.file, buffer)
+        saved_path = str(sp)
+        relative_url = f"uploads/{unique_filename}"
+
+    try:
+        parsed_targets = json.loads(targets) if targets else []
+    except Exception:
+        parsed_targets = []
+
+    try:
+        parsed_meta = json.loads(platform_metadata) if platform_metadata else {}
+    except Exception:
+        parsed_meta = {}
+
+    if post_id:
+        # Update existing post
+        updated = update_post(post_id, {
+            "title": title,
+            "caption": caption,
+            "tags": tags,
+            "video_path": saved_path or "",
+            "relative_video_url": relative_url or "",
+            "targets": parsed_targets,
+            "platform_metadata": parsed_meta,
+            "privacy": privacy,
+            "scheduled_time": scheduled_time,
+            "status": "DRAFT"
+        })
+        return {"success": True, "post": updated, "message": "Draft updated successfully"}
+    else:
+        created = create_post(
+            title=title or "Untitled Draft",
+            caption=caption,
+            tags=tags,
+            video_path=saved_path,
+            relative_video_url=relative_url,
+            platform_metadata=parsed_meta,
+            targets=parsed_targets,
+            privacy=privacy,
+            status="DRAFT",
+            scheduled_time=scheduled_time
+        )
+        return {"success": True, "post": created, "message": "Draft created successfully"}
+
+
+@app.put("/api/posts/{post_id}")
+async def api_update_post(post_id: str, payload: Dict[str, Any] = Body(...)):
+    post = get_post(post_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    updated = update_post(post_id, payload)
+    return {"success": True, "post": updated}
+
+
+@app.delete("/api/posts/{post_id}")
+async def api_delete_post(post_id: str):
+    # Cancel in scheduler if it was scheduled
+    cancel_scheduled_job(post_id)
+    deleted = delete_post(post_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Post not found")
+    return {"success": True, "message": "Post deleted"}
+
+
+@app.post("/api/posts/{post_id}/retry")
+async def api_retry_failed_targets(post_id: str):
+    post = get_post(post_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    video_path_str = post.get("video_path")
+    if not video_path_str or not Path(video_path_str).exists():
+        raise HTTPException(status_code=400, detail="Original video file is missing on server")
+
+    all_targets = post.get("targets", [])
+    results = post.get("results", {})
+    
+    # Retry only targets that have not succeeded yet
+    failed_targets = []
+    for t in all_targets:
+        name = t.get("name", t.get("platform", ""))
+        platform = t.get("platform", "")
+        if name not in results and platform not in results:
+            failed_targets.append(t)
+    
+    if not failed_targets:
+        failed_targets = all_targets  # Retry all if none specifically marked
+
+    tag_list = [t.strip() for t in post.get("tags", "").split(",") if t.strip()] if isinstance(post.get("tags"), str) else (post.get("tags") or [])
+    
+    # Start fresh job
+    job_id = orchestrator.create_job(
+        video_path=video_path_str,
+        title=post.get("title", ""),
+        caption=post.get("caption", ""),
+        tags=tag_list,
+        targets=failed_targets,
+        platform_metadata=post.get("platform_metadata"),
+        relative_video_url=post.get("relative_video_url"),
+        privacy=post.get("privacy", "public")
+    )
+
+    update_post(post_id, {"status": "PUBLISHING"})
+
+    threading.Thread(
+        target=orchestrator.execute_publish_pipeline,
+        kwargs={
+            "job_id": job_id,
+            "video_path": Path(video_path_str),
+            "title": post.get("title", ""),
+            "caption": post.get("caption", ""),
+            "tags": tag_list,
+            "targets": failed_targets,
+            "privacy_status": post.get("privacy", "public"),
+            "relative_web_url": post.get("relative_video_url"),
+            "platform_metadata": post.get("platform_metadata")
+        },
+        daemon=True
+    ).start()
+
+    return {
+        "success": True,
+        "job_id": job_id,
+        "retrying_targets": failed_targets,
+        "message": f"Retrying publish for {len(failed_targets)} target(s)."
+    }
+
+
+@app.get("/api/calendar/events")
+async def api_get_calendar_events():
+    return get_calendar_events()
+
+
+@app.post("/api/calendar/reschedule")
+async def api_calendar_reschedule(payload: Dict[str, Any] = Body(...)):
+    post_id = payload.get("post_id")
+    new_time = payload.get("new_time")
+    if not post_id or not new_time:
+        raise HTTPException(status_code=400, detail="post_id and new_time are required")
+    
+    # Update in scheduler & DB
+    success = reschedule_job(post_id, new_time)
+    if not success:
+        # If not active in scheduler file, update database post record directly
+        reschedule_post(post_id, new_time)
+    return {"success": True, "post_id": post_id, "new_time": new_time}
+
+
+@app.get("/api/queue/settings")
+async def api_get_queue_settings():
+    return get_queue_settings()
+
+
+@app.post("/api/queue/settings")
+async def api_update_queue_settings(payload: Dict[str, Any] = Body(...)):
+    is_active = payload.get("is_active", True)
+    slots = payload.get("slots", ["09:00", "14:00", "19:00"])
+    timezone = payload.get("timezone", "Asia/Kolkata")
+    updated = update_queue_settings(is_active=is_active, slots=slots, timezone=timezone)
+    return {"success": True, "settings": updated}
+
+
+@app.get("/api/templates")
+async def api_list_templates():
+    return list_templates()
+
+
+@app.post("/api/templates")
+async def api_create_template(payload: Dict[str, Any] = Body(...)):
+    name = payload.get("name", "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Template name is required")
+    tpl = create_template(
+        name=name,
+        title=payload.get("title", ""),
+        caption=payload.get("caption", ""),
+        tags=payload.get("tags", ""),
+        platform=payload.get("platform", "all")
+    )
+    return {"success": True, "template": tpl}
+
+
+@app.delete("/api/templates/{template_id}")
+async def api_delete_template(template_id: str):
+    success = delete_template(template_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return {"success": True}

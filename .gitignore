@@ -20,6 +20,8 @@ tokens/*
 # Config & Accounts Data
 config/accounts.json
 config/scheduled_jobs.json
+config/omnipost.db
+*.db
 
 # Temporary uploads & media
 uploads/*

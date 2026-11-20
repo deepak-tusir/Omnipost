@@ -1,6 +1,7 @@
 import uuid
 import time
 import threading
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -10,8 +11,9 @@ from backend.video_validator import get_video_metadata, validate_for_short_form
 from backend.youtube_uploader import YouTubeUploader
 from backend.meta_uploader import MetaUploader
 from backend.accounts_manager import AccountsManager
+from backend.database import create_post, update_post
 
-# In-memory store for background publish jobs
+# In-memory store for active background publish jobs
 _JOBS: Dict[str, Dict[str, Any]] = {}
 _LOCK = threading.Lock()
 
@@ -28,7 +30,10 @@ class Orchestrator:
         title: str,
         caption: str,
         tags: List[str],
-        targets: List[Dict[str, Any]] | List[str]
+        targets: List[Dict[str, Any]] | List[str],
+        platform_metadata: Optional[Dict[str, Any]] = None,
+        relative_video_url: Optional[str] = None,
+        privacy: str = "public"
     ) -> str:
         job_id = str(uuid.uuid4())
         
@@ -41,6 +46,7 @@ class Orchestrator:
                 normalized_targets.append(t)
 
         target_names = [t.get("name", t.get("platform", "target")) for t in normalized_targets]
+        initial_log = f"[{time.strftime('%H:%M:%S')}] Job created. Targets ({len(normalized_targets)}): {', '.join(target_names)}"
 
         with _LOCK:
             _JOBS[job_id] = {
@@ -52,11 +58,30 @@ class Orchestrator:
                 "title": title,
                 "caption": caption,
                 "tags": tags,
+                "platform_metadata": platform_metadata or {},
                 "targets": normalized_targets,
-                "logs": [f"[{time.strftime('%H:%M:%S')}] Job created. Targets ({len(normalized_targets)}): {', '.join(target_names)}"],
+                "logs": [initial_log],
                 "results": {},
                 "errors": {}
             }
+
+        # Persist to SQLite Database
+        try:
+            create_post(
+                job_id=job_id,
+                title=title,
+                caption=caption,
+                tags=", ".join(tags) if isinstance(tags, list) else str(tags),
+                video_path=video_path,
+                relative_video_url=relative_video_url or "",
+                platform_metadata=platform_metadata or {},
+                targets=normalized_targets,
+                privacy=privacy,
+                status="PUBLISHING"
+            )
+        except Exception as pe:
+            print(f"[Orchestrator] Warning creating DB post: {pe}")
+
         return job_id
 
     @staticmethod
@@ -76,6 +101,7 @@ class Orchestrator:
 
     @staticmethod
     def set_job_completed(job_id: str, results: Dict[str, Any], errors: Dict[str, Any]):
+        final_status = "SUCCESS"
         with _LOCK:
             job = _JOBS.get(job_id)
             if job:
@@ -83,50 +109,84 @@ class Orchestrator:
                 job["errors"] = errors
                 job["progress"] = 100.0
                 if errors and not results:
+                    final_status = "FAILED"
                     job["status"] = "FAILED"
                     job["logs"].append(f"[{time.strftime('%H:%M:%S')}] Job failed across all targets.")
                 elif errors:
+                    final_status = "PARTIAL_SUCCESS"
                     job["status"] = "PARTIAL_SUCCESS"
                     job["logs"].append(f"[{time.strftime('%H:%M:%S')}] Finished with some platform warnings/errors.")
                 else:
+                    final_status = "PUBLISHED"
                     job["status"] = "SUCCESS"
                     job["logs"].append(f"[{time.strftime('%H:%M:%S')}] 🚀 Successfully published to all target accounts!")
+
+        # Update in database
+        try:
+            update_post(job_id, {
+                "status": final_status,
+                "results": results,
+                "errors": errors,
+                "logs": job.get("logs", []) if job else [],
+                "published_time": datetime.now().isoformat()
+            })
+        except Exception as de:
+            print(f"[Orchestrator] Warning updating DB status: {de}")
 
     def format_content_for_platforms(
         self,
         title: str,
         caption: str,
-        tags: List[str]
+        tags: List[str],
+        platform_metadata: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Dict[str, Any]]:
-        clean_tags = [t.strip().lstrip("#") for t in tags if t.strip()]
-        hashtag_string = " ".join([f"#{t}" for t in clean_tags])
+        meta = platform_metadata or {}
 
-        # 1. YouTube Shorts formatting
-        yt_title = title.strip()
+        # 1. YouTube Shorts formatting (with custom override support)
+        yt_custom = meta.get("youtube") or {}
+        yt_raw_title = yt_custom.get("title") or title
+        yt_raw_desc = yt_custom.get("description") or caption
+        yt_raw_tags = yt_custom.get("tags") or tags
+        clean_yt_tags = [t.strip().lstrip("#") for t in (yt_raw_tags if isinstance(yt_raw_tags, list) else str(yt_raw_tags).split(",")) if str(t).strip()]
+        hashtag_string_yt = " ".join([f"#{t}" for t in clean_yt_tags])
+
+        yt_title = yt_raw_title.strip()
         if "#Shorts" not in yt_title and "#shorts" not in yt_title:
             if len(yt_title) + len(" #Shorts") <= 100:
                 yt_title = f"{yt_title} #Shorts"
         
         yt_description = (
-            f"{caption.strip()}\n\n"
-            f"{hashtag_string}\n\n"
+            f"{yt_raw_desc.strip()}\n\n"
+            f"{hashtag_string_yt}\n\n"
             f"Created by {CREATOR_HANDLE}"
         ).strip()
 
-        # 2. Instagram Reels formatting
+        # 2. Instagram Reels formatting (with custom override support)
+        ig_custom = meta.get("instagram") or {}
+        ig_raw_caption = ig_custom.get("caption") or caption
+        ig_raw_tags = ig_custom.get("tags") or tags
+        clean_ig_tags = [t.strip().lstrip("#") for t in (ig_raw_tags if isinstance(ig_raw_tags, list) else str(ig_raw_tags).split(",")) if str(t).strip()]
+        hashtag_string_ig = " ".join([f"#{t}" for t in clean_ig_tags])
+
         ig_caption = (
             f"{title.strip()}\n\n"
-            f"{caption.strip()}\n\n"
+            f"{ig_raw_caption.strip()}\n\n"
             f"• • •\n"
-            f"{hashtag_string}\n\n"
+            f"{hashtag_string_ig}\n\n"
             f"Follow {CREATOR_HANDLE} for more!"
         ).strip()
 
-        # 3. Facebook Page formatting
+        # 3. Facebook Page formatting (with custom override support)
+        fb_custom = meta.get("facebook") or {}
+        fb_raw_desc = fb_custom.get("description") or caption
+        fb_raw_tags = fb_custom.get("tags") or tags
+        clean_fb_tags = [t.strip().lstrip("#") for t in (fb_raw_tags if isinstance(fb_raw_tags, list) else str(fb_raw_tags).split(",")) if str(t).strip()]
+        hashtag_string_fb = " ".join([f"#{t}" for t in clean_fb_tags])
+
         fb_description = (
             f"{title.strip()}\n\n"
-            f"{caption.strip()}\n\n"
-            f"{hashtag_string}\n\n"
+            f"{fb_raw_desc.strip()}\n\n"
+            f"{hashtag_string_fb}\n\n"
             f"Via {CREATOR_HANDLE}"
         ).strip()
 
@@ -134,7 +194,7 @@ class Orchestrator:
             "youtube": {
                 "title": yt_title,
                 "description": yt_description,
-                "tags": clean_tags
+                "tags": clean_yt_tags
             },
             "instagram": {
                 "caption": ig_caption
@@ -154,7 +214,8 @@ class Orchestrator:
         targets: List[Dict[str, Any]] | List[str],
         privacy_status: str = "public",
         scheduled_iso: Optional[str] = None,
-        relative_web_url: Optional[str] = None
+        relative_web_url: Optional[str] = None,
+        platform_metadata: Optional[Dict[str, Any]] = None
     ):
         video_file = Path(video_path)
         self.append_log(job_id, f"Validating video file: {video_file.name}", progress=5.0)
@@ -179,7 +240,7 @@ class Orchestrator:
             progress=15.0
         )
 
-        formatted = self.format_content_for_platforms(title, caption, tags)
+        formatted = self.format_content_for_platforms(title, caption, tags, platform_metadata=platform_metadata)
 
         # Normalize targets
         normalized_targets: List[Dict[str, Any]] = []

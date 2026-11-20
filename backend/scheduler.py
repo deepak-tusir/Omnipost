@@ -8,6 +8,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.date import DateTrigger
 
 from backend.config import BASE_DIR
+from backend.database import create_post, update_post, delete_post
 
 CONFIG_DIR = BASE_DIR / "config"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -48,11 +49,12 @@ def schedule_post(
     targets: List[Dict[str, str]],
     scheduled_time_iso: str,
     privacy_status: str = "public",
-    relative_web_url: Optional[str] = None
+    relative_web_url: Optional[str] = None,
+    platform_metadata: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Schedules a post to be published at a future ISO timestamp.
-    Persists to disk so it survives server restarts.
+    Persists to disk and database so it survives server restarts.
     """
     run_date = datetime.fromisoformat(scheduled_time_iso)
     if run_date.timestamp() <= time.time():
@@ -68,6 +70,7 @@ def schedule_post(
         "caption": caption,
         "tags": tags,
         "targets": targets,
+        "platform_metadata": platform_metadata or {},
         "scheduled_time": scheduled_time_iso,
         "privacy": privacy_status,
         "relative_web_url": relative_web_url,
@@ -78,6 +81,24 @@ def schedule_post(
     jobs = _load_jobs()
     jobs.append(job_record)
     _save_jobs(jobs)
+
+    # Save to Database
+    try:
+        create_post(
+            job_id=job_id,
+            title=title,
+            caption=caption,
+            tags=", ".join(tags) if isinstance(tags, list) else str(tags),
+            video_path=video_path,
+            relative_video_url=relative_web_url,
+            platform_metadata=platform_metadata or {},
+            targets=targets,
+            privacy=privacy_status,
+            status="SCHEDULED",
+            scheduled_time=scheduled_time_iso
+        )
+    except Exception as de:
+        print(f"[Scheduler] Warning creating DB scheduled post: {de}")
 
     # Register in APScheduler
     scheduler = get_scheduler()
@@ -115,7 +136,8 @@ def _execute_scheduled_task(job_id: str):
         title=job["title"],
         caption=job["caption"],
         tags=job["tags"],
-        targets=job["targets"]
+        targets=job["targets"],
+        platform_metadata=job.get("platform_metadata")
     )
 
     try:
@@ -127,7 +149,8 @@ def _execute_scheduled_task(job_id: str):
             tags=job["tags"],
             targets=job["targets"],
             privacy_status=job.get("privacy", "public"),
-            relative_web_url=job.get("relative_web_url")
+            relative_web_url=job.get("relative_web_url"),
+            platform_metadata=job.get("platform_metadata")
         )
         job["status"] = "COMPLETED"
         job["execution_job_id"] = run_job_id
@@ -154,8 +177,65 @@ def cancel_scheduled_job(job_id: str) -> bool:
     jobs = [j for j in jobs if j.get("id") != job_id]
     if len(jobs) != initial_len:
         _save_jobs(jobs)
+        try:
+            update_post(job_id, {"status": "CANCELLED"})
+        except Exception:
+            pass
         return True
     return False
+
+
+def reschedule_job(job_id: str, new_scheduled_time_iso: str) -> bool:
+    run_date = datetime.fromisoformat(new_scheduled_time_iso)
+    if run_date.timestamp() <= time.time():
+        raise ValueError("New scheduled time must be in the future.")
+
+    jobs = _load_jobs()
+    job = next((j for j in jobs if j.get("id") == job_id), None)
+    if not job:
+        # Check if exists in DB
+        from backend.database import get_post
+        db_post = get_post(job_id)
+        if not db_post:
+            return False
+        job = {
+            "id": db_post["id"],
+            "video_path": db_post["video_path"],
+            "title": db_post["title"],
+            "caption": db_post["caption"],
+            "tags": db_post["tags"].split(",") if isinstance(db_post["tags"], str) else db_post["tags"],
+            "targets": db_post["targets"],
+            "privacy": db_post["privacy"],
+            "relative_web_url": db_post["relative_video_url"],
+            "scheduled_time": new_scheduled_time_iso,
+            "status": "PENDING"
+        }
+        jobs.append(job)
+
+    job["scheduled_time"] = new_scheduled_time_iso
+    job["status"] = "PENDING"
+    _save_jobs(jobs)
+
+    # Update in Database
+    try:
+        update_post(job_id, {
+            "scheduled_time": new_scheduled_time_iso,
+            "status": "SCHEDULED"
+        })
+    except Exception as e:
+        print(f"[Scheduler] DB reschedule error: {e}")
+
+    # Re-register in APScheduler
+    scheduler = get_scheduler()
+    scheduler.add_job(
+        func=_execute_scheduled_task,
+        trigger=DateTrigger(run_date=run_date),
+        args=[job_id],
+        id=job_id,
+        name=f"Publish: {job['title'][:30]}",
+        replace_existing=True
+    )
+    return True
 
 
 def restore_scheduled_jobs_on_startup():
