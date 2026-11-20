@@ -58,6 +58,6 @@ if __name__ == "__main__":
         host=APP_HOST,
         port=APP_PORT,
         reload=True,
-        reload_dirs=[str(BASE_DIR / "backend"), str(BASE_DIR / "web")],
-        reload_excludes=["*.mp4", "*.mov", "uploads/*", "config/*", "tokens/*"]
+        reload_dirs=[str(BASE_DIR)],
+        reload_excludes=["*.mp4", "*.mov", "uploads/*", "config/*", "tokens/*", ".git/*", "venv/*"]
     )
