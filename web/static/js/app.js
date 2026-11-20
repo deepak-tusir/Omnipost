@@ -21,6 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initSettingsListeners();
     loadAccounts();
     loadDashboardStats();
+    pollNotificationsCount();
+    setInterval(pollNotificationsCount, 15000);
 
     // Set default schedule datetime picker to +30 mins
     setDefaultScheduleTime();
@@ -34,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function initViewRouter() {
     const hash = window.location.hash.replace('#', '');
-    const validViews = ['dashboard', 'ai', 'bulk', 'create', 'calendar', 'queue', 'history', 'templates', 'accounts', 'settings'];
+    const validViews = ['dashboard', 'ai', 'bulk', 'analytics', 'media', 'create', 'calendar', 'queue', 'history', 'templates', 'accounts', 'settings'];
     const initialView = validViews.includes(hash) ? hash : 'dashboard';
     switchView(initialView, false);
 }
@@ -47,9 +49,9 @@ function switchView(viewName, updateHash = true) {
 
     // 1. Hide all views
     const views = [
-        'viewDashboard', 'viewAi', 'viewBulk', 'viewCreate', 'viewCalendar',
-        'viewQueue', 'viewHistory', 'viewTemplates',
-        'viewAccounts', 'viewSettings'
+        'viewDashboard', 'viewAi', 'viewBulk', 'viewAnalytics', 'viewMedia',
+        'viewCreate', 'viewCalendar', 'viewQueue', 'viewHistory',
+        'viewTemplates', 'viewAccounts', 'viewSettings'
     ];
     views.forEach(v => {
         const el = document.getElementById(v);
@@ -74,6 +76,8 @@ function switchView(viewName, updateHash = true) {
         dashboard: { title: 'Dashboard Overview', sub: 'System Metrics & Live Activity' },
         ai: { title: 'AI Social Assistant', sub: 'Gemini AI Content Engine & Viral Metadata Generator' },
         bulk: { title: 'Bulk Upload & Scheduling', sub: 'Multi-Video Staging, AI Title Assignment & Batch Scheduling' },
+        analytics: { title: 'Multi-Channel Analytics', sub: 'Cross-Platform Views, Engagement & Performance Comparison' },
+        media: { title: 'Media & Creative Library', sub: 'Asset Folders, 5GB Quota & 1-Click Post Creation' },
         create: { title: 'Create & Publish Post', sub: 'Multi-Platform Video Studio' },
         calendar: { title: 'Visual Content Calendar', sub: 'Monthly Schedule & Publishing Grid' },
         queue: { title: 'Publishing Queue', sub: 'Auto-Post Slots & Pending Runs' },
@@ -92,6 +96,8 @@ function switchView(viewName, updateHash = true) {
     if (viewName === 'dashboard') loadDashboardStats();
     if (viewName === 'ai') loadAiHistory();
     if (viewName === 'bulk') { loadBulkBatches(); renderBulkAccounts(); }
+    if (viewName === 'analytics') loadAnalytics();
+    if (viewName === 'media') { loadMediaFolders(); loadMediaAssets(); loadMediaQuota(); }
     if (viewName === 'calendar') renderCalendar();
     if (viewName === 'queue') { loadQueueSettings(); loadQueueItems(); }
     if (viewName === 'history') loadHistoryPosts();
@@ -2332,6 +2338,621 @@ async function removeBulkBatch(batchId) {
         }
     } catch (e) {
         alert(`Error: ${e.message}`);
+    }
+}
+
+// =============================================================================
+// MODULE 03: ANALYTICS CONTROLLER
+// =============================================================================
+let currentAnalyticsDays = 30;
+
+async function loadAnalytics(days = currentAnalyticsDays) {
+    try {
+        const res = await fetch(`/api/analytics/summary?days=${days}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error('Failed to load analytics');
+
+        // Overview KPIs
+        const ov = data.overview || {};
+        const vEl = document.getElementById('anTotalViews');
+        const lEl = document.getElementById('anTotalLikes');
+        const cEl = document.getElementById('anTotalComments');
+        const aEl = document.getElementById('anTotalAudience');
+
+        if (vEl) vEl.textContent = Number(ov.total_views || 0).toLocaleString();
+        if (lEl) lEl.textContent = Number(ov.total_likes || 0).toLocaleString();
+        if (cEl) cEl.textContent = Number(ov.total_comments || 0).toLocaleString();
+        if (aEl) aEl.textContent = Number(ov.total_audience || 0).toLocaleString();
+
+        // Platform cards breakdown
+        const pl = ov.platforms || {};
+        // YouTube
+        const ytP = pl.youtube || {};
+        const ytViews = document.getElementById('anYtViews');
+        const ytLikes = document.getElementById('anYtLikes');
+        const ytComments = document.getElementById('anYtComments');
+        if (ytViews) ytViews.textContent = Number(ytP.views || 0).toLocaleString();
+        if (ytLikes) ytLikes.textContent = Number(ytP.likes || 0).toLocaleString();
+        if (ytComments) ytComments.textContent = Number(ytP.comments || 0).toLocaleString();
+
+        // Facebook
+        const fbP = pl.facebook || {};
+        const fbViews = document.getElementById('anFbViews');
+        const fbLikes = document.getElementById('anFbLikes');
+        const fbComments = document.getElementById('anFbComments');
+        if (fbViews) fbViews.textContent = Number(fbP.views || 0).toLocaleString();
+        if (fbLikes) fbLikes.textContent = Number(fbP.likes || 0).toLocaleString();
+        if (fbComments) fbComments.textContent = Number(fbP.comments || 0).toLocaleString();
+
+        // Instagram
+        const igP = pl.instagram || {};
+        const igViews = document.getElementById('anIgViews');
+        const igLikes = document.getElementById('anIgLikes');
+        const igComments = document.getElementById('anIgComments');
+        if (igViews) igViews.textContent = Number(igP.views || 0).toLocaleString();
+        if (igLikes) igLikes.textContent = Number(igP.likes || 0).toLocaleString();
+        if (igComments) igComments.textContent = Number(igP.comments || 0).toLocaleString();
+
+        // Render Top Performing Posts
+        const topCont = document.getElementById('anTopPostsCont');
+        if (topCont) {
+            const topPosts = data.top_posts || [];
+            if (topPosts.length === 0) {
+                topCont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-4 text-center">No post analytics data yet. Click \'Sync Now\'.</div>';
+            } else {
+                topCont.innerHTML = topPosts.map((p, idx) => `
+                    <div class="flex items-center justify-between p-3 bg-gray-900/60 border border-gray-800 rounded-xl hover:border-gray-700 transition">
+                        <div class="flex items-center space-x-3">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 font-mono text-xs flex items-center justify-center font-bold">#${idx + 1}</span>
+                            <div class="truncate max-w-[200px]">
+                                <div class="text-xs font-semibold text-gray-200 truncate" title="${escapeHtml(p.title || 'Untitled')}">${escapeHtml(p.title || 'Untitled')}</div>
+                                <div class="text-[10px] text-gray-500 font-mono">${(p.platform || '').toUpperCase()}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 text-right">
+                            <div>
+                                <div class="text-xs font-bold font-mono text-white">${Number(p.views || 0).toLocaleString()}</div>
+                                <div class="text-[10px] text-emerald-400 font-mono">views</div>
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold font-mono text-pink-400">${Number(p.likes || 0).toLocaleString()}</div>
+                                <div class="text-[10px] text-gray-500 font-mono">likes</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Render Lowest Performing Posts
+        const lowCont = document.getElementById('anLowestPostsCont');
+        if (lowCont) {
+            const lowPosts = data.lowest_posts || [];
+            if (lowPosts.length === 0) {
+                lowCont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-4 text-center">No underperforming posts detected.</div>';
+            } else {
+                lowCont.innerHTML = lowPosts.map(p => `
+                    <div class="flex items-center justify-between p-3 bg-gray-900/60 border border-gray-800 rounded-xl hover:border-gray-700 transition">
+                        <div class="truncate max-w-[220px]">
+                            <div class="text-xs font-semibold text-gray-200 truncate" title="${escapeHtml(p.title || 'Untitled')}">${escapeHtml(p.title || 'Untitled')}</div>
+                            <div class="text-[10px] text-gray-500 font-mono">${(p.platform || '').toUpperCase()}</div>
+                        </div>
+                        <div class="flex items-center space-x-3 text-right">
+                            <div>
+                                <div class="text-xs font-bold font-mono text-gray-300">${Number(p.views || 0).toLocaleString()}</div>
+                                <div class="text-[10px] text-gray-500 font-mono">views</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Render Cross-Platform Comparison Table
+        const cpBody = document.getElementById('anCrossPlatformBody');
+        if (cpBody) {
+            const cpList = data.cross_platform || [];
+            if (cpList.length === 0) {
+                cpBody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-gray-500 font-mono">No multi-platform posts recorded yet.</td></tr>';
+            } else {
+                cpBody.innerHTML = cpList.map(item => {
+                    const plMap = item.platforms || {};
+                    const yt = plMap.youtube || { views: 0, likes: 0 };
+                    const fb = plMap.facebook || { views: 0, likes: 0 };
+                    const ig = plMap.instagram || { views: 0, likes: 0 };
+
+                    let topPlatform = 'YouTube';
+                    let maxViews = yt.views;
+                    if (fb.views > maxViews) { topPlatform = 'Facebook'; maxViews = fb.views; }
+                    if (ig.views > maxViews) { topPlatform = 'Instagram'; maxViews = ig.views; }
+
+                    return `
+                        <tr class="hover:bg-gray-800/30 transition">
+                            <td class="py-3 px-3 font-medium text-gray-200">${escapeHtml(item.title)}</td>
+                            <td class="py-3 px-3 font-mono text-red-300">${Number(yt.views).toLocaleString()}</td>
+                            <td class="py-3 px-3 font-mono text-blue-300">${Number(fb.views).toLocaleString()}</td>
+                            <td class="py-3 px-3 font-mono text-pink-300">${Number(ig.views).toLocaleString()}</td>
+                            <td class="py-3 px-3 text-right">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">${topPlatform} Winner</span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        if (window.lucide) lucide.createIcons();
+    } catch (e) {
+        console.error('Analytics error:', e);
+    }
+}
+
+function filterAnalyticsTimeframe(days) {
+    currentAnalyticsDays = days;
+    [7, 30, 90, 365].forEach(d => {
+        const btn = document.getElementById(`anTimeBtn-${d}`);
+        if (!btn) return;
+        if (d === days) {
+            btn.className = 'an-time-btn py-1 px-2.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer font-mono';
+        } else {
+            btn.className = 'an-time-btn py-1 px-2.5 rounded-lg text-gray-400 hover:text-white cursor-pointer font-mono';
+        }
+    });
+    loadAnalytics(days);
+}
+
+async function syncAnalytics() {
+    const btn = document.getElementById('analyticsSyncBtn');
+    const icon = document.getElementById('syncIcon');
+    const txt = document.getElementById('syncBtnText');
+
+    if (btn) btn.disabled = true;
+    if (icon) icon.classList.add('animate-spin');
+    if (txt) txt.textContent = 'Syncing...';
+
+    try {
+        const res = await fetch('/api/analytics/sync', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'Sync failed');
+
+        await loadAnalytics(currentAnalyticsDays);
+        alert(`Analytics synced successfully! Refreshed ${json.result.accounts_synced} account(s).`);
+    } catch (e) {
+        alert(`Sync Error: ${e.message}`);
+    } finally {
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove('animate-spin');
+        if (txt) txt.textContent = 'Sync Now';
+    }
+}
+
+function exportAnalyticsCsv() {
+    window.open('/api/analytics/export?format=csv', '_blank');
+}
+
+
+// =============================================================================
+// MODULE 04: MEDIA LIBRARY CONTROLLER
+// =============================================================================
+let currentMediaFolderId = null;
+let currentMediaTypeFilter = 'all';
+
+async function loadMediaFolders() {
+    const listCont = document.getElementById('mediaFoldersList');
+    if (!listCont) return;
+
+    try {
+        const res = await fetch('/api/media/folders');
+        const folders = await res.json();
+
+        let html = `
+            <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold ${currentMediaFolderId === null ? 'bg-cyan-600 text-white shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} cursor-pointer">
+                📁 All Assets
+            </button>
+        `;
+
+        folders.forEach(f => {
+            const isActive = currentMediaFolderId === f.id;
+            html += `
+                <div class="flex items-center space-x-1 py-1 px-2 rounded-xl text-xs font-medium ${isActive ? 'bg-cyan-600 text-white shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} transition">
+                    <button type="button" onclick="selectMediaFolder('${f.id}')" class="cursor-pointer">
+                        📂 ${escapeHtml(f.name)}
+                    </button>
+                    <button type="button" onclick="deleteMediaFolder('${f.id}')" class="p-0.5 hover:text-red-400 cursor-pointer" title="Delete Folder">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                </div>
+            `;
+        });
+
+        listCont.innerHTML = html;
+        if (window.lucide) lucide.createIcons();
+    } catch (e) {
+        console.error('Error loading media folders:', e);
+    }
+}
+
+function selectMediaFolder(folderId) {
+    currentMediaFolderId = folderId;
+    loadMediaFolders();
+    loadMediaAssets();
+}
+
+function openNewFolderModal() {
+    const modal = document.getElementById('newFolderModal');
+    if (modal) modal.classList.remove('hidden');
+    const input = document.getElementById('newFolderNameInput');
+    if (input) { input.value = ''; input.focus(); }
+}
+
+function closeNewFolderModal() {
+    const modal = document.getElementById('newFolderModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function submitCreateFolder() {
+    const input = document.getElementById('newFolderNameInput');
+    const name = (input ? input.value : '').trim();
+    if (!name) {
+        alert('Please enter a folder name.');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/media/folders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'Folder creation failed');
+
+        closeNewFolderModal();
+        loadMediaFolders();
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+    }
+}
+
+async function deleteMediaFolder(folderId) {
+    if (!confirm('Delete this folder? Assets will be kept in All Assets.')) return;
+    try {
+        const res = await fetch(`/api/media/folders/${folderId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Delete failed');
+        if (currentMediaFolderId === folderId) currentMediaFolderId = null;
+        loadMediaFolders();
+        loadMediaAssets();
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+    }
+}
+
+async function loadMediaAssets() {
+    const grid = document.getElementById('mediaAssetsGrid');
+    if (!grid) return;
+
+    try {
+        const searchInput = document.getElementById('mediaSearchInput');
+        const search = searchInput ? searchInput.value.trim() : '';
+        let url = `/api/media/assets?limit=100`;
+        if (currentMediaFolderId) url += `&folder_id=${currentMediaFolderId}`;
+        if (currentMediaTypeFilter !== 'all') url += `&file_type=${currentMediaTypeFilter}`;
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+
+        const res = await fetch(url);
+        const assets = await res.json();
+
+        if (!assets || assets.length === 0) {
+            grid.innerHTML = '<div class="col-span-full py-12 text-center text-gray-500 font-mono text-xs">No media assets in this folder. Click \'Upload Media\' to add.</div>';
+            return;
+        }
+
+        let html = '';
+        assets.forEach(a => {
+            const sizeMb = (a.file_size / (1024 * 1024)).toFixed(1);
+            const isVideo = a.file_type === 'video';
+            const durationBadge = isVideo && a.duration > 0
+                ? `<span class="absolute top-2 right-2 text-[10px] font-mono bg-black/80 text-white px-1.5 py-0.5 rounded backdrop-blur-xs">${Math.floor(a.duration)}s</span>`
+                : '';
+
+            html += `
+                <div class="bg-cardbg border border-borderbg rounded-2xl overflow-hidden shadow-lg group hover:border-cyan-500/40 transition flex flex-col justify-between">
+                    <div class="relative bg-gray-900/90 aspect-video flex items-center justify-center overflow-hidden">
+                        ${isVideo 
+                            ? `<video src="/${a.relative_url}" class="w-full h-full object-cover" muted onmouseover="this.play()" onmouseout="this.pause()"></video>
+                               <div class="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition">
+                                   <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center text-cyan-400">
+                                       <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
+                                   </div>
+                               </div>`
+                            : `<img src="/${a.relative_url}" class="w-full h-full object-cover">`
+                        }
+                        ${durationBadge}
+                    </div>
+
+                    <div class="p-3.5 space-y-3">
+                        <div>
+                            <div class="text-xs font-semibold text-gray-200 truncate" title="${escapeHtml(a.file_name)}">${escapeHtml(a.file_name)}</div>
+                            <div class="text-[10px] text-gray-500 font-mono mt-0.5">${sizeMb} MB • ${(a.file_type || 'asset').toUpperCase()}</div>
+                        </div>
+
+                        <div class="flex items-center space-x-2 pt-1 border-t border-gray-800">
+                            <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.file_path)}', '${escapeHtml(a.file_name)}', '${escapeHtml(a.relative_url)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-cyan-600/10 hover:bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                <span>Use in Post</span>
+                            </button>
+                            <button type="button" onclick="deleteMediaAsset('${a.id}')" class="p-1.5 rounded-xl text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer" title="Delete Asset">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        grid.innerHTML = html;
+        if (window.lucide) lucide.createIcons();
+    } catch (e) {
+        grid.innerHTML = `<div class="col-span-full py-8 text-center text-red-400 font-mono text-xs">Error: ${e.message}</div>`;
+    }
+}
+
+function filterMediaAssets() {
+    loadMediaAssets();
+}
+
+function setMediaTypeFilter(type) {
+    currentMediaTypeFilter = type;
+    ['all', 'video', 'image'].forEach(t => {
+        const btn = document.getElementById(`mediaTypeBtn-${t}`);
+        if (!btn) return;
+        if (t === type) {
+            btn.className = 'media-type-btn py-1 px-3 rounded-lg bg-gray-800 text-white font-medium cursor-pointer';
+        } else {
+            btn.className = 'media-type-btn py-1 px-3 rounded-lg text-gray-400 hover:text-white cursor-pointer';
+        }
+    });
+    loadMediaAssets();
+}
+
+async function uploadMediaFile(inputEl) {
+    if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
+    const file = inputEl.files[0];
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (currentMediaFolderId) formData.append('folder_id', currentMediaFolderId);
+
+    try {
+        const res = await fetch('/api/media/upload', {
+            method: 'POST',
+            body: formData
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'Upload failed');
+
+        inputEl.value = '';
+        loadMediaAssets();
+        loadMediaQuota();
+    } catch (e) {
+        alert(`Media Upload Error: ${e.message}`);
+    }
+}
+
+async function deleteMediaAsset(assetId) {
+    if (!confirm('Delete this media asset?')) return;
+    try {
+        const res = await fetch(`/api/media/assets/${assetId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Delete failed');
+        loadMediaAssets();
+        loadMediaQuota();
+    } catch (e) {
+        alert(`Delete failed: ${e.message}`);
+    }
+}
+
+async function loadMediaQuota() {
+    try {
+        const res = await fetch('/api/media/quota');
+        const q = await res.json();
+
+        const qText = document.getElementById('mediaQuotaText');
+        const qBar = document.getElementById('mediaQuotaBar');
+        const fCount = document.getElementById('mediaTotalFilesCount');
+        const vCount = document.getElementById('mediaVideoCount');
+
+        if (qText) qText.textContent = `${q.used_mb} MB / ${q.quota_gb} GB`;
+        if (qBar) qBar.style.width = `${Math.min(100, q.used_percent)}%`;
+        if (fCount) fCount.textContent = `${q.total_files} assets`;
+        if (vCount) vCount.textContent = `${q.video_count} videos`;
+    } catch (e) {
+        console.error('Error loading media quota:', e);
+    }
+}
+
+function reuseMediaInCreatePost(filePath, fileName, relUrl) {
+    // 1. Switch view to create
+    switchView('create');
+
+    // 2. Populate file preview
+    selectedFile = {
+        name: fileName,
+        size: 0,
+        path: filePath,
+        relativeUrl: relUrl
+    };
+
+    const dropPrompt = document.getElementById('dropPrompt');
+    const filePreview = document.getElementById('videoFilePreview');
+    const fileNameEl = document.getElementById('previewFileName');
+    const titleInput = document.getElementById('videoTitle');
+
+    if (dropPrompt) dropPrompt.classList.add('hidden');
+    if (filePreview) filePreview.classList.remove('hidden');
+    if (fileNameEl) fileNameEl.textContent = fileName;
+
+    // 3. Auto-populate title if empty
+    if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
+        const cleanTitle = fileName.replace(/\.[^/.]+$/, '').replace(/[_\\-]/g, ' ').trim();
+        titleInput.value = cleanTitle;
+        updateMockupPreview();
+    }
+}
+
+
+// =============================================================================
+// MODULE 05: NOTIFICATION SYSTEM CONTROLLER
+// =============================================================================
+async function pollNotificationsCount() {
+    try {
+        const res = await fetch('/api/notifications/unread-count');
+        const data = await res.json();
+        const unread = data.unread || 0;
+
+        const badge = document.getElementById('notifBadge');
+        const dCount = document.getElementById('drawerNotifCount');
+
+        if (badge) {
+            if (unread > 0) {
+                badge.textContent = unread > 99 ? '99+' : unread;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+        if (dCount) dCount.textContent = `${unread} new`;
+    } catch (e) {
+        // silently catch poll errors
+    }
+}
+
+function toggleNotificationDrawer() {
+    const drawer = document.getElementById('notifDrawer');
+    const backdrop = document.getElementById('notifBackdrop');
+    if (!drawer || !backdrop) return;
+
+    if (drawer.classList.contains('translate-x-full')) {
+        drawer.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+        loadNotifications();
+        loadNotificationPreferences();
+    } else {
+        closeNotificationDrawer();
+    }
+}
+
+function closeNotificationDrawer() {
+    const drawer = document.getElementById('notifDrawer');
+    const backdrop = document.getElementById('notifBackdrop');
+    if (drawer) drawer.classList.add('translate-x-full');
+    if (backdrop) backdrop.classList.add('hidden');
+}
+
+async function loadNotifications() {
+    const cont = document.getElementById('notifItemsContainer');
+    if (!cont) return;
+
+    try {
+        const res = await fetch('/api/notifications?limit=30');
+        const notifs = await res.json();
+
+        if (!notifs || notifs.length === 0) {
+            cont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-8 text-center">No notifications yet.</div>';
+            return;
+        }
+
+        let html = '';
+        notifs.forEach(n => {
+            const isRead = n.is_read === 1;
+            const timeStr = n.created_at ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            
+            let iconHtml = '<i data-lucide="info" class="w-4 h-4 text-blue-400"></i>';
+            let borderClass = 'border-gray-800';
+            if (n.type === 'SUCCESS') {
+                iconHtml = '<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>';
+                borderClass = 'border-emerald-500/20';
+            } else if (n.type === 'ERROR') {
+                iconHtml = '<i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i>';
+                borderClass = 'border-red-500/20';
+            }
+
+            const retryBtn = n.type === 'ERROR' && n.metadata && n.metadata.retryable
+                ? `<button type="button" onclick="closeNotificationDrawer(); switchView('history');" class="mt-2 py-1 px-2.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 border border-red-500/30 text-red-300 text-[11px] font-semibold cursor-pointer">
+                       Retry in History
+                   </button>`
+                : '';
+
+            html += `
+                <div class="p-3 bg-gray-900/80 border ${borderClass} rounded-xl space-y-1.5 transition ${isRead ? 'opacity-70' : 'bg-gray-900 shadow-md'}">
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-center space-x-2">
+                            ${iconHtml}
+                            <span class="text-xs font-bold text-gray-200">${escapeHtml(n.title)}</span>
+                        </div>
+                        <div class="flex items-center space-x-1.5">
+                            <span class="text-[10px] text-gray-500 font-mono">${timeStr}</span>
+                            <button type="button" onclick="deleteNotif('${n.id}')" class="text-gray-500 hover:text-red-400 cursor-pointer">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-300 pl-6">${escapeHtml(n.message || '')}</p>
+                    <div class="pl-6">${retryBtn}</div>
+                </div>
+            `;
+        });
+
+        cont.innerHTML = html;
+        if (window.lucide) lucide.createIcons();
+    } catch (e) {
+        cont.innerHTML = `<div class="text-xs text-red-400 font-mono py-2">Error: ${e.message}</div>`;
+    }
+}
+
+async function markAllNotificationsAsRead() {
+    try {
+        await fetch('/api/notifications/mark-all-read', { method: 'POST' });
+        loadNotifications();
+        pollNotificationsCount();
+    } catch (e) {
+        console.error('Mark read error:', e);
+    }
+}
+
+async function deleteNotif(notifId) {
+    try {
+        await fetch(`/api/notifications/${notifId}`, { method: 'DELETE' });
+        loadNotifications();
+        pollNotificationsCount();
+    } catch (e) {
+        console.error('Delete notif error:', e);
+    }
+}
+
+async function loadNotificationPreferences() {
+    try {
+        const res = await fetch('/api/notifications/preferences');
+        const p = await res.json();
+        const inApp = document.getElementById('notifPrefInApp');
+        const email = document.getElementById('notifPrefEmail');
+        if (inApp) inApp.checked = p.in_app === 1;
+        if (email) email.checked = p.email_enabled === 1;
+    } catch (e) {
+        console.error('Load prefs error:', e);
+    }
+}
+
+async function saveNotificationPreferences() {
+    const inApp = document.getElementById('notifPrefInApp')?.checked || true;
+    const email = document.getElementById('notifPrefEmail')?.checked || false;
+    try {
+        await fetch('/api/notifications/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ in_app: inApp, email_enabled: email })
+        });
+    } catch (e) {
+        console.error('Save prefs error:', e);
     }
 }
 

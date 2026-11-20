@@ -133,6 +133,18 @@ class Orchestrator:
         except Exception as de:
             print(f"[Orchestrator] Warning updating DB status: {de}")
 
+        # Dispatch in-app notification (Module 05)
+        try:
+            from backend.notification_manager import notification_manager
+            post_title = (job.get("title") if job else "") or "Post"
+            if final_status == "FAILED":
+                notification_manager.notify_publish_failure(job_id, post_title, errors)
+            else:
+                target_names = list(results.keys())
+                notification_manager.notify_publish_success(job_id, post_title, target_names)
+        except Exception as ne:
+            print(f"[Orchestrator] Warning creating notification: {ne}")
+
     def format_content_for_platforms(
         self,
         title: str,

@@ -8,7 +8,7 @@ from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, UploadFile, Form, BackgroundTasks, HTTPException, Body
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
@@ -65,6 +65,9 @@ from backend.database import (
 )
 from backend.ai_assistant import AIAssistant
 from backend.bulk_uploader import calculate_schedule_times, execute_bulk_scheduling
+from backend.analytics_manager import analytics_manager
+from backend.media_manager import media_manager
+from backend.notification_manager import notification_manager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -760,3 +763,140 @@ async def api_ai_generate_bulk_titles(batch_id: str, payload: Optional[Dict[str,
             print(f"Error AI generating for bulk item {item['id']}: {e}")
 
     return {"success": True, "updated_count": len(updated_items), "items": updated_items}
+
+
+# =============================================================================
+# MODULE 03: ANALYTICS DASHBOARD ENDPOINTS
+# =============================================================================
+@app.get("/api/analytics/summary")
+async def api_get_analytics_summary(days: int = 30):
+    return analytics_manager.get_summary(days=days)
+
+
+@app.post("/api/analytics/sync")
+async def api_sync_analytics():
+    try:
+        results = analytics_manager.sync_social_analytics()
+        return {"success": True, "result": results}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/analytics/export")
+async def api_export_analytics(format: str = "csv"):
+    if format == "csv":
+        csv_data = analytics_manager.generate_csv_report()
+        return Response(
+            content=csv_data,
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=omnipost_analytics_report.csv"}
+        )
+    return analytics_manager.get_summary()
+
+
+# =============================================================================
+# MODULE 04: MEDIA LIBRARY ENDPOINTS
+# =============================================================================
+@app.get("/api/media/folders")
+async def api_list_media_folders():
+    return media_manager.list_folders()
+
+
+@app.post("/api/media/folders")
+async def api_create_media_folder(payload: Dict[str, Any] = Body(...)):
+    name = payload.get("name", "").strip()
+    parent_id = payload.get("parent_id")
+    try:
+        folder = media_manager.create_folder(name=name, parent_id=parent_id)
+        return {"success": True, "folder": folder}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/api/media/folders/{folder_id}")
+async def api_delete_media_folder(folder_id: str):
+    success = media_manager.delete_folder(folder_id)
+    return {"success": success}
+
+
+@app.get("/api/media/assets")
+async def api_list_media_assets(
+    folder_id: Optional[str] = None,
+    file_type: Optional[str] = None,
+    search: Optional[str] = None
+):
+    return media_manager.list_assets(folder_id=folder_id, file_type=file_type, search=search)
+
+
+@app.post("/api/media/upload")
+async def api_upload_media_asset(
+    file: UploadFile = File(...),
+    folder_id: Optional[str] = Form(None)
+):
+    try:
+        asset = media_manager.upload_asset(file=file, folder_id=folder_id)
+        return {"success": True, "asset": asset}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/api/media/assets/{asset_id}")
+async def api_delete_media_asset(asset_id: str):
+    success = media_manager.delete_asset(asset_id)
+    return {"success": success}
+
+
+@app.get("/api/media/quota")
+async def api_get_media_quota():
+    return media_manager.get_storage_quota_overview()
+
+
+# =============================================================================
+# MODULE 05: NOTIFICATION SYSTEM ENDPOINTS
+# =============================================================================
+@app.get("/api/notifications")
+async def api_list_notifications(unread_only: bool = False, limit: int = 50):
+    return notification_manager.get_notifications(unread_only=unread_only, limit=limit)
+
+
+@app.get("/api/notifications/unread-count")
+async def api_get_unread_notifications_count():
+    count = notification_manager.get_unread_count()
+    return {"unread": count}
+
+
+@app.post("/api/notifications/{notif_id}/read")
+async def api_mark_notification_read(notif_id: str):
+    success = notification_manager.mark_read(notif_id)
+    return {"success": success}
+
+
+@app.post("/api/notifications/mark-all-read")
+async def api_mark_all_notifications_read():
+    success = notification_manager.mark_all_read()
+    return {"success": success}
+
+
+@app.delete("/api/notifications/{notif_id}")
+async def api_delete_notification(notif_id: str):
+    success = notification_manager.remove(notif_id)
+    return {"success": success}
+
+
+@app.get("/api/notifications/preferences")
+async def api_get_notification_preferences():
+    return notification_manager.get_preferences()
+
+
+@app.post("/api/notifications/preferences")
+async def api_update_notification_preferences(payload: Dict[str, Any] = Body(...)):
+    in_app = payload.get("in_app", True)
+    email_enabled = payload.get("email_enabled", False)
+    email_recipient = payload.get("email_recipient", "")
+    success = notification_manager.update_preferences(
+        in_app=in_app,
+        email_enabled=email_enabled,
+        email_recipient=email_recipient
+    )
+    return {"success": success}
+

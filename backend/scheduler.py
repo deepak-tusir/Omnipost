@@ -111,6 +111,13 @@ def schedule_post(
         replace_existing=True
     )
 
+    # Dispatch in-app notification (Module 05)
+    try:
+        from backend.notification_manager import notification_manager
+        notification_manager.notify_schedule_created(job_id, title, scheduled_time_iso)
+    except Exception:
+        pass
+
     return job_record
 
 

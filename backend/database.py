@@ -715,3 +715,441 @@ def _format_post_row(row: sqlite3.Row) -> Dict[str, Any]:
         except Exception:
             d[json_key] = [] if json_key in ("targets", "logs") else {}
     return d
+
+
+# =============================================================================
+# MODULE 03: ANALYTICS DATABASE METHODS
+# =============================================================================
+def record_post_analytics(
+    post_id: str,
+    platform: str,
+    account_id: str,
+    external_video_id: str,
+    views: int = 0,
+    likes: int = 0,
+    comments: int = 0,
+    shares: int = 0
+) -> Dict[str, Any]:
+    stat_id = f"pa_{uuid.uuid4().hex[:12]}"
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO post_analytics (id, post_id, platform, account_id, external_video_id, views, likes, comments, shares, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                views=excluded.views,
+                likes=excluded.likes,
+                comments=excluded.comments,
+                shares=excluded.shares,
+                updated_at=excluded.updated_at
+        """, (stat_id, post_id, platform, account_id, external_video_id, views, likes, comments, shares, now_iso))
+        conn.commit()
+    return {
+        "id": stat_id,
+        "post_id": post_id,
+        "platform": platform,
+        "account_id": account_id,
+        "external_video_id": external_video_id,
+        "views": views,
+        "likes": likes,
+        "comments": comments,
+        "shares": shares,
+        "updated_at": now_iso
+    }
+
+
+def save_account_analytics(
+    platform: str,
+    account_id: str,
+    account_name: str,
+    total_views: int = 0,
+    total_likes: int = 0,
+    total_comments: int = 0,
+    subscribers_or_followers: int = 0
+):
+    acc_stat_id = f"{platform}_{account_id}"
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO account_analytics (id, platform, account_id, account_name, total_views, total_likes, total_comments, subscribers_or_followers, last_synced_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                account_name=excluded.account_name,
+                total_views=excluded.total_views,
+                total_likes=excluded.total_likes,
+                total_comments=excluded.total_comments,
+                subscribers_or_followers=excluded.subscribers_or_followers,
+                last_synced_at=excluded.last_synced_at
+        """, (acc_stat_id, platform, account_id, account_name, total_views, total_likes, total_comments, subscribers_or_followers, now_iso))
+        conn.commit()
+
+
+def list_account_analytics() -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM account_analytics ORDER BY total_views DESC")
+        return [dict(r) for r in cursor.fetchall()]
+
+
+def get_analytics_overview() -> Dict[str, Any]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                COALESCE(SUM(views), 0) as total_views,
+                COALESCE(SUM(likes), 0) as total_likes,
+                COALESCE(SUM(comments), 0) as total_comments,
+                COALESCE(SUM(shares), 0) as total_shares,
+                COUNT(DISTINCT post_id) as analyzed_posts
+            FROM post_analytics
+        """)
+        row = dict(cursor.fetchone())
+
+        # Platform-wise aggregates
+        cursor.execute("""
+            SELECT 
+                platform,
+                COALESCE(SUM(views), 0) as views,
+                COALESCE(SUM(likes), 0) as likes,
+                COALESCE(SUM(comments), 0) as comments,
+                COUNT(DISTINCT post_id) as post_count
+            FROM post_analytics
+            GROUP BY platform
+        """)
+        platforms = {r["platform"]: dict(r) for r in cursor.fetchall()}
+
+        # Total accounts & audience
+        cursor.execute("""
+            SELECT 
+                COALESCE(SUM(subscribers_or_followers), 0) as total_audience
+            FROM account_analytics
+        """)
+        aud_row = cursor.fetchone()
+        total_audience = aud_row["total_audience"] if aud_row else 0
+
+        # Overall engagement rate: (likes + comments + shares) / max(views, 1) * 100
+        views = row["total_views"]
+        eng_actions = row["total_likes"] + row["total_comments"] + row["total_shares"]
+        eng_rate = round((eng_actions / max(views, 1)) * 100, 2) if views > 0 else 0.0
+
+        return {
+            "total_views": views,
+            "total_likes": row["total_likes"],
+            "total_comments": row["total_comments"],
+            "total_shares": row["total_shares"],
+            "total_audience": total_audience,
+            "analyzed_posts": row["analyzed_posts"],
+            "engagement_rate": eng_rate,
+            "platforms": platforms
+        }
+
+
+def get_top_posts_analytics(limit: int = 5, sort_by: str = "views") -> List[Dict[str, Any]]:
+    sort_column = "views" if sort_by not in ("likes", "comments", "shares") else sort_by
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(f"""
+            SELECT 
+                pa.*,
+                p.title,
+                p.relative_video_url,
+                p.published_time
+            FROM post_analytics pa
+            LEFT JOIN posts p ON pa.post_id = p.id
+            ORDER BY pa.{sort_column} DESC
+            LIMIT ?
+        """, (limit,))
+        return [dict(r) for r in cursor.fetchall()]
+
+
+def get_lowest_posts_analytics(limit: int = 5, sort_by: str = "views") -> List[Dict[str, Any]]:
+    sort_column = "views" if sort_by not in ("likes", "comments", "shares") else sort_by
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(f"""
+            SELECT 
+                pa.*,
+                p.title,
+                p.relative_video_url,
+                p.published_time
+            FROM post_analytics pa
+            LEFT JOIN posts p ON pa.post_id = p.id
+            WHERE pa.views > 0
+            ORDER BY pa.{sort_column} ASC
+            LIMIT ?
+        """, (limit,))
+        return [dict(r) for r in cursor.fetchall()]
+
+
+def get_cross_platform_comparison() -> List[Dict[str, Any]]:
+    """
+    Groups post_analytics by post_id to show side-by-side performance across YouTube, Facebook, Instagram.
+    """
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                pa.post_id,
+                p.title,
+                p.published_time,
+                pa.platform,
+                pa.views,
+                pa.likes,
+                pa.comments
+            FROM post_analytics pa
+            JOIN posts p ON pa.post_id = p.id
+            ORDER BY pa.post_id, pa.platform
+        """)
+        rows = [dict(r) for r in cursor.fetchall()]
+
+    grouped = {}
+    for r in rows:
+        pid = r["post_id"]
+        if pid not in grouped:
+            grouped[pid] = {
+                "post_id": pid,
+                "title": r["title"] or "Untitled Post",
+                "published_time": r["published_time"],
+                "platforms": {}
+            }
+        grouped[pid]["platforms"][r["platform"]] = {
+            "views": r["views"],
+            "likes": r["likes"],
+            "comments": r["comments"]
+        }
+    return list(grouped.values())
+
+
+def save_analytics_snapshot(snapshot_date: str, platform: str, total_views: int, total_likes: int):
+    snap_id = f"snap_{uuid.uuid4().hex[:10]}"
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO analytics_snapshots (id, snapshot_date, platform, total_views, total_likes, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (snap_id, snapshot_date, platform, total_views, total_likes, now_iso))
+        conn.commit()
+
+
+def get_analytics_snapshots(limit: int = 30) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM analytics_snapshots ORDER BY snapshot_date ASC LIMIT ?", (limit,))
+        return [dict(r) for r in cursor.fetchall()]
+
+
+# =============================================================================
+# MODULE 04: MEDIA LIBRARY DATABASE METHODS
+# =============================================================================
+def create_media_folder(name: str, parent_id: Optional[str] = None) -> Dict[str, Any]:
+    folder_id = f"fold_{uuid.uuid4().hex[:10]}"
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO media_folders (id, name, parent_id, created_at)
+            VALUES (?, ?, ?, ?)
+        """, (folder_id, name.strip(), parent_id, now_iso))
+        conn.commit()
+    return {"id": folder_id, "name": name.strip(), "parent_id": parent_id, "created_at": now_iso}
+
+
+def list_media_folders() -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM media_folders ORDER BY name ASC")
+        return [dict(r) for r in cursor.fetchall()]
+
+
+def delete_media_folder(folder_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE media_files SET folder_id = NULL WHERE folder_id = ?", (folder_id,))
+        cursor.execute("DELETE FROM media_folders WHERE id = ?", (folder_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def add_media_file(
+    file_name: str,
+    file_path: str,
+    relative_url: str,
+    folder_id: Optional[str] = None,
+    file_type: str = "video",
+    file_size: int = 0,
+    duration: float = 0.0,
+    thumbnail_url: Optional[str] = None
+) -> Dict[str, Any]:
+    file_id = f"mf_{uuid.uuid4().hex[:10]}"
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO media_files (id, folder_id, file_name, file_path, relative_url, file_type, file_size, duration, thumbnail_url, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (file_id, folder_id, file_name, file_path, relative_url, file_type, file_size, duration, thumbnail_url, now_iso))
+        conn.commit()
+    return {
+        "id": file_id,
+        "folder_id": folder_id,
+        "file_name": file_name,
+        "file_path": file_path,
+        "relative_url": relative_url,
+        "file_type": file_type,
+        "file_size": file_size,
+        "duration": duration,
+        "thumbnail_url": thumbnail_url,
+        "created_at": now_iso
+    }
+
+
+def list_media_files(
+    folder_id: Optional[str] = None,
+    file_type: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 100
+) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        query = "SELECT * FROM media_files WHERE 1=1"
+        params = []
+        if folder_id is not None:
+            query += " AND folder_id = ?"
+            params.append(folder_id)
+        if file_type:
+            query += " AND file_type = ?"
+            params.append(file_type)
+        if search:
+            query += " AND file_name LIKE ?"
+            params.append(f"%{search}%")
+        query += " ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
+        cursor.execute(query, tuple(params))
+        return [dict(r) for r in cursor.fetchall()]
+
+
+def get_media_stats() -> Dict[str, Any]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 
+                COUNT(*) as total_files,
+                COALESCE(SUM(file_size), 0) as total_size_bytes,
+                COALESCE(SUM(CASE WHEN file_type = 'video' THEN 1 ELSE 0 END), 0) as video_count,
+                COALESCE(SUM(CASE WHEN file_type = 'image' THEN 1 ELSE 0 END), 0) as image_count
+            FROM media_files
+        """)
+        row = dict(cursor.fetchone())
+        return row
+
+
+def delete_media_file(file_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM media_files WHERE id = ?", (file_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+# =============================================================================
+# MODULE 05: NOTIFICATION SYSTEM DATABASE METHODS
+# =============================================================================
+def create_notification(
+    type: str,
+    title: str,
+    message: str = "",
+    link: Optional[str] = None,
+    metadata: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    notif_id = f"notif_{uuid.uuid4().hex[:10]}"
+    now_iso = datetime.now().isoformat()
+    meta_json = json.dumps(metadata or {})
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO notifications (id, type, title, message, link, is_read, metadata, created_at)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+        """, (notif_id, type, title, message, link, meta_json, now_iso))
+        conn.commit()
+    return {
+        "id": notif_id,
+        "type": type,
+        "title": title,
+        "message": message,
+        "link": link,
+        "is_read": 0,
+        "metadata": metadata or {},
+        "created_at": now_iso
+    }
+
+
+def list_notifications(unread_only: bool = False, limit: int = 50) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        if unread_only:
+            cursor.execute("SELECT * FROM notifications WHERE is_read = 0 ORDER BY created_at DESC LIMIT ?", (limit,))
+        else:
+            cursor.execute("SELECT * FROM notifications ORDER BY created_at DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in cursor.fetchall()]
+        for r in rows:
+            try:
+                r["metadata"] = json.loads(r.get("metadata") or "{}")
+            except Exception:
+                r["metadata"] = {}
+        return rows
+
+
+def mark_notification_as_read(notif_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ?", (notif_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def mark_all_notifications_as_read() -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE notifications SET is_read = 1 WHERE is_read = 0")
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def delete_notification(notif_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM notifications WHERE id = ?", (notif_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def get_unread_notifications_count() -> int:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) as unread FROM notifications WHERE is_read = 0")
+        row = cursor.fetchone()
+        return row["unread"] if row else 0
+
+
+def get_notification_preferences() -> Dict[str, Any]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM notification_preferences WHERE id = 1")
+        row = cursor.fetchone()
+        return dict(row) if row else {"in_app": 1, "email_enabled": 0, "email_recipient": ""}
+
+
+def update_notification_preferences(in_app: bool, email_enabled: bool, email_recipient: str = "") -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            UPDATE notification_preferences
+            SET in_app = ?, email_enabled = ?, email_recipient = ?
+            WHERE id = 1
+        """, (1 if in_app else 0, 1 if email_enabled else 0, email_recipient.strip()))
+        conn.commit()
+        return cursor.rowcount > 0
+
