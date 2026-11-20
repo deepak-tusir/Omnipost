@@ -49,8 +49,14 @@ from backend.database import (
     create_template,
     delete_template,
     get_queue_settings,
-    update_queue_settings
+    update_queue_settings,
+    save_ai_generation,
+    list_ai_generations,
+    get_ai_generation,
+    delete_ai_generation,
+    get_ai_usage_stats
 )
+from backend.ai_assistant import AIAssistant
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -554,3 +560,50 @@ async def api_delete_template(template_id: str):
     if not success:
         raise HTTPException(status_code=404, detail="Template not found")
     return {"success": True}
+
+
+# ------------------------------------------------------------------------------
+# MODULE 01: AI ASSISTANT ENDPOINTS
+# ------------------------------------------------------------------------------
+ai_assistant = AIAssistant()
+
+
+@app.post("/api/ai/generate")
+async def api_ai_generate(payload: Dict[str, Any] = Body(...)):
+    topic = payload.get("topic", "").strip()
+    if not topic:
+        raise HTTPException(status_code=400, detail="Topic or video context is required")
+    platform = payload.get("platform", "all")
+    tone = payload.get("tone", "viral")
+    language = payload.get("language", "hinglish")
+    num_suggestions = int(payload.get("num_suggestions", 4))
+
+    try:
+        result = ai_assistant.generate_social_content(
+            topic=topic,
+            platform=platform,
+            tone=tone,
+            language=language,
+            num_suggestions=num_suggestions
+        )
+        return {"success": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/ai/history")
+async def api_ai_history(limit: int = 40):
+    return list_ai_generations(limit=limit)
+
+
+@app.delete("/api/ai/history/{gen_id}")
+async def api_ai_delete_history(gen_id: str):
+    success = delete_ai_generation(gen_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Generation record not found")
+    return {"success": True}
+
+
+@app.get("/api/ai/usage")
+async def api_ai_usage():
+    return get_ai_usage_stats()

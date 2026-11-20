@@ -73,6 +73,41 @@ def init_db():
         """)
         
         cursor.execute("INSERT OR IGNORE INTO queue_settings (id) VALUES (1)")
+
+        # Module 01: AI Assistant Tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ai_generations (
+                id TEXT PRIMARY KEY,
+                topic TEXT,
+                platform TEXT,
+                tone TEXT,
+                language TEXT,
+                results TEXT,
+                created_at TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ai_templates (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                tone TEXT,
+                system_prompt TEXT,
+                user_prompt TEXT,
+                created_at TEXT
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS ai_usage_logs (
+                id TEXT PRIMARY KEY,
+                generation_id TEXT,
+                model TEXT,
+                tokens_used INTEGER DEFAULT 0,
+                created_at TEXT
+            )
+        """)
+
         conn.commit()
 
 
@@ -319,6 +354,107 @@ def update_queue_settings(is_active: bool, slots: List[str], timezone: str = "As
         """, (1 if is_active else 0, json.dumps(slots), timezone))
         conn.commit()
     return get_queue_settings()
+
+
+# ------------------------------------------------------------------------------
+# MODULE 01: AI ASSISTANT DATABASE FUNCTIONS
+# ------------------------------------------------------------------------------
+def save_ai_generation(
+    topic: str,
+    platform: str,
+    tone: str,
+    language: str,
+    results: Dict[str, Any]
+) -> Dict[str, Any]:
+    gen_id = f"gen_{uuid.uuid4().hex[:10]}"
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO ai_generations (id, topic, platform, tone, language, results, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (gen_id, topic, platform, tone, language, json.dumps(results), now_iso))
+        conn.commit()
+    return {
+        "id": gen_id,
+        "topic": topic,
+        "platform": platform,
+        "tone": tone,
+        "language": language,
+        "results": results,
+        "created_at": now_iso
+    }
+
+
+def list_ai_generations(limit: int = 40) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM ai_generations ORDER BY datetime(created_at) DESC LIMIT ?", (limit,))
+        rows = cursor.fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["results"] = json.loads(d.get("results") or "{}")
+            except Exception:
+                d["results"] = {}
+            out.append(d)
+        return out
+
+
+def get_ai_generation(gen_id: str) -> Optional[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM ai_generations WHERE id = ?", (gen_id,))
+        row = cursor.fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        try:
+            d["results"] = json.loads(d.get("results") or "{}")
+        except Exception:
+            d["results"] = {}
+        return d
+
+
+def delete_ai_generation(gen_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM ai_generations WHERE id = ?", (gen_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def log_ai_usage(generation_id: str, model: str, tokens_used: int = 0):
+    log_id = f"usg_{uuid.uuid4().hex[:8]}"
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO ai_usage_logs (id, generation_id, model, tokens_used, created_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, (log_id, generation_id, model, tokens_used, now_iso))
+        conn.commit()
+
+
+def get_ai_usage_stats() -> Dict[str, Any]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) as total_generations FROM ai_generations")
+        total_gen = cursor.fetchone()["total_generations"]
+
+        cursor.execute("SELECT SUM(tokens_used) as total_tokens FROM ai_usage_logs")
+        row_tokens = cursor.fetchone()
+        total_tokens = row_tokens["total_tokens"] or 0
+
+        cursor.execute("SELECT model, COUNT(*) as count FROM ai_usage_logs GROUP BY model")
+        model_counts = {r["model"]: r["count"] for r in cursor.fetchall()}
+
+        return {
+            "total_generations": total_gen,
+            "total_tokens_used": total_tokens,
+            "model_breakdown": model_counts
+        }
 
 
 def _format_post_row(row: sqlite3.Row) -> Dict[str, Any]:

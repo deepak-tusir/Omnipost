@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function initViewRouter() {
     const hash = window.location.hash.replace('#', '');
-    const validViews = ['dashboard', 'create', 'calendar', 'queue', 'history', 'templates', 'accounts', 'settings'];
+    const validViews = ['dashboard', 'ai', 'create', 'calendar', 'queue', 'history', 'templates', 'accounts', 'settings'];
     const initialView = validViews.includes(hash) ? hash : 'dashboard';
     switchView(initialView, false);
 }
@@ -46,7 +46,7 @@ function switchView(viewName, updateHash = true) {
 
     // 1. Hide all views
     const views = [
-        'viewDashboard', 'viewCreate', 'viewCalendar',
+        'viewDashboard', 'viewAi', 'viewCreate', 'viewCalendar',
         'viewQueue', 'viewHistory', 'viewTemplates',
         'viewAccounts', 'viewSettings'
     ];
@@ -71,6 +71,7 @@ function switchView(viewName, updateHash = true) {
     // 4. Update Header Title & Subtitle
     const viewMeta = {
         dashboard: { title: 'Dashboard Overview', sub: 'System Metrics & Live Activity' },
+        ai: { title: 'AI Social Assistant', sub: 'Gemini AI Content Engine & Viral Metadata Generator' },
         create: { title: 'Create & Publish Post', sub: 'Multi-Platform Video Studio' },
         calendar: { title: 'Visual Content Calendar', sub: 'Monthly Schedule & Publishing Grid' },
         queue: { title: 'Publishing Queue', sub: 'Auto-Post Slots & Pending Runs' },
@@ -87,6 +88,7 @@ function switchView(viewName, updateHash = true) {
 
     // 5. Trigger view-specific data fetches
     if (viewName === 'dashboard') loadDashboardStats();
+    if (viewName === 'ai') loadAiHistory();
     if (viewName === 'calendar') renderCalendar();
     if (viewName === 'queue') { loadQueueSettings(); loadQueueItems(); }
     if (viewName === 'history') loadHistoryPosts();
@@ -1537,6 +1539,366 @@ async function savePreferencesFromView() {
         alert(`Error: ${e.message}`);
     }
 }
+
+async function saveAiKeysFromView() {
+    const geminiKey = document.getElementById('mainGeminiApiKeyInput')?.value.trim();
+    const openaiKey = document.getElementById('mainOpenAiApiKeyInput')?.value.trim();
+
+    const payload = {};
+    if (geminiKey) payload.GEMINI_API_KEY = geminiKey;
+    if (openaiKey) payload.OPENAI_API_KEY = openaiKey;
+
+    try {
+        const res = await fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok) {
+            alert('✓ AI API Keys saved successfully!');
+            await loadSettings();
+        } else {
+            alert(`Error saving AI keys: ${data.detail || 'Error'}`);
+        }
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+    }
+}
+
+// =============================================================================
+// MODULE 01: AI ASSISTANT FRONTEND LOGIC
+// =============================================================================
+let lastAiData = null;
+let currentAiDescTab = 'general';
+
+function setAiTopicPrompt(promptText) {
+    const input = document.getElementById('aiTopicInput');
+    if (input) {
+        input.value = promptText;
+        input.focus();
+    }
+}
+
+async function triggerAiGeneration() {
+    const topicInput = document.getElementById('aiTopicInput');
+    const topic = topicInput ? topicInput.value.trim() : '';
+    if (!topic) {
+        alert('Please enter a video topic or brief idea.');
+        return;
+    }
+
+    const platform = document.getElementById('aiPlatformSelect')?.value || 'all';
+    const language = document.getElementById('aiLanguageSelect')?.value || 'hinglish';
+    const tone = document.getElementById('aiToneSelect')?.value || 'viral';
+    const count = parseInt(document.getElementById('aiCountSelect')?.value || '4');
+
+    const btn = document.getElementById('aiGenerateBtn');
+    const btnText = document.getElementById('aiGenerateBtnText');
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.innerHTML = '<span class="animate-pulse">Generating with AI...</span>';
+
+    try {
+        const res = await fetch('/api/ai/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                topic,
+                platform,
+                language,
+                tone,
+                num_suggestions: count
+            })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'Failed to generate content');
+
+        renderAiResults(json.result);
+        loadAiHistory();
+    } catch (e) {
+        alert(`AI Generation Error: ${e.message}`);
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = 'Generate Complete Social Pack';
+        if (window.lucide) lucide.createIcons();
+    }
+}
+
+function renderAiResults(genResult) {
+    lastAiData = genResult.data;
+
+    const emptyState = document.getElementById('aiEmptyState');
+    const resultCont = document.getElementById('aiResultContainer');
+    const engineLabel = document.getElementById('aiEngineLabel');
+
+    if (emptyState) emptyState.classList.add('hidden');
+    if (resultCont) resultCont.classList.remove('hidden');
+    if (engineLabel) engineLabel.textContent = genResult.model || 'Gemini 1.5 Flash';
+
+    // 1. Render Title Variations
+    const titlesList = document.getElementById('aiTitlesList');
+    if (titlesList && lastAiData.titles) {
+        titlesList.innerHTML = lastAiData.titles.map((t, idx) => `
+            <label class="flex items-center space-x-3 p-3 rounded-xl bg-gray-900 border border-gray-800 hover:border-amber-500/60 transition cursor-pointer group">
+                <input type="radio" name="selected_ai_title" value="${escapeHtml(t)}" ${idx === 0 ? 'checked' : ''} class="w-4 h-4 text-amber-500 focus:ring-amber-400 bg-gray-800 border-gray-700">
+                <input type="text" id="aiTitleOption_${idx}" value="${escapeHtml(t)}" class="flex-1 bg-transparent text-xs text-white focus:outline-none focus:border-b focus:border-amber-400 py-0.5">
+            </label>
+        `).join('');
+    }
+
+    // 2. Render Descriptions (Default General)
+    switchAiDescTab('general');
+
+    // 3. Render Tags & Keywords Badges
+    const ytCont = document.getElementById('aiYtTagsBadges');
+    const metaCont = document.getElementById('aiMetaTagsBadges');
+
+    if (ytCont && lastAiData.tags?.youtube) {
+        ytCont.innerHTML = lastAiData.tags.youtube.map(kw => `
+            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-red-950/40 text-red-300 border border-red-500/30 text-[10px]">${escapeHtml(kw)}</span>
+        `).join('');
+    }
+
+    if (metaCont && (lastAiData.tags?.facebook || lastAiData.tags?.instagram)) {
+        const metaTags = lastAiData.tags.facebook || lastAiData.tags.instagram || [];
+        metaCont.innerHTML = metaTags.map(tg => `
+            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-purple-950/40 text-purple-300 border border-purple-500/30 text-[10px]">${escapeHtml(tg)}</span>
+        `).join('');
+    }
+
+    if (window.lucide) lucide.createIcons();
+}
+
+function switchAiDescTab(tabName) {
+    currentAiDescTab = tabName;
+    const tabs = ['general', 'youtube', 'facebook', 'instagram'];
+    tabs.forEach(t => {
+        const btn = document.getElementById(`aiDescTabBtn-${t}`);
+        if (btn) {
+            btn.className = (t === tabName)
+                ? 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-purple-500 text-purple-300 cursor-pointer'
+                : 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-gray-400 hover:text-white cursor-pointer';
+        }
+    });
+
+    const descTextarea = document.getElementById('aiSelectedDesc');
+    if (descTextarea && lastAiData && lastAiData.descriptions) {
+        descTextarea.value = lastAiData.descriptions[tabName] || lastAiData.descriptions['general'] || '';
+    }
+}
+
+function copyAiCurrentDesc() {
+    const descTextarea = document.getElementById('aiSelectedDesc');
+    if (descTextarea && descTextarea.value) {
+        navigator.clipboard.writeText(descTextarea.value);
+        alert('✓ Description copied to clipboard!');
+    }
+}
+
+function sendAiOutputToCreatePost() {
+    if (!lastAiData) {
+        alert('Please generate AI content first.');
+        return;
+    }
+
+    // Get selected title
+    let chosenTitle = '';
+    const checkedRadio = document.querySelector('input[name="selected_ai_title"]:checked');
+    if (checkedRadio) {
+        const parentLabel = checkedRadio.closest('label');
+        const textInput = parentLabel ? parentLabel.querySelector('input[type="text"]') : null;
+        chosenTitle = textInput ? textInput.value.trim() : checkedRadio.value;
+    }
+    if (!chosenTitle && lastAiData.titles && lastAiData.titles.length > 0) {
+        chosenTitle = lastAiData.titles[0];
+    }
+
+    const titleInput = document.getElementById('title');
+    const captionInput = document.getElementById('caption');
+    const tagsInput = document.getElementById('tags');
+
+    // YouTube overrides
+    const ytTitle = document.getElementById('ytCustomTitle');
+    const ytDesc = document.getElementById('ytCustomDesc');
+    const ytTags = document.getElementById('ytCustomTags');
+
+    // Facebook overrides
+    const fbDesc = document.getElementById('fbCustomDesc');
+    const fbTags = document.getElementById('fbCustomTags');
+
+    // Instagram overrides
+    const igCaption = document.getElementById('igCustomCaption');
+
+    // Populate General
+    if (titleInput) titleInput.value = chosenTitle;
+    if (captionInput) captionInput.value = lastAiData.descriptions?.general || '';
+    if (tagsInput) tagsInput.value = (lastAiData.tags?.youtube || []).join(', ');
+
+    // Populate YouTube
+    if (ytTitle) ytTitle.value = chosenTitle;
+    if (ytDesc) ytDesc.value = lastAiData.descriptions?.youtube || lastAiData.descriptions?.general || '';
+    if (ytTags) ytTags.value = (lastAiData.tags?.youtube || []).join(', ');
+
+    // Populate Facebook
+    if (fbDesc) fbDesc.value = lastAiData.descriptions?.facebook || lastAiData.descriptions?.general || '';
+    if (fbTags) fbTags.value = (lastAiData.tags?.facebook || []).join(' ');
+
+    // Populate Instagram
+    if (igCaption) igCaption.value = lastAiData.descriptions?.instagram || lastAiData.descriptions?.general || '';
+
+    updateMockups();
+    switchView('create');
+    alert('✓ Content automatically filled into all Create Post platform tabs!');
+}
+
+async function loadAiHistory() {
+    const container = document.getElementById('aiHistoryContainer');
+    if (!container) return;
+
+    try {
+        const res = await fetch('/api/ai/history');
+        const list = await res.json();
+        if (!list || list.length === 0) {
+            container.innerHTML = `<div class="text-xs text-gray-500 font-mono py-6 text-center">No past AI generations yet.</div>`;
+            return;
+        }
+
+        container.innerHTML = list.map(item => {
+            const dateFormatted = new Date(item.created_at).toLocaleString();
+            const titlesCount = (item.results?.titles || []).length;
+
+            return `
+                <div class="p-3.5 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="text-xs font-semibold text-white truncate max-w-[360px]">${escapeHtml(item.topic)}</div>
+                        <div class="text-[10px] text-gray-400 font-mono">${dateFormatted} • Tone: ${item.tone} • Language: ${item.language} • ${titlesCount} Titles</div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button type="button" onclick="reuseAiHistory('${item.id}')" class="py-1 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-mono transition cursor-pointer">
+                            Load
+                        </button>
+                        <button type="button" onclick="deleteAiHistory('${item.id}')" class="py-1 px-2 rounded-lg text-red-400 hover:bg-red-950/40 font-mono text-xs cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+    } catch (e) {
+        console.error('Error loading AI history:', e);
+    }
+}
+
+async function reuseAiHistory(genId) {
+    try {
+        const res = await fetch('/api/ai/history');
+        const list = await res.json();
+        const found = list.find(x => x.id === genId);
+        if (found && found.results) {
+            renderAiResults({ model: 'History Record', data: found.results });
+            const topicInput = document.getElementById('aiTopicInput');
+            if (topicInput) topicInput.value = found.topic;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+    }
+}
+
+async function deleteAiHistory(genId) {
+    if (!confirm('Delete this AI generation record?')) return;
+    try {
+        const res = await fetch(`/api/ai/history/${genId}`, { method: 'DELETE' });
+        if (res.ok) loadAiHistory();
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+    }
+}
+
+// Quick AI Modal (Inside Create Post)
+function openAiAssistModal() {
+    const modal = document.getElementById('aiAssistModal');
+    const existingTitle = document.getElementById('title')?.value.trim();
+    const topicInput = document.getElementById('quickAiTopicInput');
+    if (topicInput && existingTitle) topicInput.value = existingTitle;
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeAiAssistModal() {
+    const modal = document.getElementById('aiAssistModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function submitQuickAiGenerate() {
+    const topic = document.getElementById('quickAiTopicInput')?.value.trim();
+    if (!topic) {
+        alert('Please describe your video topic.');
+        return;
+    }
+    const lang = document.getElementById('quickAiLangSelect')?.value || 'hinglish';
+    const tone = document.getElementById('quickAiToneSelect')?.value || 'viral';
+
+    const btn = document.getElementById('quickAiSubmitBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="animate-pulse">Generating...</span>';
+    }
+
+    try {
+        const res = await fetch('/api/ai/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                topic,
+                language: lang,
+                tone,
+                platform: 'all',
+                num_suggestions: 3
+            })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || 'Generation failed');
+
+        lastAiData = json.result.data;
+        sendAiOutputToCreatePost();
+        closeAiAssistModal();
+    } catch (e) {
+        alert(`Error: ${e.message}`);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5 mr-1.5"></i><span>Generate & Auto-Fill</span>';
+            if (window.lucide) lucide.createIcons();
+        }
+    }
+}
+
+// Update loadSettings to reflect Gemini key status
+const originalLoadSettings = loadSettings;
+loadSettings = async function() {
+    await originalLoadSettings();
+    try {
+        const res = await fetch('/api/settings');
+        const s = await res.json();
+        const geminiHint = document.getElementById('mainGeminiKeyHint');
+        const openaiHint = document.getElementById('mainOpenAiKeyHint');
+        const aiBadge = document.getElementById('mainAiStatusBadge');
+
+        if (geminiHint) {
+            geminiHint.textContent = s.has_gemini_key ? `Status: Active (${s.gemini_key_masked})` : 'Status: Not set (using built-in smart engine)';
+        }
+        if (openaiHint) {
+            openaiHint.textContent = s.has_openai_key ? `Status: Active (${s.openai_key_masked})` : 'Status: Not set';
+        }
+        if (aiBadge) {
+            aiBadge.textContent = s.has_gemini_key ? 'Gemini 1.5 Active' : 'Smart Viral Engine (Ready)';
+        }
+    } catch (e) {
+        console.error('Settings load error:', e);
+    }
+};
 
 // =============================================================================
 // UTILITY: HTML ESCAPING

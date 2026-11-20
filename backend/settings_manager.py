@@ -21,6 +21,12 @@ def get_current_settings() -> Dict[str, Any]:
     if meta_token:
         masked_token = f"{meta_token[:10]}...{meta_token[-6:]}" if len(meta_token) > 16 else "********"
 
+    gemini_key = os.getenv("GEMINI_API_KEY", "")
+    masked_gemini = f"{gemini_key[:6]}...{gemini_key[-4:]}" if len(gemini_key) > 10 else ("Configured" if gemini_key else "")
+
+    openai_key = os.getenv("OPENAI_API_KEY", "")
+    masked_openai = f"{openai_key[:6]}...{openai_key[-4:]}" if len(openai_key) > 10 else ("Configured" if openai_key else "")
+
     has_yt_secrets = YOUTUBE_CLIENT_SECRETS_FILE.is_file()
 
     return {
@@ -31,7 +37,11 @@ def get_current_settings() -> Dict[str, Any]:
         "meta_token_masked": masked_token,
         "has_youtube_secrets": has_yt_secrets,
         "youtube_default_privacy": os.getenv("YOUTUBE_DEFAULT_PRIVACY", "public"),
-        "public_base_url": os.getenv("PUBLIC_BASE_URL", "")
+        "public_base_url": os.getenv("PUBLIC_BASE_URL", ""),
+        "has_gemini_key": bool(gemini_key),
+        "gemini_key_masked": masked_gemini,
+        "has_openai_key": bool(openai_key),
+        "openai_key_masked": masked_openai
     }
 
 
