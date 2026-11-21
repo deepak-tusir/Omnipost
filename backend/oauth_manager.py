@@ -1,0 +1,287 @@
+"""
+OmniPost - OAuth 2.0 1-Click Social Connection Engine
+Provides seamless 1-click connect flows for YouTube (Google OAuth 2.0)
+and Facebook & Instagram (Meta Graph API OAuth 2.0).
+Eliminates manual developer console navigation for end creators.
+"""
+import os
+import json
+import uuid
+import urllib.parse
+from pathlib import Path
+from typing import Dict, Any, Tuple, Optional, List
+import requests
+
+from backend.config import (
+    BASE_DIR,
+    ENV_PATH,
+    META_GRAPH_API_VERSION,
+    META_BASE_URL,
+    META_APP_ID,
+    META_APP_SECRET
+)
+from backend.accounts_manager import AccountsManager
+from backend.database import save_account_analytics
+
+TOKENS_DIR = BASE_DIR / "tokens"
+TOKENS_DIR.mkdir(parents=True, exist_ok=True)
+CONFIG_DIR = BASE_DIR / "config"
+
+
+class OAuthManager:
+    def __init__(self):
+        self.accounts_mgr = AccountsManager()
+
+    # =========================================================================
+    # CREDENTIALS RESOLVERS
+    # =========================================================================
+    def get_google_credentials(self) -> Tuple[Optional[str], Optional[str]]:
+        """
+        Retrieves Google OAuth Client ID & Secret from:
+        1. Environment variables (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)
+        2. client_secrets.json in root or config/
+        3. Existing token files in tokens/
+        """
+        client_id = os.getenv("GOOGLE_CLIENT_ID")
+        client_secret = os.getenv("GOOGLE_CLIENT_SECRET")
+        if client_id and client_secret:
+            return client_id.strip(), client_secret.strip()
+
+        # Check client_secrets.json
+        possible_secret_paths = [
+            BASE_DIR / "client_secrets.json",
+            CONFIG_DIR / "client_secrets.json"
+        ]
+        for p in possible_secret_paths:
+            if p.exists():
+                try:
+                    with open(p, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                        inst = data.get("installed") or data.get("web") or {}
+                        cid = inst.get("client_id")
+                        csec = inst.get("client_secret")
+                        if cid and csec:
+                            return cid.strip(), csec.strip()
+                except Exception:
+                    pass
+
+        # Check tokens directory
+        if TOKENS_DIR.exists():
+            for t_file in TOKENS_DIR.glob("*.json"):
+                try:
+                    with open(t_file, "r", encoding="utf-8") as f:
+                        td = json.load(f)
+                        cid = td.get("client_id")
+                        csec = td.get("client_secret")
+                        if cid and csec:
+                            return cid.strip(), csec.strip()
+                except Exception:
+                    pass
+
+        return None, None
+
+    def get_meta_credentials(self) -> Tuple[Optional[str], Optional[str]]:
+        """
+        Retrieves Meta App ID and App Secret from environment variables or settings.
+        """
+        app_id = os.getenv("META_APP_ID") or META_APP_ID
+        app_secret = os.getenv("META_APP_SECRET") or META_APP_SECRET
+        return (app_id.strip() if app_id else None), (app_secret.strip() if app_secret else None)
+
+    def get_oauth_status(self) -> Dict[str, Any]:
+        """
+        Reports whether 1-Click Connect is ready for Google and Meta.
+        """
+        g_id, g_sec = self.get_google_credentials()
+        m_id, m_sec = self.get_meta_credentials()
+        return {
+            "google_ready": bool(g_id and g_sec),
+            "google_client_id_preview": f"{g_id[:12]}...apps.googleusercontent.com" if g_id else None,
+            "meta_ready": bool(m_id and m_sec),
+            "meta_app_id_preview": f"{m_id[:6]}***" if m_id else None
+        }
+
+    # =========================================================================
+    # YOUTUBE (GOOGLE OAUTH 2.0)
+    # =========================================================================
+    def get_youtube_auth_url(self, redirect_uri: str, state: Optional[str] = None) -> str:
+        client_id, _ = self.get_google_credentials()
+        if not client_id:
+            raise ValueError(
+                "Google OAuth Client ID is missing. Please ensure client_secrets.json is present or set GOOGLE_CLIENT_ID."
+            )
+
+        scopes = [
+            "https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly",
+            "https://www.googleapis.com/auth/userinfo.profile"
+        ]
+        params = {
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": " ".join(scopes),
+            "access_type": "offline",  # Crucial to receive refresh_token for 24/7 scheduler
+            "prompt": "consent",        # Forces refresh_token issuance
+            "state": state or f"yt_{uuid.uuid4().hex[:8]}"
+        }
+        return f"https://accounts.google.com/o/oauth2/v2/auth?{urllib.parse.urlencode(params)}"
+
+    def handle_youtube_callback(self, code: str, redirect_uri: str) -> Dict[str, Any]:
+        client_id, client_secret = self.get_google_credentials()
+        if not client_id or not client_secret:
+            raise ValueError("Google Client ID or Secret missing.")
+
+        # 1. Exchange authorization code for tokens
+        token_url = "https://oauth2.googleapis.com/token"
+        token_payload = {
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code"
+        }
+        resp = requests.post(token_url, data=token_payload, timeout=20)
+        token_data = resp.json()
+        if not resp.ok:
+            err_msg = token_data.get("error_description") or token_data.get("error") or "Failed to exchange token"
+            raise RuntimeError(f"Google Token Exchange Error: {err_msg}")
+
+        access_token = token_data.get("access_token")
+        refresh_token = token_data.get("refresh_token")
+
+        # 2. Fetch Channel profile and details
+        channel_url = "https://www.googleapis.com/youtube/v3/channels"
+        headers = {"Authorization": f"Bearer {access_token}"}
+        ch_resp = requests.get(channel_url, headers=headers, params={"part": "snippet,statistics", "mine": "true"}, timeout=15)
+        ch_json = ch_resp.json()
+
+        items = ch_json.get("items", [])
+        if not items:
+            raise RuntimeError("No YouTube channel found for this Google account.")
+
+        ch = items[0]
+        channel_id = ch.get("id")
+        snippet = ch.get("snippet", {})
+        statistics = ch.get("statistics", {})
+        channel_name = snippet.get("title", f"Channel {channel_id}")
+        thumbnail_url = snippet.get("thumbnails", {}).get("default", {}).get("url")
+        subscribers = int(statistics.get("subscriberCount", 0))
+        views = int(statistics.get("viewCount", 0))
+
+        # 3. Store credentials JSON in tokens/
+        clean_name = "".join(c if c.isalnum() else "_" for c in channel_name.lower())[:15]
+        token_filename = f"yt_{clean_name}_{uuid.uuid4().hex[:6]}.json"
+        token_file_path = TOKENS_DIR / token_filename
+
+        stored_token_payload = {
+            "token": access_token,
+            "refresh_token": refresh_token,
+            "token_uri": "https://oauth2.googleapis.com/token",
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "scopes": [
+                "https://www.googleapis.com/auth/youtube.upload",
+                "https://www.googleapis.com/auth/youtube.readonly",
+                "https://www.googleapis.com/auth/userinfo.profile"
+            ],
+            "universe_domain": "googleapis.com",
+            "account": ""
+        }
+        with open(token_file_path, "w", encoding="utf-8") as tf:
+            json.dump(stored_token_payload, tf, indent=2)
+
+        # 4. Register in AccountsManager
+        account_data = {
+            "id": channel_id,
+            "name": channel_name,
+            "token_file": f"tokens/{token_filename}",
+            "avatar": thumbnail_url,
+            "subscriber_count": subscribers,
+            "view_count": views,
+            "is_active": True
+        }
+        self.accounts_mgr.add_or_update_account("youtube", account_data)
+
+        # 5. Record initial analytics
+        save_account_analytics(
+            platform="youtube",
+            account_id=channel_id,
+            account_name=channel_name,
+            total_views=views,
+            subscribers_or_followers=subscribers
+        )
+
+        return {
+            "success": True,
+            "platform": "youtube",
+            "channel_id": channel_id,
+            "channel_name": channel_name,
+            "subscribers": subscribers,
+            "avatar": thumbnail_url
+        }
+
+    # =========================================================================
+    # META (FACEBOOK & INSTAGRAM OAUTH 2.0)
+    # =========================================================================
+    def get_meta_auth_url(self, redirect_uri: str, state: Optional[str] = None) -> str:
+        app_id, _ = self.get_meta_credentials()
+        if not app_id:
+            raise ValueError("Meta App ID is missing. Please set META_APP_ID in .env or Settings.")
+
+        scopes = [
+            "pages_show_list",
+            "pages_read_engagement",
+            "pages_manage_posts",
+            "instagram_basic",
+            "instagram_content_publish",
+            "business_management",
+            "public_profile"
+        ]
+        params = {
+            "client_id": app_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": ",".join(scopes),
+            "state": state or f"meta_{uuid.uuid4().hex[:8]}"
+        }
+        return f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urllib.parse.urlencode(params)}"
+
+    def handle_meta_callback(self, code: str, redirect_uri: str) -> Dict[str, Any]:
+        app_id, app_secret = self.get_meta_credentials()
+        if not app_id or not app_secret:
+            raise ValueError("Meta App ID or Secret missing.")
+
+        # 1. Exchange code for short-lived User Access Token
+        token_url = f"{META_BASE_URL}/oauth/access_token"
+        params = {
+            "client_id": app_id,
+            "client_secret": app_secret,
+            "redirect_uri": redirect_uri,
+            "code": code
+        }
+        res = requests.get(token_url, params=params, timeout=15)
+        data = res.json()
+        if not res.ok or "error" in data:
+            err_msg = data.get("error", {}).get("message") if isinstance(data.get("error"), dict) else str(data.get("error"))
+            raise RuntimeError(f"Meta Token Exchange Error: {err_msg}")
+
+        short_user_token = data.get("access_token")
+
+        # 2. Exchange for 60-day Long-Lived User Access Token
+        long_lived_token = self.accounts_mgr.exchange_for_long_lived_token(short_user_token)
+
+        # 3. Synchronize Facebook Pages and linked Instagram accounts
+        sync_result = self.accounts_mgr.sync_meta_accounts(user_token=long_lived_token)
+
+        return {
+            "success": True,
+            "platform": "meta",
+            "facebook_pages_count": sync_result.get("synced_facebook_pages", 0),
+            "instagram_accounts_count": sync_result.get("synced_instagram_accounts", 0),
+            "accounts": sync_result.get("accounts", {})
+        }
+
+
+# Global Singleton instance
+oauth_manager = OAuthManager()

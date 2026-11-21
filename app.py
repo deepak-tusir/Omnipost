@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, UploadFile, Form, BackgroundTasks, HTTPException, Body
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+import urllib.parse
+from fastapi import FastAPI, File, UploadFile, Form, BackgroundTasks, HTTPException, Body, Query
+from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
@@ -68,6 +69,7 @@ from backend.bulk_uploader import calculate_schedule_times, execute_bulk_schedul
 from backend.analytics_manager import analytics_manager
 from backend.media_manager import media_manager
 from backend.notification_manager import notification_manager
+from backend.oauth_manager import oauth_manager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -899,4 +901,103 @@ async def api_update_notification_preferences(payload: Dict[str, Any] = Body(...
         email_recipient=email_recipient
     )
     return {"success": success}
+
+
+# =============================================================================
+# 1-CLICK OAUTH SOCIAL CONNECT ENDPOINTS
+# =============================================================================
+@app.get("/api/auth/status")
+async def api_get_oauth_status():
+    return oauth_manager.get_oauth_status()
+
+
+@app.get("/api/auth/youtube/login")
+async def api_auth_youtube_login(request: Request):
+    """
+    Redirects user to Google OAuth 2.0 Consent Screen.
+    """
+    base_url = str(request.base_url).rstrip("/")
+    redirect_uri = f"{base_url}/api/auth/youtube/callback"
+    try:
+        auth_url = oauth_manager.get_youtube_auth_url(redirect_uri=redirect_uri)
+        return RedirectResponse(url=auth_url, status_code=303)
+    except Exception as e:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+
+
+@app.get("/api/auth/youtube/callback")
+async def api_auth_youtube_callback(
+    request: Request,
+    code: Optional[str] = Query(None),
+    error: Optional[str] = Query(None)
+):
+    """
+    Handles Google OAuth redirect, exchanges code for tokens, and registers channel.
+    """
+    base_url = str(request.base_url).rstrip("/")
+    if error:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(error)}", status_code=303)
+
+    if not code:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error=No+code+received", status_code=303)
+
+    redirect_uri = f"{base_url}/api/auth/youtube/callback"
+    try:
+        res = oauth_manager.handle_youtube_callback(code=code, redirect_uri=redirect_uri)
+        ch_name = urllib.parse.quote(res.get("channel_name", "YouTube Channel"))
+        notification_manager.notify_publish_success(
+            post_id=res.get("channel_id", "yt"),
+            title=f"Connected YouTube: {res.get('channel_name')}",
+            targets=["YouTube"]
+        )
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_success=youtube&channel={ch_name}", status_code=303)
+    except Exception as e:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+
+
+@app.get("/api/auth/meta/login")
+async def api_auth_meta_login(request: Request):
+    """
+    Redirects user to Meta (Facebook & Instagram) Login Dialog.
+    """
+    base_url = str(request.base_url).rstrip("/")
+    redirect_uri = f"{base_url}/api/auth/meta/callback"
+    try:
+        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri)
+        return RedirectResponse(url=auth_url, status_code=303)
+    except Exception as e:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+
+
+@app.get("/api/auth/meta/callback")
+async def api_auth_meta_callback(
+    request: Request,
+    code: Optional[str] = Query(None),
+    error: Optional[str] = Query(None),
+    error_description: Optional[str] = Query(None)
+):
+    """
+    Handles Meta OAuth redirect, exchanges code for long-lived token, and synchronizes pages.
+    """
+    base_url = str(request.base_url).rstrip("/")
+    if error or error_description:
+        err_msg = error_description or error or "Meta auth canceled"
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(err_msg)}", status_code=303)
+
+    if not code:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error=No+code+received", status_code=303)
+
+    redirect_uri = f"{base_url}/api/auth/meta/callback"
+    try:
+        res = oauth_manager.handle_meta_callback(code=code, redirect_uri=redirect_uri)
+        fb_c = res.get("facebook_pages_count", 0)
+        ig_c = res.get("instagram_accounts_count", 0)
+        notification_manager.notify_publish_success(
+            post_id="meta",
+            title=f"Connected {fb_c} Facebook Page(s) & {ig_c} Instagram Account(s)",
+            targets=["Facebook", "Instagram"]
+        )
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_success=meta&pages={fb_c}&igs={ig_c}", status_code=303)
+    except Exception as e:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
 

@@ -24,6 +24,11 @@ document.addEventListener('DOMContentLoaded', () => {
     pollNotificationsCount();
     setInterval(pollNotificationsCount, 15000);
 
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('oauth_success') || urlParams.get('oauth_error')) {
+        switchView('accounts');
+    }
+
     // Set default schedule datetime picker to +30 mins
     setDefaultScheduleTime();
 
@@ -356,6 +361,7 @@ function initModeSwitcher() {
 // =============================================================================
 async function loadAccounts() {
     try {
+        checkOAuthRedirectParams();
         const res = await fetch('/api/accounts');
         currentAccounts = await res.json();
         renderAccountsChecklist();
@@ -535,25 +541,76 @@ async function syncMetaAccounts() {
     }
 }
 
-async function connectYouTubeChannel() {
-    const label = prompt('Enter a label or Channel Name for this YouTube Channel:', 'My Channel');
-    if (!label) return;
-    try {
-        const res = await fetch('/api/accounts/auth-youtube', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ label })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            alert(`✓ Connected YouTube Channel: ${data.account.name}`);
-            await loadAccounts();
-        } else {
-            alert(`YouTube Auth Failed: ${data.detail || 'Unknown error'}`);
+function checkOAuthRedirectParams() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const toast = document.getElementById('oauthToast');
+    if (!toast) return;
+
+    const successType = urlParams.get('oauth_success');
+    const oauthError = urlParams.get('oauth_error');
+
+    if (successType) {
+        toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
+        if (successType === 'youtube') {
+            const ch = urlParams.get('channel') || 'Channel';
+            toast.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                    <span><strong>Success!</strong> YouTube Channel '<strong>${escapeHtml(ch)}</strong>' connected successfully.</span>
+                </div>
+                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+            `;
+        } else if (successType === 'meta') {
+            const pCount = urlParams.get('pages') || '0';
+            const igCount = urlParams.get('igs') || '0';
+            toast.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                    <span><strong>Success!</strong> Connected <strong>${escapeHtml(pCount)}</strong> Facebook Page(s) & <strong>${escapeHtml(igCount)}</strong> Instagram profile(s).</span>
+                </div>
+                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+            `;
         }
-    } catch (e) {
-        alert(`Error connecting YouTube: ${e.message}`);
+        toast.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        window.history.replaceState({}, document.title, window.location.pathname + '#accounts');
+    } else if (oauthError) {
+        toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-red-500/10 border border-red-500/30 text-red-300';
+        toast.innerHTML = `
+            <div class="flex items-center space-x-2">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i>
+                <span><strong>Connection Error:</strong> ${escapeHtml(oauthError)}</span>
+            </div>
+            <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        `;
+        toast.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        window.history.replaceState({}, document.title, window.location.pathname + '#accounts');
     }
+}
+
+function start1ClickYouTubeAuth() {
+    const btn = document.getElementById('btnConnectYt1Click');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin mr-2"></i><span>Connecting Google...</span>';
+        if (window.lucide) lucide.createIcons();
+    }
+    window.location.href = '/api/auth/youtube/login';
+}
+
+function start1ClickMetaAuth() {
+    const btn = document.getElementById('btnConnectMeta1Click');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin mr-2"></i><span>Connecting Facebook...</span>';
+        if (window.lucide) lucide.createIcons();
+    }
+    window.location.href = '/api/auth/meta/login';
+}
+
+async function connectYouTubeChannel() {
+    start1ClickYouTubeAuth();
 }
 
 async function addManualPageId() {
