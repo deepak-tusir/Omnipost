@@ -224,26 +224,45 @@ class OAuthManager:
     # =========================================================================
     # META (FACEBOOK & INSTAGRAM OAUTH 2.0)
     # =========================================================================
-    def get_meta_auth_url(self, redirect_uri: str, state: Optional[str] = None) -> str:
+    def get_meta_auth_url(self, redirect_uri: str, state: Optional[str] = None, focus: str = "all") -> str:
         app_id, _ = self.get_meta_credentials()
         if not app_id:
             raise ValueError("Meta App ID is missing. Please set META_APP_ID in .env or Settings.")
 
-        scopes = [
-            "pages_show_list",
-            "pages_read_engagement",
-            "pages_manage_posts",
-            "instagram_basic",
-            "instagram_content_publish",
-            "business_management",
-            "public_profile"
-        ]
+        # Clean Facebook & Meta scopes (avoids 'Invalid Scopes' error for apps without standalone Instagram product)
+        if focus == "facebook":
+            scopes = [
+                "pages_show_list",
+                "pages_read_engagement",
+                "pages_manage_posts",
+                "public_profile"
+            ]
+        elif focus == "instagram":
+            # Pages permissions are the official mechanism Meta uses to manage linked Instagram Business accounts
+            scopes = [
+                "pages_show_list",
+                "pages_read_engagement",
+                "pages_manage_posts",
+                "public_profile"
+            ]
+        else:
+            scopes = [
+                "pages_show_list",
+                "pages_read_engagement",
+                "pages_manage_posts",
+                "public_profile"
+            ]
+        
+        if not state:
+            prefix = "meta_ig" if focus == "instagram" else ("meta_fb" if focus == "facebook" else "meta")
+            state = f"{prefix}_{uuid.uuid4().hex[:8]}"
+
         params = {
             "client_id": app_id,
             "redirect_uri": redirect_uri,
             "response_type": "code",
             "scope": ",".join(scopes),
-            "state": state or f"meta_{uuid.uuid4().hex[:8]}"
+            "state": state
         }
         return f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urllib.parse.urlencode(params)}"
 
