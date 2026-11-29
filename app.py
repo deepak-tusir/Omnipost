@@ -1065,6 +1065,8 @@ def get_effective_base_url(request: Request) -> str:
     from backend.config import PUBLIC_BASE_URL
     pub = (os.getenv("PUBLIC_BASE_URL") or PUBLIC_BASE_URL or "").strip()
     if pub:
+        if not pub.startswith("http://") and not pub.startswith("https://"):
+            pub = f"https://{pub}"
         return pub.rstrip("/")
     
     proto = request.headers.get("x-forwarded-proto", "")
