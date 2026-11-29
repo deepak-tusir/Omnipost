@@ -247,8 +247,9 @@ async def api_user_me(request: Request):
 @app.get("/", response_class=HTMLResponse)
 async def index_view(request: Request):
     current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     platform_info = get_platform_statuses()
-    all_accounts = accounts_mgr.load_accounts()
+    all_accounts = accounts_mgr.load_accounts(user_id=user_id)
     scheduled_jobs = list_scheduled_jobs()
     stats = get_dashboard_stats()
     queue_settings = get_queue_settings()
@@ -268,37 +269,45 @@ async def index_view(request: Request):
 
 
 # ------------------------------------------------------------------------------
-# ACCOUNTS MANAGEMENT ENDPOINTS
+# ACCOUNTS MANAGEMENT ENDPOINTS (USER-SCOPED)
 # ------------------------------------------------------------------------------
 @app.get("/api/accounts")
-async def get_accounts_api():
-    return accounts_mgr.load_accounts()
+async def get_accounts_api(request: Request):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
+    return accounts_mgr.load_accounts(user_id=user_id)
 
 
 @app.post("/api/accounts/sync-meta")
-async def sync_meta_api(payload: Optional[Dict[str, str]] = Body(None)):
+async def sync_meta_api(request: Request, payload: Optional[Dict[str, str]] = Body(None)):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     token = payload.get("user_token") if payload else None
     try:
-        res = accounts_mgr.sync_meta_accounts(user_access_token=token)
+        res = accounts_mgr.sync_meta_accounts(user_access_token=token, user_id=user_id)
         return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/accounts/add-facebook-page")
-async def add_facebook_page_api(payload: Dict[str, str] = Body(...)):
+async def add_facebook_page_api(request: Request, payload: Dict[str, str] = Body(...)):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     page_id = payload.get("page_id", "").strip()
     if not page_id:
         raise HTTPException(status_code=400, detail="Page ID is required.")
     try:
-        res = accounts_mgr.add_facebook_page_by_id(page_id)
+        res = accounts_mgr.add_facebook_page_by_id(page_id, user_id=user_id)
         return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/accounts/auth-youtube")
-async def auth_youtube_api(payload: Dict[str, str] = Body(...)):
+async def auth_youtube_api(request: Request, payload: Dict[str, str] = Body(...)):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     label = payload.get("label", "Channel").strip()
     safe_slug = "".join([c if c.isalnum() else "_" for c in label]).lower()
     token_filename = f"tokens/yt_{safe_slug}_{uuid.uuid4().hex[:6]}.json"
@@ -312,15 +321,17 @@ async def auth_youtube_api(payload: Dict[str, str] = Body(...)):
             "token_file": token_filename,
             "is_active": True
         }
-        accounts_mgr.add_or_update_account("youtube", acc_data)
+        accounts_mgr.add_or_update_account("youtube", acc_data, user_id=user_id)
         return {"success": True, "account": acc_data}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"YouTube Authorization Failed: {str(e)}")
 
 
 @app.delete("/api/accounts/{platform}/{account_id}")
-async def delete_account_api(platform: str, account_id: str):
-    success = accounts_mgr.delete_account(platform, account_id)
+async def delete_account_api(request: Request, platform: str, account_id: str):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
+    success = accounts_mgr.delete_account(platform, account_id, user_id=user_id)
     if not success:
         raise HTTPException(status_code=404, detail="Account not found")
     return {"success": True}
@@ -1075,12 +1086,14 @@ async def api_get_oauth_status():
 @app.get("/api/auth/youtube/login")
 async def api_auth_youtube_login(request: Request):
     """
-    Redirects user to Google OAuth 2.0 Consent Screen.
+    Redirects user to Google OAuth 2.0 Consent Screen with user_id preserved in state.
     """
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     base_url = get_effective_base_url(request)
     redirect_uri = f"{base_url}/api/auth/youtube/callback"
     try:
-        auth_url = oauth_manager.get_youtube_auth_url(redirect_uri=redirect_uri)
+        auth_url = oauth_manager.get_youtube_auth_url(redirect_uri=redirect_uri, user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
@@ -1090,10 +1103,11 @@ async def api_auth_youtube_login(request: Request):
 async def api_auth_youtube_callback(
     request: Request,
     code: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
     error: Optional[str] = Query(None)
 ):
     """
-    Handles Google OAuth redirect, exchanges code for tokens, and registers channel.
+    Handles Google OAuth redirect, exchanges code for tokens, and registers channel for specific user.
     """
     base_url = get_effective_base_url(request)
     if error:
@@ -1102,9 +1116,19 @@ async def api_auth_youtube_callback(
     if not code:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error=No+code+received", status_code=303)
 
+    user_id = None
+    if state and state.startswith("yt_"):
+        parts = state.split("_")
+        if len(parts) >= 3 and parts[1].startswith("usr_"):
+            user_id = parts[1]
+
+    if not user_id:
+        current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+        user_id = current_user["id"] if current_user else None
+
     redirect_uri = f"{base_url}/api/auth/youtube/callback"
     try:
-        res = oauth_manager.handle_youtube_callback(code=code, redirect_uri=redirect_uri)
+        res = oauth_manager.handle_youtube_callback(code=code, redirect_uri=redirect_uri, user_id=user_id)
         ch_name = urllib.parse.quote(res.get("channel_name", "YouTube Channel"))
         notification_manager.notify_publish_success(
             post_id=res.get("channel_id", "yt"),
@@ -1119,12 +1143,14 @@ async def api_auth_youtube_callback(
 @app.get("/api/auth/facebook/login")
 async def api_auth_facebook_login(request: Request):
     """
-    Redirects user to Meta Login Dialog focused on Facebook Pages.
+    Redirects user to Meta Login Dialog focused on Facebook Pages with user_id preserved in state.
     """
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     base_url = get_effective_base_url(request)
     redirect_uri = f"{base_url}/api/auth/meta/callback"
     try:
-        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="facebook")
+        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="facebook", user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
@@ -1133,12 +1159,14 @@ async def api_auth_facebook_login(request: Request):
 @app.get("/api/auth/instagram/login")
 async def api_auth_instagram_login(request: Request):
     """
-    Redirects user to Meta Login Dialog focused on Instagram Creator/Business accounts.
+    Redirects user to Meta Login Dialog focused on Instagram Creator/Business accounts with user_id preserved in state.
     """
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     base_url = get_effective_base_url(request)
     redirect_uri = f"{base_url}/api/auth/meta/callback"
     try:
-        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="instagram")
+        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="instagram", user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
@@ -1147,12 +1175,14 @@ async def api_auth_instagram_login(request: Request):
 @app.get("/api/auth/meta/login")
 async def api_auth_meta_login(request: Request):
     """
-    Redirects user to Meta (Facebook & Instagram) Login Dialog.
+    Redirects user to Meta (Facebook & Instagram) Login Dialog with user_id preserved in state.
     """
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     base_url = get_effective_base_url(request)
     redirect_uri = f"{base_url}/api/auth/meta/callback"
     try:
-        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="all")
+        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="all", user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
@@ -1167,7 +1197,7 @@ async def api_auth_meta_callback(
     error_description: Optional[str] = Query(None)
 ):
     """
-    Handles Meta OAuth redirect, exchanges code for long-lived token, and synchronizes pages.
+    Handles Meta OAuth redirect, exchanges code for long-lived token, and synchronizes pages for specific user.
     """
     base_url = get_effective_base_url(request)
     if error or error_description:
@@ -1177,9 +1207,22 @@ async def api_auth_meta_callback(
     if not code:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error=No+code+received", status_code=303)
 
+    user_id = None
+    if state and "_u_" in state:
+        try:
+            candidate = state.split("_u_")[1].split("_")[0]
+            if candidate.startswith("usr_"):
+                user_id = candidate
+        except Exception:
+            pass
+
+    if not user_id:
+        current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+        user_id = current_user["id"] if current_user else None
+
     redirect_uri = f"{base_url}/api/auth/meta/callback"
     try:
-        res = oauth_manager.handle_meta_callback(code=code, redirect_uri=redirect_uri)
+        res = oauth_manager.handle_meta_callback(code=code, redirect_uri=redirect_uri, user_id=user_id)
         fb_c = res.get("facebook_pages_count", 0)
         ig_c = res.get("instagram_accounts_count", 0)
 

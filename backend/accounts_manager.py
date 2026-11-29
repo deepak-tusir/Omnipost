@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 import requests
+from dotenv import set_key
 
 from backend.config import (
     BASE_DIR,
@@ -17,7 +18,14 @@ from backend.config import (
     INSTAGRAM_BUSINESS_ACCOUNT_ID,
     CREATOR_HANDLE
 )
-from dotenv import set_key
+from backend.database import (
+    db_save_social_account,
+    db_get_user_social_accounts,
+    db_get_social_account,
+    db_delete_user_social_account,
+    db_count_social_accounts,
+    list_users
+)
 
 CONFIG_DIR = BASE_DIR / "config"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -27,105 +35,112 @@ TOKENS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _init_default_accounts() -> Dict[str, List[Dict[str, Any]]]:
-    """
-    Initializes accounts from existing .env variables if available.
-    """
+    """Initializes default placeholder accounts if needed."""
     accounts = {
         "youtube": [],
         "facebook": [],
         "instagram": []
     }
-
-    # Seed initial YouTube channel if token/secrets exist
-    token_file = BASE_DIR / "token.json"
-    accounts["youtube"].append({
-        "id": "yt_default",
-        "name": f"{CREATOR_HANDLE} (Main Channel)",
-        "token_file": str(token_file.relative_to(BASE_DIR)) if token_file.exists() else "token.json",
-        "is_active": True
-    })
-
-    # Seed initial Facebook Page if in .env
-    if FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN:
-        accounts["facebook"].append({
-            "id": FACEBOOK_PAGE_ID,
-            "name": f"{CREATOR_HANDLE} (Facebook Page)",
-            "access_token": FACEBOOK_PAGE_ACCESS_TOKEN,
-            "is_active": True
-        })
-
-    # Seed initial Instagram Account if in .env
-    if INSTAGRAM_BUSINESS_ACCOUNT_ID:
-        token = FACEBOOK_PAGE_ACCESS_TOKEN or META_USER_ACCESS_TOKEN
-        accounts["instagram"].append({
-            "id": INSTAGRAM_BUSINESS_ACCOUNT_ID,
-            "name": f"{CREATOR_HANDLE} (Instagram)",
-            "access_token": token,
-            "is_active": True
-        })
-
     return accounts
 
 
 class AccountsManager:
     def __init__(self):
         self.file_path = ACCOUNTS_FILE
-        if not self.file_path.exists():
-            default_data = _init_default_accounts()
-            self.save_accounts(default_data)
 
-    def load_accounts(self) -> Dict[str, List[Dict[str, Any]]]:
+    def _get_default_admin_id(self) -> Optional[str]:
+        """Returns the primary user/admin ID from the users table."""
+        try:
+            users = list_users()
+            if users:
+                for u in users:
+                    if u.get("role") == "admin":
+                        return u["id"]
+                return users[0]["id"]
+        except Exception:
+            pass
+        return None
+
+    def _migrate_legacy_to_admin(self, admin_id: str):
+        """Migrates legacy config/accounts.json into SQLite for the primary admin."""
+        if not self.file_path.exists():
+            return
         try:
             with open(self.file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                return {
-                    "youtube": data.get("youtube", []),
-                    "facebook": data.get("facebook", []),
-                    "instagram": data.get("instagram", [])
-                }
+            
+            for platform in ["youtube", "facebook", "instagram"]:
+                for acc in data.get(platform, []):
+                    if acc.get("id"):
+                        db_save_social_account(user_id=admin_id, platform=platform, account_data=acc)
+            print(f"[AccountsManager] Successfully migrated legacy accounts to admin user '{admin_id}'.")
         except Exception as e:
-            print(f"[AccountsManager] Error loading accounts.json: {e}")
-            return _init_default_accounts()
+            print(f"[AccountsManager] Legacy migration warning: {e}")
 
-    def save_accounts(self, data: Dict[str, List[Dict[str, Any]]]):
-        with open(self.file_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
+    def load_accounts(self, user_id: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        Loads connected social accounts.
+        If user_id is provided, returns ONLY that user's private social accounts.
+        If no user_id is provided, falls back to default admin or empty list.
+        """
+        effective_user_id = user_id or self._get_default_admin_id()
 
-    def get_account(self, platform: str, account_id: str) -> Optional[Dict[str, Any]]:
-        accounts = self.load_accounts()
-        for item in accounts.get(platform, []):
-            if item.get("id") == account_id:
-                return item
-        return None
+        if effective_user_id:
+            # Check if this user has any accounts
+            user_accs = db_get_user_social_accounts(effective_user_id)
+            total_user_accs = sum(len(lst) for lst in user_accs.values())
 
-    def add_or_update_account(self, platform: str, account_data: Dict[str, Any]):
-        accounts = self.load_accounts()
-        platform_list = accounts.setdefault(platform, [])
-        
-        # Check if already exists
-        exists = False
-        for i, acc in enumerate(platform_list):
-            if acc.get("id") == account_data.get("id"):
-                platform_list[i] = account_data
-                exists = True
-                break
+            # Check if we need to auto-migrate legacy accounts to the primary admin
+            if total_user_accs == 0 and db_count_social_accounts() == 0:
+                admin_id = self._get_default_admin_id()
+                if effective_user_id == admin_id:
+                    self._migrate_legacy_to_admin(admin_id)
+                    user_accs = db_get_user_social_accounts(effective_user_id)
 
-        if not exists:
-            platform_list.append(account_data)
+            return user_accs
 
-        self.save_accounts(accounts)
+        # Fallback if no user exists at all in the system yet
+        return {"youtube": [], "facebook": [], "instagram": []}
 
-    def delete_account(self, platform: str, account_id: str) -> bool:
-        accounts = self.load_accounts()
-        platform_list = accounts.get(platform, [])
-        initial_len = len(platform_list)
-        accounts[platform] = [acc for acc in platform_list if acc.get("id") != account_id]
-        if len(accounts[platform]) != initial_len:
-            self.save_accounts(accounts)
-            return True
-        return False
+    def save_accounts(self, data: Dict[str, List[Dict[str, Any]]], user_id: Optional[str] = None):
+        """Saves accounts for a specific user into SQLite."""
+        effective_user_id = user_id or self._get_default_admin_id()
+        if not effective_user_id:
+            return
+
+        for platform, items in data.items():
+            for item in items:
+                db_save_social_account(user_id=effective_user_id, platform=platform, account_data=item)
+
+        # Also mirror to JSON for backup/reference
+        try:
+            with open(self.file_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+        except Exception:
+            pass
+
+    def get_account(self, platform: str, account_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Retrieves a specific connected social account by ID and platform (optionally scoped to user)."""
+        return db_get_social_account(platform=platform, account_id=account_id, user_id=user_id)
+
+    def add_or_update_account(self, platform: str, account_data: Dict[str, Any], user_id: Optional[str] = None):
+        """Adds or updates a social account scoped strictly to a specific user."""
+        effective_user_id = user_id or self._get_default_admin_id()
+        if not effective_user_id:
+            raise ValueError("Cannot register social account without an authenticated user.")
+
+        db_save_social_account(user_id=effective_user_id, platform=platform, account_data=account_data)
+
+    def delete_account(self, platform: str, account_id: str, user_id: Optional[str] = None) -> bool:
+        """Deletes a social account belonging to a specific user."""
+        effective_user_id = user_id or self._get_default_admin_id()
+        if not effective_user_id:
+            return False
+
+        return db_delete_user_social_account(user_id=effective_user_id, platform=platform, account_id=account_id)
 
     def exchange_for_long_lived_token(self, short_token: str) -> str:
+        """Exchanges short-lived Meta user access token for a 60-day long-lived token."""
         app_id = os.getenv("META_APP_ID") or META_APP_ID
         app_secret = os.getenv("META_APP_SECRET") or META_APP_SECRET
         if not app_id or not app_secret:
@@ -150,12 +165,16 @@ class AccountsManager:
             print(f"[AccountsManager] Token exchange warning: {e}")
         return short_token
 
-    def sync_meta_accounts(self, user_access_token: Optional[str] = None) -> Dict[str, Any]:
+    def sync_meta_accounts(self, user_access_token: Optional[str] = None, user_id: Optional[str] = None) -> Dict[str, Any]:
         """
         Auto-discovers ALL Facebook Pages and ALL connected Instagram Business
         accounts from Meta Graph API using the user/system token.
-        Automatically converts to Long-Lived Token if META_APP_SECRET is set!
+        Associates discovered accounts strictly with user_id!
         """
+        effective_user_id = user_id or self._get_default_admin_id()
+        if not effective_user_id:
+            raise ValueError("Cannot sync Meta accounts without an active user.")
+
         raw_token = user_access_token or os.getenv("META_USER_ACCESS_TOKEN") or META_USER_ACCESS_TOKEN or FACEBOOK_PAGE_ACCESS_TOKEN
         if not raw_token:
             raise ValueError(
@@ -181,81 +200,52 @@ class AccountsManager:
         synced_fb = 0
         synced_ig = 0
 
-        accounts = self.load_accounts()
-        fb_list = accounts.setdefault("facebook", [])
-        ig_list = accounts.setdefault("instagram", [])
-
         for page in pages_found:
-            page_id = page.get("id")
+            page_id = str(page.get("id"))
             page_name = page.get("name")
             page_token = page.get("access_token")
 
-            # Update or Add Facebook Page
-            fb_item = next((item for item in fb_list if item.get("id") == page_id), None)
-            if fb_item:
-                fb_item["name"] = page_name
-                fb_item["access_token"] = page_token
-            else:
-                fb_list.append({
-                    "id": page_id,
-                    "name": page_name,
-                    "access_token": page_token,
-                    "is_active": True
-                })
+            # Update or Add Facebook Page for this user
+            fb_account_data = {
+                "id": page_id,
+                "name": page_name,
+                "access_token": page_token,
+                "is_active": True
+            }
+            db_save_social_account(user_id=effective_user_id, platform="facebook", account_data=fb_account_data)
             synced_fb += 1
 
             # Check for linked Instagram Account
             ig_data = page.get("instagram_business_account")
             if ig_data:
-                ig_id = ig_data.get("id")
+                ig_id = str(ig_data.get("id"))
                 ig_username = ig_data.get("username", f"ig_{ig_id}")
-                
-                ig_item = next((item for item in ig_list if item.get("id") == ig_id), None)
-                if ig_item:
-                    ig_item["name"] = f"@{ig_username}"
-                    ig_item["access_token"] = page_token
-                else:
-                    ig_list.append({
-                        "id": ig_id,
-                        "name": f"@{ig_username}",
-                        "access_token": page_token,
-                        "is_active": True
-                    })
+                ig_account_data = {
+                    "id": ig_id,
+                    "name": f"@{ig_username}",
+                    "access_token": page_token,
+                    "is_active": True
+                }
+                db_save_social_account(user_id=effective_user_id, platform="instagram", account_data=ig_account_data)
                 synced_ig += 1
 
-        # Also auto-refresh any business-owned pages not directly listed in /me/accounts
-        found_page_ids = {str(p.get("id")) for p in pages_found}
-        for fb_item in fb_list:
-            p_id = str(fb_item.get("id"))
-            if p_id not in found_page_ids:
-                try:
-                    p_res = requests.get(
-                        f"{META_BASE_URL}/{p_id}?fields=id,name,access_token,instagram_business_account&access_token={token}",
-                        timeout=15
-                    )
-                    if p_res.ok:
-                        p_data = p_res.json()
-                        if p_data.get("access_token"):
-                            fb_item["access_token"] = p_data["access_token"]
-                            if p_data.get("name"):
-                                fb_item["name"] = p_data["name"]
-                            synced_fb += 1
-                except Exception as pe:
-                    print(f"[AccountsManager] Refresh warning for business page {p_id}: {pe}")
-
-        self.save_accounts(accounts)
+        updated_accounts = self.load_accounts(user_id=effective_user_id)
         return {
             "success": True,
             "synced_facebook_pages": synced_fb,
             "synced_instagram_accounts": synced_ig,
-            "accounts": accounts
+            "accounts": updated_accounts
         }
 
-    def add_facebook_page_by_id(self, page_id: str) -> Dict[str, Any]:
+    def add_facebook_page_by_id(self, page_id: str, user_id: Optional[str] = None) -> Dict[str, Any]:
         """
         Directly fetches access token and details for a specific Page ID
-        (crucial for Business Portfolio-owned pages that aren't listed in /me/accounts).
+        and binds it strictly to the current user.
         """
+        effective_user_id = user_id or self._get_default_admin_id()
+        if not effective_user_id:
+            raise ValueError("Authentication required.")
+
         raw_token = os.getenv("META_USER_ACCESS_TOKEN") or META_USER_ACCESS_TOKEN
         if not raw_token:
             raise ValueError("No Meta User Access Token configured in Settings.")
@@ -284,12 +274,12 @@ class AccountsManager:
             "access_token": page_token,
             "is_active": True
         }
-        self.add_or_update_account("facebook", page_data)
+        db_save_social_account(user_id=effective_user_id, platform="facebook", account_data=page_data)
 
         # Also register Instagram account if linked to this Page
         ig_data = data.get("instagram_business_account")
         if ig_data:
-            self.add_or_update_account("instagram", {
+            db_save_social_account(user_id=effective_user_id, platform="instagram", account_data={
                 "id": str(ig_data.get("id")),
                 "name": f"@{ig_data.get('username')}",
                 "access_token": page_token,

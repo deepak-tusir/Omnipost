@@ -39,6 +39,26 @@ def init_db():
                 last_login TEXT
             )
         """)
+
+        # Multi-Tenant Social Accounts Table (Per-User Social Connections)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS social_accounts (
+                id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                platform TEXT NOT NULL,
+                name TEXT NOT NULL,
+                access_token TEXT,
+                token_file TEXT,
+                avatar TEXT,
+                subscriber_count INTEGER DEFAULT 0,
+                view_count INTEGER DEFAULT 0,
+                is_active INTEGER DEFAULT 1,
+                metadata TEXT,
+                created_at TEXT,
+                updated_at TEXT,
+                PRIMARY KEY (user_id, platform, id)
+            )
+        """)
         
         # Posts & Drafts Table
         cursor.execute("""
@@ -1250,5 +1270,126 @@ def change_user_password(user_id: str, new_password_hash: str) -> bool:
         cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_password_hash, user_id))
         conn.commit()
         return cursor.rowcount > 0
+
+
+# =============================================================================
+# MULTI-TENANT SOCIAL ACCOUNTS DATABASE METHODS
+# =============================================================================
+def db_save_social_account(user_id: str, platform: str, account_data: Dict[str, Any]) -> Dict[str, Any]:
+    acc_id = str(account_data.get("id", ""))
+    name = str(account_data.get("name", "Social Account"))
+    access_token = account_data.get("access_token", "")
+    token_file = account_data.get("token_file", "")
+    avatar = account_data.get("avatar", "")
+    subscriber_count = int(account_data.get("subscriber_count", 0) or 0)
+    view_count = int(account_data.get("view_count", 0) or 0)
+    is_active = 1 if account_data.get("is_active", True) else 0
+    now_iso = datetime.now().isoformat()
+    meta_json = json.dumps(account_data.get("metadata", {}))
+
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO social_accounts (
+                id, user_id, platform, name, access_token, token_file, avatar,
+                subscriber_count, view_count, is_active, metadata, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, platform, id) DO UPDATE SET
+                name = excluded.name,
+                access_token = CASE WHEN excluded.access_token != '' THEN excluded.access_token ELSE access_token END,
+                token_file = CASE WHEN excluded.token_file != '' THEN excluded.token_file ELSE token_file END,
+                avatar = CASE WHEN excluded.avatar != '' THEN excluded.avatar ELSE avatar END,
+                subscriber_count = CASE WHEN excluded.subscriber_count > 0 THEN excluded.subscriber_count ELSE subscriber_count END,
+                view_count = CASE WHEN excluded.view_count > 0 THEN excluded.view_count ELSE view_count END,
+                is_active = excluded.is_active,
+                metadata = excluded.metadata,
+                updated_at = excluded.updated_at
+        """, (
+            acc_id, user_id, platform, name, access_token, token_file, avatar,
+            subscriber_count, view_count, is_active, meta_json, now_iso, now_iso
+        ))
+        conn.commit()
+
+    return {
+        "id": acc_id,
+        "user_id": user_id,
+        "platform": platform,
+        "name": name,
+        "access_token": access_token,
+        "token_file": token_file,
+        "avatar": avatar,
+        "subscriber_count": subscriber_count,
+        "view_count": view_count,
+        "is_active": bool(is_active)
+    }
+
+
+def db_get_user_social_accounts(user_id: str) -> Dict[str, List[Dict[str, Any]]]:
+    result: Dict[str, List[Dict[str, Any]]] = {
+        "youtube": [],
+        "facebook": [],
+        "instagram": []
+    }
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, user_id, platform, name, access_token, token_file, avatar,
+                   subscriber_count, view_count, is_active, metadata, created_at, updated_at
+            FROM social_accounts
+            WHERE user_id = ?
+            ORDER BY created_at ASC
+        """, (user_id,))
+        for row in cursor.fetchall():
+            acc = dict(row)
+            acc["is_active"] = bool(acc["is_active"])
+            p = acc.get("platform", "").lower()
+            if p in result:
+                result[p].append(acc)
+    return result
+
+
+def db_get_social_account(platform: str, account_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        if user_id:
+            cursor.execute("""
+                SELECT * FROM social_accounts
+                WHERE platform = ? AND id = ? AND user_id = ?
+            """, (platform, account_id, user_id))
+        else:
+            cursor.execute("""
+                SELECT * FROM social_accounts
+                WHERE platform = ? AND id = ?
+                LIMIT 1
+            """, (platform, account_id))
+        row = cursor.fetchone()
+        if row:
+            acc = dict(row)
+            acc["is_active"] = bool(acc["is_active"])
+            return acc
+        return None
+
+
+def db_delete_user_social_account(user_id: str, platform: str, account_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            DELETE FROM social_accounts
+            WHERE user_id = ? AND platform = ? AND id = ?
+        """, (user_id, platform, account_id))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def db_count_social_accounts(user_id: Optional[str] = None) -> int:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        if user_id:
+            cursor.execute("SELECT COUNT(*) as cnt FROM social_accounts WHERE user_id = ?", (user_id,))
+        else:
+            cursor.execute("SELECT COUNT(*) as cnt FROM social_accounts")
+        row = cursor.fetchone()
+        return row["cnt"] if row else 0
+
 
 

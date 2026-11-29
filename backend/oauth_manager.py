@@ -104,7 +104,7 @@ class OAuthManager:
     # =========================================================================
     # YOUTUBE (GOOGLE OAUTH 2.0)
     # =========================================================================
-    def get_youtube_auth_url(self, redirect_uri: str, state: Optional[str] = None) -> str:
+    def get_youtube_auth_url(self, redirect_uri: str, state: Optional[str] = None, user_id: Optional[str] = None) -> str:
         client_id, _ = self.get_google_credentials()
         if not client_id:
             raise ValueError(
@@ -116,6 +116,9 @@ class OAuthManager:
             "https://www.googleapis.com/auth/youtube.readonly",
             "https://www.googleapis.com/auth/userinfo.profile"
         ]
+        if not state:
+            state = f"yt_{user_id or 'default'}_{uuid.uuid4().hex[:8]}"
+
         params = {
             "client_id": client_id,
             "redirect_uri": redirect_uri,
@@ -123,11 +126,11 @@ class OAuthManager:
             "scope": " ".join(scopes),
             "access_type": "offline",  # Crucial to receive refresh_token for 24/7 scheduler
             "prompt": "consent",        # Forces refresh_token issuance
-            "state": state or f"yt_{uuid.uuid4().hex[:8]}"
+            "state": state
         }
         return f"https://accounts.google.com/o/oauth2/v2/auth?{urllib.parse.urlencode(params)}"
 
-    def handle_youtube_callback(self, code: str, redirect_uri: str) -> Dict[str, Any]:
+    def handle_youtube_callback(self, code: str, redirect_uri: str, user_id: Optional[str] = None) -> Dict[str, Any]:
         client_id, client_secret = self.get_google_credentials()
         if not client_id or not client_secret:
             raise ValueError("Google Client ID or Secret missing.")
@@ -191,7 +194,7 @@ class OAuthManager:
         with open(token_file_path, "w", encoding="utf-8") as tf:
             json.dump(stored_token_payload, tf, indent=2)
 
-        # 4. Register in AccountsManager
+        # 4. Register in AccountsManager for this specific user
         account_data = {
             "id": channel_id,
             "name": channel_name,
@@ -201,7 +204,7 @@ class OAuthManager:
             "view_count": views,
             "is_active": True
         }
-        self.accounts_mgr.add_or_update_account("youtube", account_data)
+        self.accounts_mgr.add_or_update_account("youtube", account_data, user_id=user_id)
 
         # 5. Record initial analytics
         save_account_analytics(
@@ -224,7 +227,7 @@ class OAuthManager:
     # =========================================================================
     # META (FACEBOOK & INSTAGRAM OAUTH 2.0)
     # =========================================================================
-    def get_meta_auth_url(self, redirect_uri: str, state: Optional[str] = None, focus: str = "all") -> str:
+    def get_meta_auth_url(self, redirect_uri: str, state: Optional[str] = None, focus: str = "all", user_id: Optional[str] = None) -> str:
         app_id, _ = self.get_meta_credentials()
         if not app_id:
             raise ValueError("Meta App ID is missing. Please set META_APP_ID in .env or Settings.")
@@ -255,7 +258,8 @@ class OAuthManager:
         
         if not state:
             prefix = "meta_ig" if focus == "instagram" else ("meta_fb" if focus == "facebook" else "meta")
-            state = f"{prefix}_{uuid.uuid4().hex[:8]}"
+            u_part = f"_u_{user_id}" if user_id else ""
+            state = f"{prefix}{u_part}_{uuid.uuid4().hex[:8]}"
 
         params = {
             "client_id": app_id,
@@ -266,7 +270,7 @@ class OAuthManager:
         }
         return f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urllib.parse.urlencode(params)}"
 
-    def handle_meta_callback(self, code: str, redirect_uri: str) -> Dict[str, Any]:
+    def handle_meta_callback(self, code: str, redirect_uri: str, user_id: Optional[str] = None) -> Dict[str, Any]:
         app_id, app_secret = self.get_meta_credentials()
         if not app_id or not app_secret:
             raise ValueError("Meta App ID or Secret missing.")
@@ -290,8 +294,8 @@ class OAuthManager:
         # 2. Exchange for 60-day Long-Lived User Access Token
         long_lived_token = self.accounts_mgr.exchange_for_long_lived_token(short_user_token)
 
-        # 3. Synchronize Facebook Pages and linked Instagram accounts
-        sync_result = self.accounts_mgr.sync_meta_accounts(user_token=long_lived_token)
+        # 3. Synchronize Facebook Pages and linked Instagram accounts for this specific user
+        sync_result = self.accounts_mgr.sync_meta_accounts(user_token=long_lived_token, user_id=user_id)
 
         return {
             "success": True,
