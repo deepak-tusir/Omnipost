@@ -11,8 +11,8 @@ ENV_PATH = BASE_DIR / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
 
 # Server Config
-APP_HOST: str = os.getenv("APP_HOST", "127.0.0.1")
-APP_PORT: int = int(os.getenv("APP_PORT", "8000"))
+APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")
+APP_PORT: int = int(os.getenv("PORT") or os.getenv("APP_PORT", "8000"))
 PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
 CREATOR_HANDLE: str = os.getenv("CREATOR_HANDLE", "@dot.deepax")
 
