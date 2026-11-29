@@ -27,3 +27,7 @@ google-auth-httplib2>=0.2.0        # Transport adapter for Google Auth requests
 
 # Background Job Scheduling
 apscheduler>=3.10.4         # Persistent scheduler for delayed/scheduled social posts
+
+# Security, Authentication & User Management
+bcrypt>=4.1.0               # Strong password hashing for user authentication
+pyjwt>=2.8.0                # Secure JWT session tokens for login/signup authentication

@@ -26,6 +26,20 @@ def init_db():
     with get_connection() as conn:
         cursor = conn.cursor()
         
+        # User Authentication Table (Multi-User & SaaS Login)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL COLLATE NOCASE,
+                password_hash TEXT NOT NULL,
+                role TEXT DEFAULT 'admin',
+                avatar_url TEXT DEFAULT '',
+                created_at TEXT,
+                last_login TEXT
+            )
+        """)
+        
         # Posts & Drafts Table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS posts (
@@ -1152,4 +1166,89 @@ def update_notification_preferences(in_app: bool, email_enabled: bool, email_rec
         """, (1 if in_app else 0, 1 if email_enabled else 0, email_recipient.strip()))
         conn.commit()
         return cursor.rowcount > 0
+
+
+# =============================================================================
+# USER MANAGEMENT & AUTHENTICATION DATABASE METHODS
+# =============================================================================
+def create_user(
+    name: str,
+    email: str,
+    password_hash: str,
+    role: str = "admin",
+    avatar_url: str = ""
+) -> Dict[str, Any]:
+    user_id = f"usr_{uuid.uuid4().hex[:12]}"
+    now_iso = datetime.now().isoformat()
+    clean_email = email.strip().lower()
+    clean_name = name.strip()
+
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO users (id, name, email, password_hash, role, avatar_url, created_at, last_login)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (user_id, clean_name, clean_email, password_hash, role, avatar_url, now_iso, now_iso))
+        conn.commit()
+
+    return {
+        "id": user_id,
+        "name": clean_name,
+        "email": clean_email,
+        "role": role,
+        "avatar_url": avatar_url,
+        "created_at": now_iso,
+        "last_login": now_iso
+    }
+
+
+def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    clean_email = email.strip().lower()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM users WHERE email = ? COLLATE NOCASE", (clean_email,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+
+def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+
+def update_user_last_login(user_id: str) -> bool:
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE users SET last_login = ? WHERE id = ?", (now_iso, user_id))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def count_users() -> int:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) as cnt FROM users")
+        row = cursor.fetchone()
+        return row["cnt"] if row else 0
+
+
+def list_users() -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, name, email, role, avatar_url, created_at, last_login FROM users ORDER BY created_at DESC")
+        rows = [dict(r) for r in cursor.fetchall()]
+        return rows
+
+
+def change_user_password(user_id: str, new_password_hash: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_password_hash, user_id))
+        conn.commit()
+        return cursor.rowcount > 0
+
 

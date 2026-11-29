@@ -1,4 +1,14 @@
 // OmniPost Modern Studio - Frontend Application Router & Controller (v3.0)
+// Global fetch interceptor to handle 401 Unauthorized sessions
+const originalFetch = window.fetch;
+window.fetch = async function(...args) {
+    const response = await originalFetch(...args);
+    if (response.status === 401 && !window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/signup')) {
+        window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+    }
+    return response;
+};
+
 let currentView = 'dashboard';
 let currentMetaTab = 'general';
 let currentAccounts = { youtube: [], facebook: [], instagram: [] };
@@ -560,13 +570,21 @@ function checkOAuthRedirectParams() {
                 </div>
                 <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             `;
-        } else if (successType === 'meta') {
+        } else if (successType === 'meta' || successType === 'facebook') {
             const pCount = urlParams.get('pages') || '0';
+            toast.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                    <span><strong>Success!</strong> Connected <strong>${escapeHtml(pCount)}</strong> Facebook Page(s) successfully.</span>
+                </div>
+                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+            `;
+        } else if (successType === 'instagram') {
             const igCount = urlParams.get('igs') || '0';
             toast.innerHTML = `
                 <div class="flex items-center space-x-2">
                     <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
-                    <span><strong>Success!</strong> Connected <strong>${escapeHtml(pCount)}</strong> Facebook Page(s) & <strong>${escapeHtml(igCount)}</strong> Instagram profile(s).</span>
+                    <span><strong>Success!</strong> Connected <strong>${escapeHtml(igCount)}</strong> Instagram profile(s) successfully.</span>
                 </div>
                 <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             `;
@@ -599,14 +617,28 @@ function start1ClickYouTubeAuth() {
     window.location.href = '/api/auth/youtube/login';
 }
 
-function start1ClickMetaAuth() {
-    const btn = document.getElementById('btnConnectMeta1Click');
+function start1ClickFacebookAuth() {
+    const btn = document.getElementById('btnConnectFb1Click');
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin mr-2"></i><span>Connecting Facebook...</span>';
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin mr-1.5"></i><span>Connecting...</span>';
         if (window.lucide) lucide.createIcons();
     }
-    window.location.href = '/api/auth/meta/login';
+    window.location.href = '/api/auth/facebook/login';
+}
+
+function start1ClickInstagramAuth() {
+    const btn = document.getElementById('btnConnectIg1Click');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin mr-1.5"></i><span>Connecting...</span>';
+        if (window.lucide) lucide.createIcons();
+    }
+    window.location.href = '/api/auth/instagram/login';
+}
+
+function start1ClickMetaAuth() {
+    start1ClickFacebookAuth();
 }
 
 async function connectYouTubeChannel() {

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account – OmniPost Social Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                        },
+                        darkbg: '#0B0F19',
+                        cardbg: '#111827',
+                        borderbg: '#1F2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-15px) scale(1.05); }
+        }
+        .animate-float {
+            animation: floatSlow 8s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-darkbg text-gray-100 min-h-screen antialiased flex items-center justify-center p-4 relative overflow-hidden font-sans selection:bg-purple-600 selection:text-white">
+
+    <!-- Ambient Glowing Background Spheres -->
+    <div class="absolute -top-32 -left-32 w-96 h-96 bg-purple-600/15 rounded-full blur-3xl pointer-events-none animate-float"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none animate-float" style="animation-delay: -4s;"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-purple-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+    <!-- Registration Container -->
+    <div class="w-full max-w-md relative z-10">
+
+        <!-- Header / Logo -->
+        <div class="text-center mb-6">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 shadow-xl shadow-purple-600/30 mb-4 ring-1 ring-white/20">
+                <i data-lucide="layers" class="w-7 h-7 text-white"></i>
+            </div>
+            <div class="flex items-center justify-center space-x-2">
+                <h1 class="text-2xl font-bold tracking-tight bg-gradient-to-r from-white via-gray-100 to-purple-300 bg-clip-text text-transparent">OmniPost</h1>
+                <span class="text-[11px] font-mono text-purple-400 bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full font-semibold">PRO</span>
+            </div>
+            <p class="text-sm text-gray-400 mt-1.5">Create your workspace account</p>
+        </div>
+
+        <!-- Glassmorphism Card -->
+        <div class="bg-gray-900/80 backdrop-blur-2xl border border-gray-800/80 rounded-3xl p-8 shadow-2xl relative overflow-hidden ring-1 ring-white/5">
+            
+            {% if first_run %}
+            <!-- First Run Admin Notice -->
+            <div class="mb-5 p-3 rounded-xl bg-purple-950/50 border border-purple-500/40 text-purple-200 text-xs flex items-center space-x-2.5">
+                <i data-lucide="crown" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                <span><strong>First-Time Setup:</strong> This account will be designated as the <strong>Super Administrator</strong>.</span>
+            </div>
+            {% endif %}
+
+            <div class="mb-6">
+                <h2 class="text-xl font-bold text-white tracking-tight">
+                    {% if first_run %}Setup Admin Account{% else %}Get Started Free{% endif %}
+                </h2>
+                <p class="text-xs text-gray-400 mt-1">Enter your details to create your secure OmniPost account.</p>
+            </div>
+
+            <!-- Error Banner -->
+            <div id="errorBox" class="hidden mb-5 p-3.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-start space-x-2.5">
+                <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0 mt-0.5"></i>
+                <span id="errorMessage" class="flex-1">Please check your information.</span>
+            </div>
+
+            <!-- Success Banner -->
+            <div id="successBox" class="hidden mb-5 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs flex items-start space-x-2.5">
+                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                <span id="successMessage" class="flex-1">Account created! Preparing your dashboard...</span>
+            </div>
+
+            <!-- Signup Form -->
+            <form id="signupForm" onsubmit="handleSignup(event)" class="space-y-4">
+                <!-- Full Name -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Full Name</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                            <i data-lucide="user" class="w-4 h-4"></i>
+                        </div>
+                        <input type="text" id="name" required placeholder="Pankaj Tusir"
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                    </div>
+                </div>
+
+                <!-- Email Address -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Email Address</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                            <i data-lucide="mail" class="w-4 h-4"></i>
+                        </div>
+                        <input type="email" id="email" required placeholder="admin@domain.com"
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                    </div>
+                </div>
+
+                <!-- Password Input -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Password</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                        </div>
+                        <input type="password" id="password" required minlength="6" placeholder="At least 6 characters"
+                               class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                        <button type="button" onclick="togglePasswordVisibility('password', 'toggleEye1')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-200 transition">
+                            <i id="toggleEye1" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Confirm Password -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Confirm Password</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        </div>
+                        <input type="password" id="confirmPassword" required minlength="6" placeholder="Repeat your password"
+                               class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                        <button type="button" onclick="togglePasswordVisibility('confirmPassword', 'toggleEye2')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-200 transition">
+                            <i id="toggleEye2" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Terms & Privacy disclaimer -->
+                <p class="text-[11px] text-gray-400 pt-1">
+                    By registering, you agree to our Terms of Service and secure account policies.
+                </p>
+
+                <!-- Submit Button -->
+                <button type="submit" id="submitBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-xl shadow-purple-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span id="btnText">Complete Registration &rarr;</span>
+                    <i id="btnIcon" data-lucide="user-plus" class="w-4 h-4"></i>
+                </button>
+            </form>
+
+            <!-- Bottom Login Link -->
+            <div class="mt-6 pt-5 border-t border-gray-800 text-center">
+                <p class="text-xs text-gray-400">
+                    Already registered? 
+                    <a href="/login" class="text-purple-400 hover:text-purple-300 font-semibold transition ml-1">Sign In instead &rarr;</a>
+                </p>
+            </div>
+        </div>
+
+        <!-- System Status Bar -->
+        <div class="mt-6 text-center text-[11px] text-gray-500 flex items-center justify-center space-x-3 font-mono">
+            <span class="flex items-center space-x-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Production Server Active</span>
+            </span>
+            <span>&bull;</span>
+            <span>OmniPost v2.0</span>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        async function handleSignup(e) {
+            e.preventDefault();
+            const name = document.getElementById('name').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            const errorBox = document.getElementById('errorBox');
+            const errorMessage = document.getElementById('errorMessage');
+            const successBox = document.getElementById('successBox');
+            const submitBtn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            const btnIcon = document.getElementById('btnIcon');
+
+            errorBox.classList.add('hidden');
+            successBox.classList.add('hidden');
+
+            if (password !== confirmPassword) {
+                errorMessage.textContent = 'Passwords do not match. Please re-enter.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            if (password.length < 6) {
+                errorMessage.textContent = 'Password must be at least 6 characters long.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            // Button loading state
+            submitBtn.disabled = true;
+            btnText.textContent = 'Creating account...';
+            btnIcon.classList.add('animate-spin');
+            btnIcon.setAttribute('data-lucide', 'loader-2');
+            lucide.createIcons();
+
+            try {
+                const res = await fetch('/api/user/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, password })
+                });
+
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    throw new Error(data.detail || data.message || 'Registration failed');
+                }
+
+                successBox.classList.remove('hidden');
+                btnText.textContent = 'Success! Launching studio...';
+
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 500);
+
+            } catch (err) {
+                errorMessage.textContent = err.message;
+                errorBox.classList.remove('hidden');
+                submitBtn.disabled = false;
+                btnText.textContent = 'Complete Registration →';
+                btnIcon.classList.remove('animate-spin');
+                btnIcon.setAttribute('data-lucide', 'user-plus');
+                lucide.createIcons();
+            }
+        }
+    </script>
+</body>
+</html>

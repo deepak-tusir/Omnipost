@@ -70,6 +70,12 @@ from backend.analytics_manager import analytics_manager
 from backend.media_manager import media_manager
 from backend.notification_manager import notification_manager
 from backend.oauth_manager import oauth_manager
+from backend.auth_manager import (
+    auth_manager,
+    create_access_token,
+    set_auth_cookie,
+    clear_auth_cookie
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -101,9 +107,146 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 orchestrator = Orchestrator()
 accounts_mgr = AccountsManager()
 
+# =============================================================================
+# AUTHENTICATION & ACCESS CONTROL MIDDLEWARE
+# =============================================================================
+PUBLIC_EXACT_PATHS = {
+    "/login",
+    "/signup",
+    "/logout",
+    "/api/user/login",
+    "/api/user/signup",
+    "/api/user/logout",
+    "/api/auth/youtube/callback",
+    "/api/auth/meta/callback",
+    "/favicon.ico"
+}
+PUBLIC_PREFIXES = ("/static",)
 
+
+@app.middleware("http")
+async def auth_session_middleware(request: Request, call_next):
+    path = request.url.path
+
+    # 1. Allow public paths, assets, and OAuth callbacks
+    if path in PUBLIC_EXACT_PATHS or any(path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
+        return await call_next(request)
+
+    # 2. Check authenticated user via JWT Cookie or Authorization header
+    current_user = auth_manager.get_current_user(request)
+    if current_user:
+        request.state.user = current_user
+        return await call_next(request)
+
+    # 3. Unauthenticated access handling
+    has_users = auth_manager.has_any_users()
+
+    # For API endpoints, return JSON 401
+    if path.startswith("/api/"):
+        if not has_users:
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "detail": "Setup required: No administrator account exists. Please sign up at /signup",
+                    "setup_required": True
+                }
+            )
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Authentication required. Please sign in to continue."}
+        )
+
+    # For HTML views, redirect to signup (first run) or login
+    if not has_users:
+        return RedirectResponse(url="/signup?first_run=1", status_code=303)
+
+    next_param = urllib.parse.quote(path)
+    return RedirectResponse(url=f"/login?next={next_param}", status_code=303)
+
+
+# =============================================================================
+# AUTHENTICATION & USER MANAGEMENT VIEWS & APIs
+# =============================================================================
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request):
+    user = auth_manager.get_current_user(request)
+    if user:
+        return RedirectResponse(url="/", status_code=303)
+    if not auth_manager.has_any_users():
+        return RedirectResponse(url="/signup?first_run=1", status_code=303)
+    return templates.TemplateResponse(request=request, name="login.html")
+
+
+@app.get("/signup", response_class=HTMLResponse)
+async def signup_page(request: Request):
+    user = auth_manager.get_current_user(request)
+    if user:
+        return RedirectResponse(url="/", status_code=303)
+    first_run = not auth_manager.has_any_users()
+    return templates.TemplateResponse(
+        request=request,
+        name="signup.html",
+        context={"first_run": first_run}
+    )
+
+
+@app.get("/logout")
+async def logout_view(request: Request):
+    response = RedirectResponse(url="/login", status_code=303)
+    clear_auth_cookie(response)
+    return response
+
+
+@app.post("/api/user/login")
+async def api_user_login(request: Request, payload: Dict[str, Any] = Body(...)):
+    email = payload.get("email", "")
+    password = payload.get("password", "")
+    success, msg, user = auth_manager.authenticate(email=email, password=password)
+    if not success or not user:
+        raise HTTPException(status_code=400, detail=msg)
+
+    token = create_access_token(user)
+    response = JSONResponse(content={"success": True, "message": msg, "user": user, "redirect": "/"})
+    set_auth_cookie(response, token, request=request)
+    return response
+
+
+@app.post("/api/user/signup")
+async def api_user_signup(request: Request, payload: Dict[str, Any] = Body(...)):
+    name = payload.get("name", "")
+    email = payload.get("email", "")
+    password = payload.get("password", "")
+    success, msg, user = auth_manager.register(name=name, email=email, password=password)
+    if not success or not user:
+        raise HTTPException(status_code=400, detail=msg)
+
+    token = create_access_token(user)
+    response = JSONResponse(content={"success": True, "message": msg, "user": user, "redirect": "/"})
+    set_auth_cookie(response, token, request=request)
+    return response
+
+
+@app.post("/api/user/logout")
+async def api_user_logout():
+    response = JSONResponse(content={"success": True, "message": "Logged out successfully"})
+    clear_auth_cookie(response)
+    return response
+
+
+@app.get("/api/user/me")
+async def api_user_me(request: Request):
+    user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return {"success": True, "user": user}
+
+
+# =============================================================================
+# DASHBOARD STUDIO VIEW
+# =============================================================================
 @app.get("/", response_class=HTMLResponse)
 async def index_view(request: Request):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
     platform_info = get_platform_statuses()
     all_accounts = accounts_mgr.load_accounts()
     scheduled_jobs = list_scheduled_jobs()
@@ -113,7 +256,8 @@ async def index_view(request: Request):
         request=request,
         name="index.html",
         context={
-            "creator_handle": CREATOR_HANDLE,
+            "current_user": current_user,
+            "creator_handle": (current_user.get("name") if current_user else CREATOR_HANDLE),
             "platforms": platform_info,
             "accounts": all_accounts,
             "scheduled_count": len([j for j in scheduled_jobs if j.get("status") == "PENDING"]),
@@ -906,6 +1050,23 @@ async def api_update_notification_preferences(payload: Dict[str, Any] = Body(...
 # =============================================================================
 # 1-CLICK OAUTH SOCIAL CONNECT ENDPOINTS
 # =============================================================================
+def get_effective_base_url(request: Request) -> str:
+    from backend.config import PUBLIC_BASE_URL
+    pub = (os.getenv("PUBLIC_BASE_URL") or PUBLIC_BASE_URL or "").strip()
+    if pub:
+        return pub.rstrip("/")
+    
+    proto = request.headers.get("x-forwarded-proto", "")
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if proto and host:
+        return f"{proto}://{host}".rstrip("/")
+        
+    base = str(request.base_url).rstrip("/")
+    if proto == "https" and base.startswith("http://"):
+        base = base.replace("http://", "https://", 1)
+    return base
+
+
 @app.get("/api/auth/status")
 async def api_get_oauth_status():
     return oauth_manager.get_oauth_status()
@@ -916,7 +1077,7 @@ async def api_auth_youtube_login(request: Request):
     """
     Redirects user to Google OAuth 2.0 Consent Screen.
     """
-    base_url = str(request.base_url).rstrip("/")
+    base_url = get_effective_base_url(request)
     redirect_uri = f"{base_url}/api/auth/youtube/callback"
     try:
         auth_url = oauth_manager.get_youtube_auth_url(redirect_uri=redirect_uri)
@@ -934,7 +1095,7 @@ async def api_auth_youtube_callback(
     """
     Handles Google OAuth redirect, exchanges code for tokens, and registers channel.
     """
-    base_url = str(request.base_url).rstrip("/")
+    base_url = get_effective_base_url(request)
     if error:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(error)}", status_code=303)
 
@@ -955,15 +1116,43 @@ async def api_auth_youtube_callback(
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
 
 
+@app.get("/api/auth/facebook/login")
+async def api_auth_facebook_login(request: Request):
+    """
+    Redirects user to Meta Login Dialog focused on Facebook Pages.
+    """
+    base_url = get_effective_base_url(request)
+    redirect_uri = f"{base_url}/api/auth/meta/callback"
+    try:
+        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="facebook")
+        return RedirectResponse(url=auth_url, status_code=303)
+    except Exception as e:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+
+
+@app.get("/api/auth/instagram/login")
+async def api_auth_instagram_login(request: Request):
+    """
+    Redirects user to Meta Login Dialog focused on Instagram Creator/Business accounts.
+    """
+    base_url = get_effective_base_url(request)
+    redirect_uri = f"{base_url}/api/auth/meta/callback"
+    try:
+        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="instagram")
+        return RedirectResponse(url=auth_url, status_code=303)
+    except Exception as e:
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+
+
 @app.get("/api/auth/meta/login")
 async def api_auth_meta_login(request: Request):
     """
     Redirects user to Meta (Facebook & Instagram) Login Dialog.
     """
-    base_url = str(request.base_url).rstrip("/")
+    base_url = get_effective_base_url(request)
     redirect_uri = f"{base_url}/api/auth/meta/callback"
     try:
-        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri)
+        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="all")
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
@@ -973,13 +1162,14 @@ async def api_auth_meta_login(request: Request):
 async def api_auth_meta_callback(
     request: Request,
     code: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
     error: Optional[str] = Query(None),
     error_description: Optional[str] = Query(None)
 ):
     """
     Handles Meta OAuth redirect, exchanges code for long-lived token, and synchronizes pages.
     """
-    base_url = str(request.base_url).rstrip("/")
+    base_url = get_effective_base_url(request)
     if error or error_description:
         err_msg = error_description or error or "Meta auth canceled"
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(err_msg)}", status_code=303)
@@ -992,12 +1182,25 @@ async def api_auth_meta_callback(
         res = oauth_manager.handle_meta_callback(code=code, redirect_uri=redirect_uri)
         fb_c = res.get("facebook_pages_count", 0)
         ig_c = res.get("instagram_accounts_count", 0)
+
+        # Target specific success redirect based on state
+        state_str = str(state or "")
+        if "meta_ig" in state_str:
+            target_platform = "instagram"
+            notif_title = f"Connected Instagram: {ig_c} profile(s) synced"
+        elif "meta_fb" in state_str:
+            target_platform = "facebook"
+            notif_title = f"Connected Facebook: {fb_c} page(s) synced"
+        else:
+            target_platform = "meta"
+            notif_title = f"Connected {fb_c} Facebook Page(s) & {ig_c} Instagram Profile(s)"
+
         notification_manager.notify_publish_success(
             post_id="meta",
-            title=f"Connected {fb_c} Facebook Page(s) & {ig_c} Instagram Account(s)",
+            title=notif_title,
             targets=["Facebook", "Instagram"]
         )
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_success=meta&pages={fb_c}&igs={ig_c}", status_code=303)
+        return RedirectResponse(url=f"{base_url}/#accounts?oauth_success={target_platform}&pages={fb_c}&igs={ig_c}", status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
 

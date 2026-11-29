@@ -133,19 +133,26 @@
             </nav>
         </div>
 
-        <!-- Creator Profile Card at Bottom -->
+        <!-- Creator Profile Card at Bottom with Logout -->
         <div class="p-4 border-t border-borderbg">
-            <div class="flex items-center space-x-3 p-2 rounded-xl bg-gray-900/60 border border-gray-800">
-                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">
-                    OD
-                </div>
-                <div class="overflow-hidden">
-                    <div class="text-xs font-medium text-gray-200 truncate">{{ creator_handle }}</div>
-                    <div class="flex items-center space-x-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span class="text-[10px] text-emerald-400 font-mono">Server Active</span>
+            <div class="flex items-center justify-between p-2 rounded-xl bg-gray-900/60 border border-gray-800">
+                <div class="flex items-center space-x-3 overflow-hidden">
+                    <div class="w-8 h-8 shrink-0 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold uppercase shadow-sm">
+                        {{ current_user.name[:2] if current_user and current_user.name else 'OD' }}
+                    </div>
+                    <div class="overflow-hidden">
+                        <div class="text-xs font-semibold text-gray-200 truncate" title="{{ current_user.name if current_user else creator_handle }}">
+                            {{ current_user.name if current_user else creator_handle }}
+                        </div>
+                        <div class="flex items-center space-x-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span class="text-[10px] text-purple-400 font-mono uppercase">{{ current_user.role if current_user else 'Admin' }}</span>
+                        </div>
                     </div>
                 </div>
+                <a href="/logout" title="Sign Out / Logout" class="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </a>
             </div>
         </div>
     </aside>
@@ -184,6 +191,19 @@
                         <i data-lucide="bell" class="w-4 h-4"></i>
                         <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white font-mono text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
                     </button>
+                </div>
+
+                <!-- User Profile & Logout Pill -->
+                <div class="flex items-center pl-2 border-l border-borderbg space-x-2">
+                    <div class="hidden sm:flex items-center space-x-2 px-2.5 py-1 rounded-xl bg-gray-900 border border-gray-800 text-xs">
+                        <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-[10px] font-bold text-white uppercase">
+                            {{ current_user.name[:1] if current_user and current_user.name else 'U' }}
+                        </div>
+                        <span class="text-gray-300 font-medium max-w-[120px] truncate">{{ current_user.name if current_user else creator_handle }}</span>
+                    </div>
+                    <a href="/logout" title="Logout" class="p-2 rounded-xl bg-gray-900 border border-gray-700 hover:border-red-500/50 hover:bg-red-500/10 text-gray-400 hover:text-red-400 transition cursor-pointer flex items-center justify-center">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </a>
                 </div>
             </div>
         </header>
@@ -1539,64 +1559,85 @@
                 <!-- Dynamic OAuth Status Alert Toast -->
                 <div id="oauthToast" class="hidden text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg"></div>
 
-                <!-- 1-Click Connection Action Cards -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <!-- YouTube 1-Click Card -->
-                    <div class="bg-cardbg border border-red-500/30 hover:border-red-500/60 rounded-2xl p-6 shadow-xl space-y-4 relative overflow-hidden transition group">
-                        <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-red-500/5 rounded-full pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
-                        <div class="flex items-start justify-between">
-                            <div class="flex items-center space-x-3">
-                                <div class="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-500 shadow-inner">
-                                    <i data-lucide="youtube" class="w-6 h-6"></i>
+                <!-- 1-Click Connection Action Cards (YouTube, Facebook, Instagram) -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- 1. YouTube Card -->
+                    <div class="bg-cardbg border border-red-500/30 hover:border-red-500/60 rounded-2xl p-5 shadow-xl space-y-3.5 relative overflow-hidden transition group flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-500 shadow-inner">
+                                        <i data-lucide="youtube" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-xs font-bold text-white">YouTube Shorts</h3>
+                                        <p class="text-[10px] text-gray-400">Google OAuth 2.0</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 class="text-sm font-bold text-white flex items-center">
-                                        <span>YouTube Channel</span>
-                                    </h3>
-                                    <p class="text-xs text-gray-400">Google OAuth 2.0 Official Authorization</p>
-                                </div>
+                                <span class="text-[9px] font-mono px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">Shorts</span>
                             </div>
-                            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">1-Click</span>
+                            <p class="text-[11px] text-gray-300 leading-relaxed">
+                                Authorize channel for YouTube Shorts auto-uploading and 24/7 background queue scheduling.
+                            </p>
                         </div>
-
-                        <p class="text-xs text-gray-300 leading-relaxed">
-                            Sign in with your Google account to authorize YouTube Shorts uploading and automated publishing. No manual tokens or coding required.
-                        </p>
-
                         <div class="pt-2">
-                            <button type="button" onclick="start1ClickYouTubeAuth()" id="btnConnectYt1Click" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-semibold flex items-center justify-center space-x-2 shadow-lg shadow-red-600/20 transition cursor-pointer">
-                                <i data-lucide="youtube" class="w-4 h-4"></i>
-                                <span>Connect with YouTube</span>
+                            <button type="button" onclick="start1ClickYouTubeAuth()" id="btnConnectYt1Click" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md shadow-red-600/20 transition cursor-pointer">
+                                <i data-lucide="youtube" class="w-3.5 h-3.5"></i>
+                                <span>Connect YouTube</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Meta (Facebook & Instagram) 1-Click Card -->
-                    <div class="bg-cardbg border border-blue-500/30 hover:border-blue-500/60 rounded-2xl p-6 shadow-xl space-y-4 relative overflow-hidden transition group">
-                        <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-blue-500/5 rounded-full pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
-                        <div class="flex items-start justify-between">
-                            <div class="flex items-center space-x-3">
-                                <div class="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-inner">
-                                    <i data-lucide="facebook" class="w-6 h-6"></i>
+                    <!-- 2. Facebook Card -->
+                    <div class="bg-cardbg border border-blue-500/30 hover:border-blue-500/60 rounded-2xl p-5 shadow-xl space-y-3.5 relative overflow-hidden transition group flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-inner">
+                                        <i data-lucide="facebook" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-xs font-bold text-white">Facebook Pages</h3>
+                                        <p class="text-[10px] text-gray-400">Meta Graph API</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 class="text-sm font-bold text-white flex items-center">
-                                        <span>Facebook & Instagram</span>
-                                    </h3>
-                                    <p class="text-xs text-gray-400">Meta Graph API Business Login</p>
-                                </div>
+                                <span class="text-[9px] font-mono px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">Reels</span>
                             </div>
-                            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">1-Click</span>
+                            <p class="text-[11px] text-gray-300 leading-relaxed">
+                                Connect Facebook Pages in 1-click with permanent publishing permissions for daily Reels.
+                            </p>
                         </div>
-
-                        <p class="text-xs text-gray-300 leading-relaxed">
-                            Login with Facebook to automatically import all your Pages and linked Instagram Business accounts with permanent publishing permissions.
-                        </p>
-
                         <div class="pt-2">
-                            <button type="button" onclick="start1ClickMetaAuth()" id="btnConnectMeta1Click" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white text-xs font-semibold flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/20 transition cursor-pointer">
-                                <i data-lucide="facebook" class="w-4 h-4"></i>
-                                <span>Connect Facebook & Instagram</span>
+                            <button type="button" onclick="start1ClickFacebookAuth()" id="btnConnectFb1Click" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md shadow-blue-600/20 transition cursor-pointer">
+                                <i data-lucide="facebook" class="w-3.5 h-3.5"></i>
+                                <span>Connect Facebook Page</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Instagram Card -->
+                    <div class="bg-cardbg border border-pink-500/30 hover:border-pink-500/60 rounded-2xl p-5 shadow-xl space-y-3.5 relative overflow-hidden transition group flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-10 h-10 rounded-xl bg-pink-500/10 border border-pink-500/30 flex items-center justify-center text-pink-400 shadow-inner">
+                                        <i data-lucide="instagram" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-xs font-bold text-white">Instagram Reels</h3>
+                                        <p class="text-[10px] text-gray-400">Creator & Business</p>
+                                    </div>
+                                </div>
+                                <span class="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/10 text-pink-400 border border-pink-500/20">Creator</span>
+                            </div>
+                            <p class="text-[11px] text-gray-300 leading-relaxed">
+                                Connect your Instagram Creator or Business profile linked to a Facebook Page to auto-publish Reels.
+                            </p>
+                        </div>
+                        <div class="pt-2">
+                            <button type="button" onclick="start1ClickInstagramAuth()" id="btnConnectIg1Click" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 via-purple-600 to-amber-600 hover:from-pink-500 hover:to-amber-500 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md shadow-pink-600/20 transition cursor-pointer">
+                                <i data-lucide="instagram" class="w-3.5 h-3.5"></i>
+                                <span>Connect Instagram</span>
                             </button>
                         </div>
                     </div>
