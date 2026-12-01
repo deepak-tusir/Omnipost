@@ -80,6 +80,16 @@ from backend.auth_manager import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Optional: Auto-seed primary admin from Env Vars on ephemeral cloud hosts (like Render Free)
+    admin_email = (os.getenv("ADMIN_EMAIL") or "").strip()
+    admin_pwd = (os.getenv("ADMIN_PASSWORD") or "").strip()
+    admin_name = (os.getenv("ADMIN_NAME") or "Admin").strip()
+    if admin_email and admin_pwd and not auth_manager.has_any_users():
+        try:
+            auth_manager.register(name=admin_name, email=admin_email, password=admin_pwd)
+        except Exception:
+            pass
+
     # Startup: Start scheduler & restore scheduled jobs
     get_scheduler()
     restore_scheduled_jobs_on_startup()
@@ -157,10 +167,7 @@ async def auth_session_middleware(request: Request, call_next):
             content={"detail": "Authentication required. Please sign in to continue."}
         )
 
-    # For HTML views, redirect to signup (first run) or login
-    if not has_users:
-        return RedirectResponse(url="/signup?first_run=1", status_code=303)
-
+    # For HTML views, always direct cleanly to /login (never trap away from /login)
     next_param = urllib.parse.quote(path)
     return RedirectResponse(url=f"/login?next={next_param}", status_code=303)
 
@@ -173,9 +180,12 @@ async def login_page(request: Request):
     user = auth_manager.get_current_user(request)
     if user:
         return RedirectResponse(url="/", status_code=303)
-    if not auth_manager.has_any_users():
-        return RedirectResponse(url="/signup?first_run=1", status_code=303)
-    return templates.TemplateResponse(request=request, name="login.html")
+    no_users_yet = not auth_manager.has_any_users()
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"no_users_yet": no_users_yet}
+    )
 
 
 @app.get("/signup", response_class=HTMLResponse)

@@ -23,36 +23,38 @@ let calCurrentDate = new Date();
 // INITIALIZATION & ROUTER
 // =============================================================================
 document.addEventListener('DOMContentLoaded', () => {
-    initViewRouter();
+    const handledOAuth = checkOAuthRedirectParams();
+    initViewRouter(handledOAuth ? 'accounts' : null);
     initDropZone();
     initBulkDropZone();
     initModeSwitcher();
     initMockupListeners();
     initSettingsListeners();
-    loadAccounts();
-    loadDashboardStats();
+    if (currentView !== 'accounts') {
+        loadAccounts();
+    }
+    if (currentView !== 'dashboard') {
+        loadDashboardStats();
+    }
     pollNotificationsCount();
     setInterval(pollNotificationsCount, 15000);
-
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('oauth_success') || urlParams.get('oauth_error')) {
-        switchView('accounts');
-    }
 
     // Set default schedule datetime picker to +30 mins
     setDefaultScheduleTime();
 
     // Listen to browser back/forward hash changes
     window.addEventListener('hashchange', () => {
-        const hash = window.location.hash.replace('#', '');
-        if (hash) switchView(hash, false);
+        const hash = window.location.hash.replace('#', '').split('?')[0];
+        if (hash && hash !== currentView) switchView(hash, false);
     });
 });
 
-function initViewRouter() {
-    const hash = window.location.hash.replace('#', '');
+function initViewRouter(overrideView = null) {
+    const hash = window.location.hash.replace('#', '').split('?')[0];
     const validViews = ['dashboard', 'ai', 'bulk', 'analytics', 'media', 'create', 'calendar', 'queue', 'history', 'templates', 'accounts', 'settings'];
-    const initialView = validViews.includes(hash) ? hash : 'dashboard';
+    const initialView = (overrideView && validViews.includes(overrideView))
+        ? overrideView
+        : (validViews.includes(hash) ? hash : 'dashboard');
     switchView(initialView, false);
 }
 
@@ -369,10 +371,13 @@ function initModeSwitcher() {
 // =============================================================================
 // ACCOUNTS LOADING & CHECKLIST RENDERING
 // =============================================================================
+let isLoadingAccounts = false;
 async function loadAccounts() {
+    if (isLoadingAccounts) return;
+    isLoadingAccounts = true;
     try {
-        checkOAuthRedirectParams();
         const res = await fetch('/api/accounts');
+        if (!res.ok) return;
         currentAccounts = await res.json();
         renderAccountsChecklist();
         renderAccountsViewLists();
@@ -389,6 +394,8 @@ async function loadAccounts() {
         if (igBadge) igBadge.textContent = `Instagram (${igCount})`;
     } catch (e) {
         console.error('Failed to load accounts:', e);
+    } finally {
+        isLoadingAccounts = false;
     }
 }
 
@@ -556,16 +563,18 @@ function checkOAuthRedirectParams() {
     if (!searchStr && window.location.hash && window.location.hash.includes('?')) {
         searchStr = '?' + window.location.hash.split('?').slice(1).join('?');
     }
-    const urlParams = new URLSearchParams(searchStr);
-    const toast = document.getElementById('oauthToast');
-    if (!toast) return;
+    if (!searchStr) return false;
 
+    const urlParams = new URLSearchParams(searchStr);
     const successType = urlParams.get('oauth_success');
     const oauthError = urlParams.get('oauth_error');
+    if (!successType && !oauthError) return false;
 
-    if (successType || oauthError) {
-        switchView('accounts');
-    }
+    // Clean the URL query parameters immediately to prevent any re-trigger loops
+    window.history.replaceState({}, document.title, window.location.pathname + '#accounts');
+
+    const toast = document.getElementById('oauthToast');
+    if (!toast) return true;
 
     if (successType) {
         toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
@@ -599,7 +608,6 @@ function checkOAuthRedirectParams() {
         }
         toast.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
-        window.history.replaceState({}, document.title, window.location.pathname + '#accounts');
     } else if (oauthError) {
         toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-red-500/10 border border-red-500/30 text-red-300';
         toast.innerHTML = `
@@ -611,8 +619,8 @@ function checkOAuthRedirectParams() {
         `;
         toast.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
-        window.history.replaceState({}, document.title, window.location.pathname + '#accounts');
     }
+    return true;
 }
 
 function start1ClickYouTubeAuth() {
