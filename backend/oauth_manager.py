@@ -108,7 +108,7 @@ class OAuthManager:
         client_id, _ = self.get_google_credentials()
         if not client_id:
             raise ValueError(
-                "Google OAuth Client ID is missing. Please ensure client_secrets.json is present or set GOOGLE_CLIENT_ID."
+                "Google OAuth Client ID is missing. Add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in Render Environment Variables, or upload client_secrets.json in Settings & Keys."
             )
 
         scopes = [
