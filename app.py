@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import shutil
 import uuid
@@ -346,13 +347,15 @@ async def get_settings_api():
 
 
 @app.post("/api/settings")
-async def update_settings_api(payload: Dict[str, Any] = Body(...)):
+async def update_settings_api(request: Request, payload: Dict[str, Any] = Body(...)):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     try:
         updated = update_env_settings(payload)
         sync_result = None
         if payload.get("META_USER_ACCESS_TOKEN"):
             try:
-                sync_result = accounts_mgr.sync_meta_accounts(payload["META_USER_ACCESS_TOKEN"])
+                sync_result = accounts_mgr.sync_meta_accounts(payload["META_USER_ACCESS_TOKEN"], user_id=user_id)
             except Exception as se:
                 sync_result = {"error": str(se)}
         return {"success": True, "settings": updated, "sync_result": sync_result}
@@ -1061,19 +1064,45 @@ async def api_update_notification_preferences(payload: Dict[str, Any] = Body(...
 # =============================================================================
 # 1-CLICK OAUTH SOCIAL CONNECT ENDPOINTS
 # =============================================================================
+def _extract_user_id_from_state(state: Optional[str]) -> Optional[str]:
+    if not state:
+        return None
+    m = re.search(r"(usr_[a-f0-9]+)", str(state))
+    return m.group(1) if m else None
+
+
 def get_effective_base_url(request: Request) -> str:
+    """
+    Resolves the exact public HTTPS base URL for OAuth callbacks.
+    Prioritizes the incoming public request Host (e.g. omnipost-aaml.onrender.com or
+    custom subdomain) so users are never hijacked to an unconfigured PUBLIC_BASE_URL.
+    Falls back to PUBLIC_BASE_URL when accessed locally (localhost / 127.0.0.1).
+    """
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+
+    hostname_only = host.split(":")[0].lower() if host else ""
+    is_local_host = hostname_only in ("", "localhost", "127.0.0.1", "0.0.0.0")
+
+    if host and not is_local_host:
+        scheme = proto if proto in ("http", "https") else ("https" if request.url.scheme == "https" or not is_local_host else "http")
+        # Render / reverse proxies always terminate TLS cleanly; enforce https for non-local hosts unless explicitly http
+        if not proto and str(request.base_url).startswith("https://"):
+            scheme = "https"
+        elif not proto and ".onrender.com" in hostname_only:
+            scheme = "https"
+        return f"{scheme}://{host}".rstrip("/")
+
     from backend.config import PUBLIC_BASE_URL
     pub = (os.getenv("PUBLIC_BASE_URL") or PUBLIC_BASE_URL or "").strip()
     if pub:
         if not pub.startswith("http://") and not pub.startswith("https://"):
             pub = f"https://{pub}"
         return pub.rstrip("/")
-    
-    proto = request.headers.get("x-forwarded-proto", "")
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+
     if proto and host:
         return f"{proto}://{host}".rstrip("/")
-        
+
     base = str(request.base_url).rstrip("/")
     if proto == "https" and base.startswith("http://"):
         base = base.replace("http://", "https://", 1)
@@ -1098,7 +1127,7 @@ async def api_auth_youtube_login(request: Request):
         auth_url = oauth_manager.get_youtube_auth_url(redirect_uri=redirect_uri, user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
 
 
 @app.get("/api/auth/youtube/callback")
@@ -1113,17 +1142,12 @@ async def api_auth_youtube_callback(
     """
     base_url = get_effective_base_url(request)
     if error:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(error)}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(error)}#accounts", status_code=303)
 
     if not code:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error=No+code+received", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error=No+code+received#accounts", status_code=303)
 
-    user_id = None
-    if state and state.startswith("yt_"):
-        parts = state.split("_")
-        if len(parts) >= 3 and parts[1].startswith("usr_"):
-            user_id = parts[1]
-
+    user_id = _extract_user_id_from_state(state)
     if not user_id:
         current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
         user_id = current_user["id"] if current_user else None
@@ -1137,9 +1161,9 @@ async def api_auth_youtube_callback(
             title=f"Connected YouTube: {res.get('channel_name')}",
             targets=["YouTube"]
         )
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_success=youtube&channel={ch_name}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_success=youtube&channel={ch_name}#accounts", status_code=303)
     except Exception as e:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
 
 
 @app.get("/api/auth/facebook/login")
@@ -1155,7 +1179,7 @@ async def api_auth_facebook_login(request: Request):
         auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="facebook", user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
 
 
 @app.get("/api/auth/instagram/login")
@@ -1171,7 +1195,7 @@ async def api_auth_instagram_login(request: Request):
         auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="instagram", user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
 
 
 @app.get("/api/auth/meta/login")
@@ -1187,7 +1211,7 @@ async def api_auth_meta_login(request: Request):
         auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="all", user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
     except Exception as e:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
 
 
 @app.get("/api/auth/meta/callback")
@@ -1204,20 +1228,12 @@ async def api_auth_meta_callback(
     base_url = get_effective_base_url(request)
     if error or error_description:
         err_msg = error_description or error or "Meta auth canceled"
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(err_msg)}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(err_msg)}#accounts", status_code=303)
 
     if not code:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error=No+code+received", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error=No+code+received#accounts", status_code=303)
 
-    user_id = None
-    if state and "_u_" in state:
-        try:
-            candidate = state.split("_u_")[1].split("_")[0]
-            if candidate.startswith("usr_"):
-                user_id = candidate
-        except Exception:
-            pass
-
+    user_id = _extract_user_id_from_state(state)
     if not user_id:
         current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
         user_id = current_user["id"] if current_user else None
@@ -1227,6 +1243,10 @@ async def api_auth_meta_callback(
         res = oauth_manager.handle_meta_callback(code=code, redirect_uri=redirect_uri, user_id=user_id)
         fb_c = res.get("facebook_pages_count", 0)
         ig_c = res.get("instagram_accounts_count", 0)
+
+        if fb_c == 0 and ig_c == 0:
+            msg = "Facebook Login succeeded, but 0 Pages were returned. During Facebook Login, click 'Edit settings' and make sure your Facebook Pages are selected/enabled."
+            return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(msg)}#accounts", status_code=303)
 
         # Target specific success redirect based on state
         state_str = str(state or "")
@@ -1245,7 +1265,7 @@ async def api_auth_meta_callback(
             title=notif_title,
             targets=["Facebook", "Instagram"]
         )
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_success={target_platform}&pages={fb_c}&igs={ig_c}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_success={target_platform}&pages={fb_c}&igs={ig_c}#accounts", status_code=303)
     except Exception as e:
-        return RedirectResponse(url=f"{base_url}/#accounts?oauth_error={urllib.parse.quote(str(e))}", status_code=303)
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
 

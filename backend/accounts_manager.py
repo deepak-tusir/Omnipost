@@ -139,7 +139,7 @@ class AccountsManager:
 
         return db_delete_user_social_account(user_id=effective_user_id, platform=platform, account_id=account_id)
 
-    def exchange_for_long_lived_token(self, short_token: str) -> str:
+    def exchange_for_long_lived_token(self, short_token: str, persist_to_env: bool = True) -> str:
         """Exchanges short-lived Meta user access token for a 60-day long-lived token."""
         app_id = os.getenv("META_APP_ID") or META_APP_ID
         app_secret = os.getenv("META_APP_SECRET") or META_APP_SECRET
@@ -157,8 +157,13 @@ class AccountsManager:
             data = res.json()
             if "access_token" in data:
                 long_lived = data["access_token"]
-                set_key(str(ENV_PATH), "META_USER_ACCESS_TOKEN", long_lived)
-                os.environ["META_USER_ACCESS_TOKEN"] = long_lived
+                if persist_to_env:
+                    try:
+                        if ENV_PATH.exists():
+                            set_key(str(ENV_PATH), "META_USER_ACCESS_TOKEN", long_lived)
+                        os.environ["META_USER_ACCESS_TOKEN"] = long_lived
+                    except Exception:
+                        pass
                 print("[AccountsManager] Successfully exchanged short-lived token for 60-day Long-Lived Token!")
                 return long_lived
         except Exception as e:
@@ -181,7 +186,7 @@ class AccountsManager:
                 "No Meta User Access Token found. Provide one in .env or pass it to sync."
             )
 
-        token = self.exchange_for_long_lived_token(raw_token)
+        token = self.exchange_for_long_lived_token(raw_token, persist_to_env=(user_access_token is None))
 
         url = f"{META_BASE_URL}/me/accounts"
         params = {
@@ -219,7 +224,7 @@ class AccountsManager:
             ig_data = page.get("instagram_business_account")
             if ig_data:
                 ig_id = str(ig_data.get("id"))
-                ig_username = ig_data.get("username", f"ig_{ig_id}")
+                ig_username = ig_data.get("username") or f"ig_{ig_id}"
                 ig_account_data = {
                     "id": ig_id,
                     "name": f"@{ig_username}",

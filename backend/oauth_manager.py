@@ -291,11 +291,11 @@ class OAuthManager:
 
         short_user_token = data.get("access_token")
 
-        # 2. Exchange for 60-day Long-Lived User Access Token
-        long_lived_token = self.accounts_mgr.exchange_for_long_lived_token(short_user_token)
+        # 2. Exchange for 60-day Long-Lived User Access Token (without overwriting global .env)
+        long_lived_token = self.accounts_mgr.exchange_for_long_lived_token(short_user_token, persist_to_env=False)
 
         # 3. Synchronize Facebook Pages and linked Instagram accounts for this specific user
-        sync_result = self.accounts_mgr.sync_meta_accounts(user_token=long_lived_token, user_id=user_id)
+        sync_result = self.accounts_mgr.sync_meta_accounts(user_access_token=long_lived_token, user_id=user_id)
 
         return {
             "success": True,

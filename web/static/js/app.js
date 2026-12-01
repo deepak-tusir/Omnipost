@@ -552,12 +552,20 @@ async function syncMetaAccounts() {
 }
 
 function checkOAuthRedirectParams() {
-    const urlParams = new URLSearchParams(window.location.search);
+    let searchStr = window.location.search;
+    if (!searchStr && window.location.hash && window.location.hash.includes('?')) {
+        searchStr = '?' + window.location.hash.split('?').slice(1).join('?');
+    }
+    const urlParams = new URLSearchParams(searchStr);
     const toast = document.getElementById('oauthToast');
     if (!toast) return;
 
     const successType = urlParams.get('oauth_success');
     const oauthError = urlParams.get('oauth_error');
+
+    if (successType || oauthError) {
+        switchView('accounts');
+    }
 
     if (successType) {
         toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
