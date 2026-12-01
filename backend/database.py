@@ -59,6 +59,15 @@ def init_db():
                 PRIMARY KEY (user_id, platform, id)
             )
         """)
+
+        # Per-User Long-Lived Meta OAuth User Token Store
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS user_meta_tokens (
+                user_id TEXT PRIMARY KEY,
+                access_token TEXT NOT NULL,
+                updated_at TEXT
+            )
+        """)
         
         # Posts & Drafts Table
         cursor.execute("""
@@ -1390,6 +1399,29 @@ def db_count_social_accounts(user_id: Optional[str] = None) -> int:
             cursor.execute("SELECT COUNT(*) as cnt FROM social_accounts")
         row = cursor.fetchone()
         return row["cnt"] if row else 0
+
+
+def db_save_user_meta_token(user_id: str, access_token: str) -> None:
+    now_iso = datetime.now().isoformat()
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO user_meta_tokens (user_id, access_token, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                access_token = excluded.access_token,
+                updated_at = excluded.updated_at
+        """, (user_id, access_token, now_iso))
+        conn.commit()
+
+
+def db_get_user_meta_token(user_id: str) -> Optional[str]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT access_token FROM user_meta_tokens WHERE user_id = ?", (user_id,))
+        row = cursor.fetchone()
+        return row["access_token"] if row else None
+
 
 
 

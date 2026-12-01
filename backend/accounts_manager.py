@@ -24,6 +24,8 @@ from backend.database import (
     db_get_social_account,
     db_delete_user_social_account,
     db_count_social_accounts,
+    db_save_user_meta_token,
+    db_get_user_meta_token,
     list_users
 )
 
@@ -180,13 +182,20 @@ class AccountsManager:
         if not effective_user_id:
             raise ValueError("Cannot sync Meta accounts without an active user.")
 
-        raw_token = user_access_token or os.getenv("META_USER_ACCESS_TOKEN") or META_USER_ACCESS_TOKEN or FACEBOOK_PAGE_ACCESS_TOKEN
+        raw_token = (
+            user_access_token
+            or db_get_user_meta_token(effective_user_id)
+            or os.getenv("META_USER_ACCESS_TOKEN")
+            or META_USER_ACCESS_TOKEN
+            or FACEBOOK_PAGE_ACCESS_TOKEN
+        )
         if not raw_token:
             raise ValueError(
-                "No Meta User Access Token found. Provide one in .env or pass it to sync."
+                "No Meta User Access Token found. Please click 'Connect Facebook Page' above first or add a token in Settings."
             )
 
         token = self.exchange_for_long_lived_token(raw_token, persist_to_env=(user_access_token is None))
+        db_save_user_meta_token(effective_user_id, token)
 
         url = f"{META_BASE_URL}/me/accounts"
         params = {
@@ -251,11 +260,17 @@ class AccountsManager:
         if not effective_user_id:
             raise ValueError("Authentication required.")
 
-        raw_token = os.getenv("META_USER_ACCESS_TOKEN") or META_USER_ACCESS_TOKEN
+        raw_token = (
+            db_get_user_meta_token(effective_user_id)
+            or os.getenv("META_USER_ACCESS_TOKEN")
+            or META_USER_ACCESS_TOKEN
+        )
         if not raw_token:
-            raise ValueError("No Meta User Access Token configured in Settings.")
+            raise ValueError(
+                "Please click 'Connect Facebook Page' above first so your Meta session is authorized, or configure META_USER_ACCESS_TOKEN in Settings."
+            )
 
-        token = self.exchange_for_long_lived_token(raw_token)
+        token = self.exchange_for_long_lived_token(raw_token, persist_to_env=False)
         clean_id = page_id.strip()
         url = f"{META_BASE_URL}/{clean_id}"
         params = {
@@ -284,9 +299,10 @@ class AccountsManager:
         # Also register Instagram account if linked to this Page
         ig_data = data.get("instagram_business_account")
         if ig_data:
+            ig_id = str(ig_data.get("id"))
             db_save_social_account(user_id=effective_user_id, platform="instagram", account_data={
-                "id": str(ig_data.get("id")),
-                "name": f"@{ig_data.get('username')}",
+                "id": ig_id,
+                "name": f"@{ig_data.get('username') or f'ig_{ig_id}'}",
                 "access_token": page_token,
                 "is_active": True
             })
