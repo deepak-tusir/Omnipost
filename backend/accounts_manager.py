@@ -199,13 +199,19 @@ class AccountsManager:
 
         url = f"{META_BASE_URL}/me/accounts"
         params = {
-            "fields": "id,name,access_token,instagram_business_account{id,username}",
+            "fields": "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
             "access_token": token,
             "limit": 100
         }
 
         res = requests.get(url, params=params, timeout=30)
         data = res.json()
+
+        # Fallback if a Graph version or permission rejects connected_instagram_account
+        if "error" in data and "connected_instagram_account" in str(data.get("error", "")):
+            params["fields"] = "id,name,access_token,instagram_business_account{id,username}"
+            res = requests.get(url, params=params, timeout=30)
+            data = res.json()
 
         if "error" in data:
             raise RuntimeError(f"Meta Sync Error: {data['error'].get('message', data['error'])}")
@@ -229,8 +235,8 @@ class AccountsManager:
             db_save_social_account(user_id=effective_user_id, platform="facebook", account_data=fb_account_data)
             synced_fb += 1
 
-            # Check for linked Instagram Account
-            ig_data = page.get("instagram_business_account")
+            # Check for linked Instagram Account (either business or connected field)
+            ig_data = page.get("instagram_business_account") or page.get("connected_instagram_account")
             if ig_data:
                 ig_id = str(ig_data.get("id"))
                 ig_username = ig_data.get("username") or f"ig_{ig_id}"
@@ -274,11 +280,16 @@ class AccountsManager:
         clean_id = page_id.strip()
         url = f"{META_BASE_URL}/{clean_id}"
         params = {
-            "fields": "id,name,access_token,instagram_business_account{id,username}",
+            "fields": "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
             "access_token": token
         }
         res = requests.get(url, params=params, timeout=15)
         data = res.json()
+
+        if "error" in data and "connected_instagram_account" in str(data.get("error", "")):
+            params["fields"] = "id,name,access_token,instagram_business_account{id,username}"
+            res = requests.get(url, params=params, timeout=15)
+            data = res.json()
 
         if "error" in data:
             raise RuntimeError(f"Meta Page Error: {data['error'].get('message', data['error'])}")
@@ -297,14 +308,16 @@ class AccountsManager:
         db_save_social_account(user_id=effective_user_id, platform="facebook", account_data=page_data)
 
         # Also register Instagram account if linked to this Page
-        ig_data = data.get("instagram_business_account")
+        ig_data = data.get("instagram_business_account") or data.get("connected_instagram_account")
+        ig_account_saved = None
         if ig_data:
             ig_id = str(ig_data.get("id"))
-            db_save_social_account(user_id=effective_user_id, platform="instagram", account_data={
+            ig_account_saved = {
                 "id": ig_id,
                 "name": f"@{ig_data.get('username') or f'ig_{ig_id}'}",
                 "access_token": page_token,
                 "is_active": True
-            })
+            }
+            db_save_social_account(user_id=effective_user_id, platform="instagram", account_data=ig_account_saved)
 
-        return {"success": True, "page": page_data}
+        return {"success": True, "page": page_data, "account": page_data, "instagram": ig_account_saved}

@@ -243,11 +243,13 @@ class OAuthManager:
                 "public_profile"
             ]
         elif focus == "instagram":
-            # Pages permissions are the official mechanism Meta uses to manage linked Instagram Business accounts
+            # Request Instagram Graph permissions explicitly alongside Pages permissions
             scopes = [
                 "pages_show_list",
                 "pages_read_engagement",
                 "pages_manage_posts",
+                "instagram_basic",
+                "instagram_content_publish",
                 "public_profile"
             ]
         else:

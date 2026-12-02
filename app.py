@@ -1269,6 +1269,14 @@ async def api_auth_meta_callback(
         if "meta_ig" in state_str:
             target_platform = "instagram"
             notif_title = f"Connected Instagram: {ig_c} profile(s) synced"
+            if ig_c == 0:
+                msg = (
+                    f"Facebook Pages synced ({fb_c}), but 0 linked Instagram profiles were returned. "
+                    "Ensure: (1) Your Instagram is Creator/Business and linked to your Facebook Page, "
+                    "(2) In Meta Console -> Use cases -> Manage everything on your Page -> Customize, add 'instagram_basic' & 'instagram_content_publish', "
+                    "and (3) Select both your Page and Instagram account in the Meta popup."
+                )
+                return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(msg)}#accounts", status_code=303)
         elif "meta_fb" in state_str:
             target_platform = "facebook"
             notif_title = f"Connected Facebook: {fb_c} page(s) synced"

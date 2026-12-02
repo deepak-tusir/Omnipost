@@ -676,8 +676,10 @@ async function addManualPageId() {
         });
         const data = await res.json();
         if (res.ok) {
-            alert(`✓ Successfully added Page: ${data.account.name}`);
-            input.value = '';
+            const addedPage = data.page || data.account || {};
+            const igNote = data.instagram ? ` (+ linked Instagram ${data.instagram.name})` : '';
+            alert(`✓ Successfully added Page: ${addedPage.name || pageId}${igNote}`);
+            if (input) input.value = '';
             await loadAccounts();
         } else {
             alert(`Failed: ${data.detail || 'Could not fetch page'}`);
