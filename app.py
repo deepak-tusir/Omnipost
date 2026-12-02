@@ -939,29 +939,35 @@ async def api_ai_generate_bulk_titles(batch_id: str, payload: Optional[Dict[str,
 # MODULE 03: ANALYTICS DASHBOARD ENDPOINTS
 # =============================================================================
 @app.get("/api/analytics/summary")
-async def api_get_analytics_summary(days: int = 30):
-    return analytics_manager.get_summary(days=days)
+async def api_get_analytics_summary(request: Request, days: int = 30):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
+    return analytics_manager.get_summary(days=days, user_id=user_id)
 
 
 @app.post("/api/analytics/sync")
-async def api_sync_analytics():
+async def api_sync_analytics(request: Request):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     try:
-        results = analytics_manager.sync_social_analytics()
+        results = analytics_manager.sync_social_analytics(user_id=user_id)
         return {"success": True, "result": results}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/analytics/export")
-async def api_export_analytics(format: str = "csv"):
+async def api_export_analytics(request: Request, format: str = "csv"):
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    user_id = current_user["id"] if current_user else None
     if format == "csv":
-        csv_data = analytics_manager.generate_csv_report()
+        csv_data = analytics_manager.generate_csv_report(user_id=user_id)
         return Response(
             content=csv_data,
             media_type="text/csv",
             headers={"Content-Disposition": "attachment; filename=omnipost_analytics_report.csv"}
         )
-    return analytics_manager.get_summary()
+    return analytics_manager.get_summary(user_id=user_id)
 
 
 # =============================================================================

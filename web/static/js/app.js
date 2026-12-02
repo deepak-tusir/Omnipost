@@ -2451,11 +2451,24 @@ async function removeBulkBatch(batchId) {
 // =============================================================================
 let currentAnalyticsDays = 30;
 
+let hasAutoSyncedAnalytics = false;
 async function loadAnalytics(days = currentAnalyticsDays) {
     try {
         const res = await fetch(`/api/analytics/summary?days=${days}`);
         const data = await res.json();
         if (!res.ok) throw new Error('Failed to load analytics');
+
+        const ovCheck = data.overview || {};
+        const totalConns = (currentAccounts.youtube?.length || 0) + (currentAccounts.facebook?.length || 0) + (currentAccounts.instagram?.length || 0);
+        if (!hasAutoSyncedAnalytics && totalConns > 0 && (ovCheck.analyzed_posts || 0) === 0 && (ovCheck.total_views || 0) === 0) {
+            hasAutoSyncedAnalytics = true;
+            try {
+                const syncRes = await fetch('/api/analytics/sync', { method: 'POST' });
+                if (syncRes.ok) {
+                    return loadAnalytics(days);
+                }
+            } catch (_) {}
+        }
 
         // Overview KPIs
         const ov = data.overview || {};

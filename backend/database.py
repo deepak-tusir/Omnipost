@@ -1,6 +1,9 @@
 """
-OmniPost - SQLite Database Layer for Content Management, Drafts, History & Calendar
+OmniPost - Dual-Engine Database Layer (PostgreSQL via DATABASE_URL + SQLite Fallback)
+Provides persistent storage across Render/cloud restarts when DATABASE_URL is configured,
+with seamless local SQLite fallback for desktop/local development.
 """
+import os
 import sqlite3
 import json
 import uuid
@@ -14,15 +17,103 @@ CONFIG_DIR = BASE_DIR / "config"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = CONFIG_DIR / "omnipost.db"
 
+DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-def get_connection() -> sqlite3.Connection:
+IS_POSTGRES = DATABASE_URL.startswith("postgresql://")
+
+try:
+    import psycopg2
+    import psycopg2.extras
+except ImportError:
+    psycopg2 = None
+
+
+class _PgCursorWrapper:
+    """Translates SQLite '?' placeholders and exposes uniform cursor methods for PostgreSQL."""
+    def __init__(self, pg_cursor):
+        self._cursor = pg_cursor
+
+    def execute(self, sql: str, params: Any = None):
+        # Escape literal '%' then convert '?' placeholders to '%s'
+        pg_sql = sql.replace("%", "%%").replace("?", "%s")
+        if params is not None:
+            self._cursor.execute(pg_sql, params)
+        else:
+            self._cursor.execute(pg_sql)
+        return self
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    @property
+    def rowcount(self) -> int:
+        return self._cursor.rowcount
+
+
+class _PgConnectionWrapper:
+    """Context-manager compatible PostgreSQL connection wrapper mimicking sqlite3.Connection."""
+    def __init__(self, dsn: str):
+        self._conn = psycopg2.connect(dsn, cursor_factory=psycopg2.extras.RealDictCursor)
+
+    def cursor(self) -> _PgCursorWrapper:
+        return _PgCursorWrapper(self._conn.cursor())
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if exc_type is not None:
+                self._conn.rollback()
+            else:
+                self._conn.commit()
+        finally:
+            self._conn.close()
+
+
+def get_connection():
+    if IS_POSTGRES and psycopg2 is not None:
+        return _PgConnectionWrapper(DATABASE_URL)
     conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
     return conn
 
 
+def _ensure_column(cursor, table: str, column: str, definition: str):
+    """Safely adds a column if missing in either SQLite or PostgreSQL."""
+    try:
+        if IS_POSTGRES:
+            cursor.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = ? AND column_name = ?",
+                (table, column)
+            )
+            if not cursor.fetchone():
+                cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        else:
+            cursor.execute(f"PRAGMA table_info({table})")
+            cols = {row["name"] for row in cursor.fetchall()}
+            if column not in cols:
+                cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    except Exception:
+        pass
+
+
 def init_db():
-    """Initializes tables for posts, drafts, history, and templates."""
+    """Initializes tables for users, social accounts, posts, drafts, history, templates & analytics."""
     with get_connection() as conn:
         cursor = conn.cursor()
         
@@ -31,7 +122,7 @@ def init_db():
             CREATE TABLE IF NOT EXISTS users (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL COLLATE NOCASE,
+                email TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 role TEXT DEFAULT 'admin',
                 avatar_url TEXT DEFAULT '',
@@ -115,7 +206,7 @@ def init_db():
             )
         """)
         
-        cursor.execute("INSERT OR IGNORE INTO queue_settings (id) VALUES (1)")
+        cursor.execute("INSERT INTO queue_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
 
         # Module 01: AI Assistant Tables
         cursor.execute("""
@@ -271,7 +362,12 @@ def init_db():
                 email_recipient TEXT DEFAULT ''
             )
         """)
-        cursor.execute("INSERT OR IGNORE INTO notification_preferences (id) VALUES (1)")
+        cursor.execute("INSERT INTO notification_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+
+        # Safe schema upgrades for analytics user scoping and post titles
+        _ensure_column(cursor, "account_analytics", "user_id", "TEXT DEFAULT ''")
+        _ensure_column(cursor, "post_analytics", "user_id", "TEXT DEFAULT ''")
+        _ensure_column(cursor, "post_analytics", "title", "TEXT DEFAULT ''")
 
         conn.commit()
 
@@ -364,13 +460,13 @@ def list_posts(status_filter: Optional[str] = None, limit: int = 150) -> List[Di
             cursor.execute("""
                 SELECT * FROM posts 
                 WHERE status = ? 
-                ORDER BY datetime(COALESCE(scheduled_time, created_at)) DESC 
+                ORDER BY COALESCE(scheduled_time, created_at) DESC 
                 LIMIT ?
             """, (status_filter.upper(), limit))
         else:
             cursor.execute("""
                 SELECT * FROM posts 
-                ORDER BY datetime(COALESCE(scheduled_time, created_at)) DESC 
+                ORDER BY COALESCE(scheduled_time, created_at) DESC 
                 LIMIT ?
             """, (limit,))
         
@@ -397,7 +493,7 @@ def get_calendar_events() -> List[Dict[str, Any]]:
             SELECT id, title, status, scheduled_time, published_time, created_at, targets, platform_metadata
             FROM posts 
             WHERE scheduled_time IS NOT NULL OR published_time IS NOT NULL OR status IN ('SCHEDULED', 'PUBLISHED', 'DRAFT')
-            ORDER BY datetime(COALESCE(scheduled_time, published_time, created_at)) ASC
+            ORDER BY COALESCE(scheduled_time, published_time, created_at) ASC
         """)
         rows = cursor.fetchall()
         events = []
@@ -442,7 +538,7 @@ def get_dashboard_stats() -> Dict[str, Any]:
             SELECT id, title, scheduled_time, targets 
             FROM posts 
             WHERE status = 'SCHEDULED' 
-            ORDER BY datetime(scheduled_time) ASC 
+            ORDER BY scheduled_time ASC 
             LIMIT 5
         """)
         upcoming = []
@@ -554,7 +650,7 @@ def save_ai_generation(
 def list_ai_generations(limit: int = 40) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM ai_generations ORDER BY datetime(created_at) DESC LIMIT ?", (limit,))
+        cursor.execute("SELECT * FROM ai_generations ORDER BY created_at DESC LIMIT ?", (limit,))
         rows = cursor.fetchall()
         out = []
         for r in rows:
@@ -707,7 +803,7 @@ def get_bulk_batch_items(batch_id: str) -> List[Dict[str, Any]]:
 def list_bulk_batches(limit: int = 30) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM bulk_upload_batches ORDER BY datetime(created_at) DESC LIMIT ?", (limit,))
+        cursor.execute("SELECT * FROM bulk_upload_batches ORDER BY created_at DESC LIMIT ?", (limit,))
         return [dict(r) for r in cursor.fetchall()]
 
 
@@ -736,7 +832,7 @@ def delete_bulk_item(item_id: str) -> bool:
         batch_id = row["batch_id"] if row else None
         cursor.execute("DELETE FROM bulk_upload_items WHERE id = ?", (item_id,))
         if batch_id:
-            cursor.execute("UPDATE bulk_upload_batches SET total_items = MAX(0, total_items - 1) WHERE id = ?", (batch_id,))
+            cursor.execute("UPDATE bulk_upload_batches SET total_items = CASE WHEN total_items > 0 THEN total_items - 1 ELSE 0 END WHERE id = ?", (batch_id,))
         conn.commit()
         return cursor.rowcount > 0
 
@@ -771,33 +867,45 @@ def record_post_analytics(
     views: int = 0,
     likes: int = 0,
     comments: int = 0,
-    shares: int = 0
+    shares: int = 0,
+    user_id: str = "",
+    title: str = ""
 ) -> Dict[str, Any]:
-    stat_id = f"pa_{uuid.uuid4().hex[:12]}"
+    # Deterministic ID prevents duplicate analytics rows across sync runs
+    clean_ext = str(external_video_id or "").strip()
+    scope_prefix = f"{user_id}_" if user_id else ""
+    if clean_ext:
+        stat_id = f"pa_{scope_prefix}{platform}_{clean_ext}"
+    else:
+        stat_id = f"pa_{scope_prefix}{post_id}_{platform}_{account_id}"
+    stat_id = stat_id[:120]
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO post_analytics (id, post_id, platform, account_id, external_video_id, views, likes, comments, shares, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO post_analytics (id, post_id, platform, account_id, external_video_id, views, likes, comments, shares, updated_at, user_id, title)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 views=excluded.views,
                 likes=excluded.likes,
                 comments=excluded.comments,
                 shares=excluded.shares,
-                updated_at=excluded.updated_at
-        """, (stat_id, post_id, platform, account_id, external_video_id, views, likes, comments, shares, now_iso))
+                updated_at=excluded.updated_at,
+                user_id=CASE WHEN excluded.user_id != '' THEN excluded.user_id ELSE post_analytics.user_id END,
+                title=CASE WHEN excluded.title != '' THEN excluded.title ELSE post_analytics.title END
+        """, (stat_id, post_id, platform, account_id, clean_ext, int(views or 0), int(likes or 0), int(comments or 0), int(shares or 0), now_iso, user_id, title))
         conn.commit()
     return {
         "id": stat_id,
         "post_id": post_id,
         "platform": platform,
         "account_id": account_id,
-        "external_video_id": external_video_id,
-        "views": views,
-        "likes": likes,
-        "comments": comments,
-        "shares": shares,
+        "external_video_id": clean_ext,
+        "views": int(views or 0),
+        "likes": int(likes or 0),
+        "comments": int(comments or 0),
+        "shares": int(shares or 0),
+        "title": title,
         "updated_at": now_iso
     }
 
@@ -809,142 +917,246 @@ def save_account_analytics(
     total_views: int = 0,
     total_likes: int = 0,
     total_comments: int = 0,
-    subscribers_or_followers: int = 0
+    subscribers_or_followers: int = 0,
+    user_id: str = ""
 ):
-    acc_stat_id = f"{platform}_{account_id}"
+    acc_stat_id = f"{user_id}_{platform}_{account_id}" if user_id else f"{platform}_{account_id}"
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO account_analytics (id, platform, account_id, account_name, total_views, total_likes, total_comments, subscribers_or_followers, last_synced_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO account_analytics (id, platform, account_id, account_name, total_views, total_likes, total_comments, subscribers_or_followers, last_synced_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 account_name=excluded.account_name,
                 total_views=excluded.total_views,
                 total_likes=excluded.total_likes,
                 total_comments=excluded.total_comments,
                 subscribers_or_followers=excluded.subscribers_or_followers,
-                last_synced_at=excluded.last_synced_at
-        """, (acc_stat_id, platform, account_id, account_name, total_views, total_likes, total_comments, subscribers_or_followers, now_iso))
+                last_synced_at=excluded.last_synced_at,
+                user_id=CASE WHEN excluded.user_id != '' THEN excluded.user_id ELSE account_analytics.user_id END
+        """, (acc_stat_id, platform, account_id, account_name, int(total_views or 0), int(total_likes or 0), int(total_comments or 0), int(subscribers_or_followers or 0), now_iso, user_id))
         conn.commit()
 
 
-def list_account_analytics() -> List[Dict[str, Any]]:
+def list_account_analytics(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM account_analytics ORDER BY total_views DESC")
+        if user_id:
+            cursor.execute(
+                "SELECT * FROM account_analytics WHERE user_id = ? ORDER BY total_views DESC",
+                (user_id,)
+            )
+        else:
+            cursor.execute("SELECT * FROM account_analytics ORDER BY total_views DESC")
         return [dict(r) for r in cursor.fetchall()]
 
 
-def get_analytics_overview() -> Dict[str, Any]:
+def get_analytics_overview(user_id: Optional[str] = None) -> Dict[str, Any]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT 
-                COALESCE(SUM(views), 0) as total_views,
-                COALESCE(SUM(likes), 0) as total_likes,
-                COALESCE(SUM(comments), 0) as total_comments,
-                COALESCE(SUM(shares), 0) as total_shares,
-                COUNT(DISTINCT post_id) as analyzed_posts
-            FROM post_analytics
-        """)
-        row = dict(cursor.fetchone())
+        if user_id:
+            cursor.execute("""
+                SELECT 
+                    platform,
+                    COALESCE(SUM(views), 0) as views,
+                    COALESCE(SUM(likes), 0) as likes,
+                    COALESCE(SUM(comments), 0) as comments,
+                    COALESCE(SUM(shares), 0) as shares,
+                    COUNT(DISTINCT post_id) as post_count
+                FROM post_analytics
+                WHERE user_id = ?
+                GROUP BY platform
+            """, (user_id,))
+        else:
+            cursor.execute("""
+                SELECT 
+                    platform,
+                    COALESCE(SUM(views), 0) as views,
+                    COALESCE(SUM(likes), 0) as likes,
+                    COALESCE(SUM(comments), 0) as comments,
+                    COALESCE(SUM(shares), 0) as shares,
+                    COUNT(DISTINCT post_id) as post_count
+                FROM post_analytics
+                GROUP BY platform
+            """)
+        post_platforms = {r["platform"]: dict(r) for r in cursor.fetchall()}
 
-        # Platform-wise aggregates
-        cursor.execute("""
-            SELECT 
-                platform,
-                COALESCE(SUM(views), 0) as views,
-                COALESCE(SUM(likes), 0) as likes,
-                COALESCE(SUM(comments), 0) as comments,
-                COUNT(DISTINCT post_id) as post_count
-            FROM post_analytics
-            GROUP BY platform
-        """)
-        platforms = {r["platform"]: dict(r) for r in cursor.fetchall()}
+        # Account-level aggregates (includes live channel/page totals even before per-post sync)
+        if user_id:
+            cursor.execute("""
+                SELECT 
+                    platform,
+                    COALESCE(SUM(total_views), 0) as views,
+                    COALESCE(SUM(total_likes), 0) as likes,
+                    COALESCE(SUM(total_comments), 0) as comments,
+                    COALESCE(SUM(subscribers_or_followers), 0) as audience
+                FROM account_analytics
+                WHERE user_id = ?
+                GROUP BY platform
+            """, (user_id,))
+        else:
+            cursor.execute("""
+                SELECT 
+                    platform,
+                    COALESCE(SUM(total_views), 0) as views,
+                    COALESCE(SUM(total_likes), 0) as likes,
+                    COALESCE(SUM(total_comments), 0) as comments,
+                    COALESCE(SUM(subscribers_or_followers), 0) as audience
+                FROM account_analytics
+                GROUP BY platform
+            """)
+        acc_platforms = {r["platform"]: dict(r) for r in cursor.fetchall()}
 
-        # Total accounts & audience
-        cursor.execute("""
-            SELECT 
-                COALESCE(SUM(subscribers_or_followers), 0) as total_audience
-            FROM account_analytics
-        """)
-        aud_row = cursor.fetchone()
-        total_audience = aud_row["total_audience"] if aud_row else 0
+        platforms: Dict[str, Dict[str, Any]] = {}
+        total_views = 0
+        total_likes = 0
+        total_comments = 0
+        total_shares = 0
+        total_audience = 0
+        analyzed_posts = 0
 
-        # Overall engagement rate: (likes + comments + shares) / max(views, 1) * 100
-        views = row["total_views"]
-        eng_actions = row["total_likes"] + row["total_comments"] + row["total_shares"]
-        eng_rate = round((eng_actions / max(views, 1)) * 100, 2) if views > 0 else 0.0
+        for plat in set(list(post_platforms.keys()) + list(acc_platforms.keys())):
+            pp = post_platforms.get(plat, {})
+            ap = acc_platforms.get(plat, {})
+            p_views = max(int(pp.get("views", 0) or 0), int(ap.get("views", 0) or 0))
+            p_likes = max(int(pp.get("likes", 0) or 0), int(ap.get("likes", 0) or 0))
+            p_comments = max(int(pp.get("comments", 0) or 0), int(ap.get("comments", 0) or 0))
+            p_shares = int(pp.get("shares", 0) or 0)
+            p_posts = int(pp.get("post_count", 0) or 0)
+            p_aud = int(ap.get("audience", 0) or 0)
+
+            platforms[plat] = {
+                "platform": plat,
+                "views": p_views,
+                "likes": p_likes,
+                "comments": p_comments,
+                "shares": p_shares,
+                "post_count": p_posts,
+                "audience": p_aud
+            }
+            total_views += p_views
+            total_likes += p_likes
+            total_comments += p_comments
+            total_shares += p_shares
+            total_audience += p_aud
+            analyzed_posts += p_posts
+
+        eng_actions = total_likes + total_comments + total_shares
+        eng_rate = round((eng_actions / max(total_views, 1)) * 100, 2) if total_views > 0 else 0.0
 
         return {
-            "total_views": views,
-            "total_likes": row["total_likes"],
-            "total_comments": row["total_comments"],
-            "total_shares": row["total_shares"],
+            "total_views": total_views,
+            "total_likes": total_likes,
+            "total_comments": total_comments,
+            "total_shares": total_shares,
             "total_audience": total_audience,
-            "analyzed_posts": row["analyzed_posts"],
+            "analyzed_posts": analyzed_posts,
             "engagement_rate": eng_rate,
             "platforms": platforms
         }
 
 
-def get_top_posts_analytics(limit: int = 5, sort_by: str = "views") -> List[Dict[str, Any]]:
+def get_top_posts_analytics(limit: int = 5, sort_by: str = "views", user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     sort_column = "views" if sort_by not in ("likes", "comments", "shares") else sort_by
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute(f"""
-            SELECT 
-                pa.*,
-                p.title,
-                p.relative_video_url,
-                p.published_time
-            FROM post_analytics pa
-            LEFT JOIN posts p ON pa.post_id = p.id
-            ORDER BY pa.{sort_column} DESC
-            LIMIT ?
-        """, (limit,))
+        if user_id:
+            cursor.execute(f"""
+                SELECT 
+                    pa.*,
+                    COALESCE(NULLIF(pa.title, ''), p.title, 'Social Video') as title,
+                    p.relative_video_url,
+                    COALESCE(p.published_time, pa.updated_at) as published_time
+                FROM post_analytics pa
+                LEFT JOIN posts p ON pa.post_id = p.id
+                WHERE pa.user_id = ?
+                ORDER BY pa.{sort_column} DESC
+                LIMIT ?
+            """, (user_id, limit))
+        else:
+            cursor.execute(f"""
+                SELECT 
+                    pa.*,
+                    COALESCE(NULLIF(pa.title, ''), p.title, 'Social Video') as title,
+                    p.relative_video_url,
+                    COALESCE(p.published_time, pa.updated_at) as published_time
+                FROM post_analytics pa
+                LEFT JOIN posts p ON pa.post_id = p.id
+                ORDER BY pa.{sort_column} DESC
+                LIMIT ?
+            """, (limit,))
         return [dict(r) for r in cursor.fetchall()]
 
 
-def get_lowest_posts_analytics(limit: int = 5, sort_by: str = "views") -> List[Dict[str, Any]]:
+def get_lowest_posts_analytics(limit: int = 5, sort_by: str = "views", user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     sort_column = "views" if sort_by not in ("likes", "comments", "shares") else sort_by
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute(f"""
-            SELECT 
-                pa.*,
-                p.title,
-                p.relative_video_url,
-                p.published_time
-            FROM post_analytics pa
-            LEFT JOIN posts p ON pa.post_id = p.id
-            WHERE pa.views > 0
-            ORDER BY pa.{sort_column} ASC
-            LIMIT ?
-        """, (limit,))
+        if user_id:
+            cursor.execute(f"""
+                SELECT 
+                    pa.*,
+                    COALESCE(NULLIF(pa.title, ''), p.title, 'Social Video') as title,
+                    p.relative_video_url,
+                    COALESCE(p.published_time, pa.updated_at) as published_time
+                FROM post_analytics pa
+                LEFT JOIN posts p ON pa.post_id = p.id
+                WHERE pa.user_id = ? AND (pa.views > 0 OR pa.likes > 0 OR pa.comments > 0)
+                ORDER BY pa.{sort_column} ASC
+                LIMIT ?
+            """, (user_id, limit))
+        else:
+            cursor.execute(f"""
+                SELECT 
+                    pa.*,
+                    COALESCE(NULLIF(pa.title, ''), p.title, 'Social Video') as title,
+                    p.relative_video_url,
+                    COALESCE(p.published_time, pa.updated_at) as published_time
+                FROM post_analytics pa
+                LEFT JOIN posts p ON pa.post_id = p.id
+                WHERE pa.views > 0 OR pa.likes > 0 OR pa.comments > 0
+                ORDER BY pa.{sort_column} ASC
+                LIMIT ?
+            """, (limit,))
         return [dict(r) for r in cursor.fetchall()]
 
 
-def get_cross_platform_comparison() -> List[Dict[str, Any]]:
+def get_cross_platform_comparison(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """
     Groups post_analytics by post_id to show side-by-side performance across YouTube, Facebook, Instagram.
     """
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT 
-                pa.post_id,
-                p.title,
-                p.published_time,
-                pa.platform,
-                pa.views,
-                pa.likes,
-                pa.comments
-            FROM post_analytics pa
-            JOIN posts p ON pa.post_id = p.id
-            ORDER BY pa.post_id, pa.platform
-        """)
+        if user_id:
+            cursor.execute("""
+                SELECT 
+                    pa.post_id,
+                    p.title,
+                    p.published_time,
+                    pa.platform,
+                    pa.views,
+                    pa.likes,
+                    pa.comments
+                FROM post_analytics pa
+                JOIN posts p ON pa.post_id = p.id
+                WHERE pa.user_id = ?
+                ORDER BY pa.post_id, pa.platform
+            """, (user_id,))
+        else:
+            cursor.execute("""
+                SELECT 
+                    pa.post_id,
+                    p.title,
+                    p.published_time,
+                    pa.platform,
+                    pa.views,
+                    pa.likes,
+                    pa.comments
+                FROM post_analytics pa
+                JOIN posts p ON pa.post_id = p.id
+                ORDER BY pa.post_id, pa.platform
+            """)
         rows = [dict(r) for r in cursor.fetchall()]
 
     grouped = {}
@@ -1235,7 +1447,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     clean_email = email.strip().lower()
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM users WHERE email = ? COLLATE NOCASE", (clean_email,))
+        cursor.execute("SELECT * FROM users WHERE LOWER(email) = LOWER(?)", (clean_email,))
         row = cursor.fetchone()
         return dict(row) if row else None
 
@@ -1305,13 +1517,13 @@ def db_save_social_account(user_id: str, platform: str, account_data: Dict[str, 
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(user_id, platform, id) DO UPDATE SET
                 name = excluded.name,
-                access_token = CASE WHEN excluded.access_token != '' THEN excluded.access_token ELSE access_token END,
-                token_file = CASE WHEN excluded.token_file != '' THEN excluded.token_file ELSE token_file END,
-                avatar = CASE WHEN excluded.avatar != '' THEN excluded.avatar ELSE avatar END,
-                subscriber_count = CASE WHEN excluded.subscriber_count > 0 THEN excluded.subscriber_count ELSE subscriber_count END,
-                view_count = CASE WHEN excluded.view_count > 0 THEN excluded.view_count ELSE view_count END,
+                access_token = CASE WHEN excluded.access_token != '' THEN excluded.access_token ELSE social_accounts.access_token END,
+                token_file = CASE WHEN excluded.token_file != '' THEN excluded.token_file ELSE social_accounts.token_file END,
+                avatar = CASE WHEN excluded.avatar != '' THEN excluded.avatar ELSE social_accounts.avatar END,
+                subscriber_count = CASE WHEN excluded.subscriber_count > 0 THEN excluded.subscriber_count ELSE social_accounts.subscriber_count END,
+                view_count = CASE WHEN excluded.view_count > 0 THEN excluded.view_count ELSE social_accounts.view_count END,
                 is_active = excluded.is_active,
-                metadata = excluded.metadata,
+                metadata = CASE WHEN excluded.metadata != '{}' THEN excluded.metadata ELSE social_accounts.metadata END,
                 updated_at = excluded.updated_at
         """, (
             acc_id, user_id, platform, name, access_token, token_file, avatar,
@@ -1351,6 +1563,10 @@ def db_get_user_social_accounts(user_id: str) -> Dict[str, List[Dict[str, Any]]]
         for row in cursor.fetchall():
             acc = dict(row)
             acc["is_active"] = bool(acc["is_active"])
+            try:
+                acc["metadata"] = json.loads(acc.get("metadata") or "{}")
+            except Exception:
+                acc["metadata"] = {}
             p = acc.get("platform", "").lower()
             if p in result:
                 result[p].append(acc)
@@ -1375,6 +1591,10 @@ def db_get_social_account(platform: str, account_id: str, user_id: Optional[str]
         if row:
             acc = dict(row)
             acc["is_active"] = bool(acc["is_active"])
+            try:
+                acc["metadata"] = json.loads(acc.get("metadata") or "{}")
+            except Exception:
+                acc["metadata"] = {}
             return acc
         return None
 

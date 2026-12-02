@@ -1,16 +1,19 @@
 """
 OmniPost - Analytics Manager & Insights Engine (Module 03)
-Aggregates performance metrics across YouTube Shorts, Facebook Reels, and Instagram Reels.
+Aggregates real live performance metrics across YouTube Shorts, Facebook Reels, and Instagram Reels.
 Handles social API syncing, engagement rates, top/lowest performers, and cross-platform comparisons.
 """
 import io
+import os
 import csv
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
+from pathlib import Path
 from typing import Dict, Any, List, Optional
 import requests
 
+from backend.config import BASE_DIR, META_BASE_URL
 from backend.database import (
     list_posts,
     record_post_analytics,
@@ -32,12 +35,78 @@ class AnalyticsManager:
     def __init__(self):
         self.accounts_mgr = AccountsManager()
 
-    def sync_social_analytics(self) -> Dict[str, Any]:
+    def _get_youtube_access_token(self, yt_account: Dict[str, Any]) -> Optional[str]:
+        """Reads or refreshes Google OAuth access token from token file or DB metadata backup."""
+        token_rel = yt_account.get("token_file") or ""
+        token_path = (BASE_DIR / token_rel) if token_rel else None
+        td: Optional[Dict[str, Any]] = None
+
+        if token_path and token_path.exists():
+            try:
+                with open(token_path, "r", encoding="utf-8") as f:
+                    td = json.load(f)
+            except Exception:
+                td = None
+
+        # Restore from DB metadata if container restarted on ephemeral disk
+        if not td:
+            meta = yt_account.get("metadata") or {}
+            if isinstance(meta, str):
+                try:
+                    meta = json.loads(meta)
+                except Exception:
+                    meta = {}
+            td = meta.get("token_payload")
+            if td and token_path:
+                try:
+                    token_path.parent.mkdir(parents=True, exist_ok=True)
+                    with open(token_path, "w", encoding="utf-8") as f:
+                        json.dump(td, f, indent=2)
+                except Exception:
+                    pass
+
+        if not td:
+            return None
+
+        refresh_token = td.get("refresh_token")
+        client_id = td.get("client_id") or os.getenv("GOOGLE_CLIENT_ID")
+        client_secret = td.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET")
+
+        if refresh_token and client_id and client_secret:
+            try:
+                r = requests.post(
+                    "https://oauth2.googleapis.com/token",
+                    data={
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                        "refresh_token": refresh_token,
+                        "grant_type": "refresh_token"
+                    },
+                    timeout=10
+                )
+                if r.ok:
+                    new_tok = r.json().get("access_token")
+                    if new_tok:
+                        td["token"] = new_tok
+                        if token_path:
+                            try:
+                                with open(token_path, "w", encoding="utf-8") as f:
+                                    json.dump(td, f, indent=2)
+                            except Exception:
+                                pass
+                        return new_tok
+            except Exception:
+                pass
+
+        return td.get("token")
+
+    def sync_social_analytics(self, user_id: Optional[str] = None) -> Dict[str, Any]:
         """
-        Polls YouTube Data API and Meta Graph API to refresh subscriber/follower counts,
-        channel views, and per-post performance metrics.
+        Polls YouTube Data API and Meta Graph API to refresh real subscriber/follower counts,
+        channel/page views, likes, comments, and per-video performance metrics for the active user.
         """
-        accounts = self.accounts_mgr.load_accounts()
+        uid_scope = user_id or ""
+        accounts = self.accounts_mgr.load_accounts(user_id=user_id)
         sync_results = {
             "synced_at": datetime.now().isoformat(),
             "accounts_synced": 0,
@@ -45,80 +114,332 @@ class AnalyticsManager:
             "errors": []
         }
 
-        # 1. Sync Account-Level Analytics
-        # YouTube
+        # =====================================================================
+        # 1. YOUTUBE REAL LIVE ANALYTICS
+        # =====================================================================
         for yt in accounts.get("youtube", []):
             try:
-                ch_id = yt.get("id")
+                ch_id = str(yt.get("id", ""))
                 ch_name = yt.get("name", "YouTube Channel")
-                subscribers = yt.get("subscriber_count", 0)
-                views = yt.get("view_count", 0)
-                
-                # If credentials exist, could refresh stats via youtube API
+                subscribers = int(yt.get("subscriber_count", 0) or 0)
+                channel_views = int(yt.get("view_count", 0) or 0)
+                yt_total_likes = 0
+                yt_total_comments = 0
+
+                access_token = self._get_youtube_access_token(yt)
+                if access_token:
+                    headers = {"Authorization": f"Bearer {access_token}"}
+                    ch_resp = requests.get(
+                        "https://www.googleapis.com/youtube/v3/channels",
+                        headers=headers,
+                        params={"part": "snippet,statistics,contentDetails", "mine": "true"},
+                        timeout=10
+                    )
+                    if ch_resp.ok:
+                        items = ch_resp.json().get("items", [])
+                        if items:
+                            stats = items[0].get("statistics", {})
+                            subscribers = int(stats.get("subscriberCount", subscribers) or 0)
+                            channel_views = int(stats.get("viewCount", channel_views) or 0)
+                            uploads_pl = (
+                                items[0]
+                                .get("contentDetails", {})
+                                .get("relatedPlaylists", {})
+                                .get("uploads")
+                            )
+
+                            if uploads_pl:
+                                pl_resp = requests.get(
+                                    "https://www.googleapis.com/youtube/v3/playlistItems",
+                                    headers=headers,
+                                    params={"part": "contentDetails", "playlistId": uploads_pl, "maxResults": 25},
+                                    timeout=10
+                                )
+                                if pl_resp.ok:
+                                    vid_ids = [
+                                        it.get("contentDetails", {}).get("videoId")
+                                        for it in pl_resp.json().get("items", [])
+                                        if it.get("contentDetails", {}).get("videoId")
+                                    ]
+                                    if vid_ids:
+                                        v_resp = requests.get(
+                                            "https://www.googleapis.com/youtube/v3/videos",
+                                            headers=headers,
+                                            params={"part": "snippet,statistics", "id": ",".join(vid_ids[:25])},
+                                            timeout=10
+                                        )
+                                        if v_resp.ok:
+                                            for vid in v_resp.json().get("items", []):
+                                                vid_id = str(vid.get("id", ""))
+                                                v_title = vid.get("snippet", {}).get("title", "YouTube Video")
+                                                v_stats = vid.get("statistics", {})
+                                                v_views = int(v_stats.get("viewCount", 0) or 0)
+                                                v_likes = int(v_stats.get("likeCount", 0) or 0)
+                                                v_comments = int(v_stats.get("commentCount", 0) or 0)
+
+                                                yt_total_likes += v_likes
+                                                yt_total_comments += v_comments
+
+                                                record_post_analytics(
+                                                    post_id=f"ext_yt_{vid_id}",
+                                                    platform="youtube",
+                                                    account_id=ch_id,
+                                                    external_video_id=vid_id,
+                                                    views=v_views,
+                                                    likes=v_likes,
+                                                    comments=v_comments,
+                                                    shares=0,
+                                                    user_id=uid_scope,
+                                                    title=v_title
+                                                )
+                                                sync_results["posts_synced"] += 1
+
                 save_account_analytics(
                     platform="youtube",
                     account_id=ch_id,
                     account_name=ch_name,
-                    total_views=views,
-                    total_likes=0,
-                    total_comments=0,
-                    subscribers_or_followers=subscribers
+                    total_views=channel_views,
+                    total_likes=yt_total_likes,
+                    total_comments=yt_total_comments,
+                    subscribers_or_followers=subscribers,
+                    user_id=uid_scope
                 )
                 sync_results["accounts_synced"] += 1
             except Exception as e:
                 sync_results["errors"].append(f"YouTube account {yt.get('name')}: {str(e)}")
 
-        # Facebook
+        # =====================================================================
+        # 2. FACEBOOK PAGE REAL LIVE ANALYTICS (FOLLOWERS, VIEWS, LIKES, COMMENTS)
+        # =====================================================================
         for fb in accounts.get("facebook", []):
             try:
-                page_id = fb.get("id")
+                page_id = str(fb.get("id", ""))
                 page_name = fb.get("name", "Facebook Page")
                 token = fb.get("access_token")
                 followers = 0
-                
+                fb_total_views = 0
+                fb_total_likes = 0
+                fb_total_comments = 0
+
                 if token and page_id:
+                    # Page followers & fans
                     try:
-                        url = f"https://graph.facebook.com/v20.0/{page_id}?fields=followers_count,fan_count&access_token={token}"
-                        resp = requests.get(url, timeout=5)
+                        resp = requests.get(
+                            f"{META_BASE_URL}/{page_id}",
+                            params={"fields": "followers_count,fan_count", "access_token": token},
+                            timeout=8
+                        )
                         if resp.ok:
                             fb_data = resp.json()
-                            followers = fb_data.get("followers_count") or fb_data.get("fan_count") or 0
+                            followers = int(fb_data.get("followers_count") or fb_data.get("fan_count") or 0)
+                    except Exception as fe:
+                        logger.warning(f"FB follower sync error for {page_name}: {fe}")
+
+                    # Recent Page Videos / Reels
+                    synced_ext_ids = set()
+                    try:
+                        v_resp = requests.get(
+                            f"{META_BASE_URL}/{page_id}/videos",
+                            params={
+                                "fields": "id,title,description,views,likes.summary(true),comments.summary(true),created_time",
+                                "limit": 25,
+                                "access_token": token
+                            },
+                            timeout=10
+                        )
+                        if v_resp.ok:
+                            for vid in v_resp.json().get("data", []):
+                                vid_id = str(vid.get("id", ""))
+                                synced_ext_ids.add(vid_id)
+                                v_title = (
+                                    vid.get("title")
+                                    or (vid.get("description") or "").split("\n")[0][:60]
+                                    or f"Facebook Video ({page_name})"
+                                )
+                                v_views = int(vid.get("views", 0) or 0)
+                                v_likes = int(vid.get("likes", {}).get("summary", {}).get("total_count", 0) or 0)
+                                v_comments = int(vid.get("comments", {}).get("summary", {}).get("total_count", 0) or 0)
+
+                                fb_total_views += v_views
+                                fb_total_likes += v_likes
+                                fb_total_comments += v_comments
+
+                                record_post_analytics(
+                                    post_id=f"ext_fb_{vid_id}",
+                                    platform="facebook",
+                                    account_id=page_id,
+                                    external_video_id=vid_id,
+                                    views=v_views,
+                                    likes=v_likes,
+                                    comments=v_comments,
+                                    shares=0,
+                                    user_id=uid_scope,
+                                    title=v_title
+                                )
+                                sync_results["posts_synced"] += 1
+                    except Exception as ve:
+                        logger.warning(f"FB videos sync error for {page_name}: {ve}")
+
+                    # Recent Published Feed Posts (photo/text/shares/likes/comments)
+                    try:
+                        p_resp = requests.get(
+                            f"{META_BASE_URL}/{page_id}/published_posts",
+                            params={
+                                "fields": "id,message,shares,likes.summary(true),comments.summary(true),created_time",
+                                "limit": 20,
+                                "access_token": token
+                            },
+                            timeout=10
+                        )
+                        if p_resp.ok:
+                            for fp in p_resp.json().get("data", []):
+                                fp_id = str(fp.get("id", ""))
+                                if fp_id in synced_ext_ids:
+                                    continue
+                                fp_title = (fp.get("message") or "").split("\n")[0][:60] or f"Facebook Post ({page_name})"
+                                fp_likes = int(fp.get("likes", {}).get("summary", {}).get("total_count", 0) or 0)
+                                fp_comments = int(fp.get("comments", {}).get("summary", {}).get("total_count", 0) or 0)
+                                fp_shares = int((fp.get("shares") or {}).get("count", 0) or 0)
+
+                                fb_total_likes += fp_likes
+                                fb_total_comments += fp_comments
+
+                                record_post_analytics(
+                                    post_id=f"ext_fbp_{fp_id}",
+                                    platform="facebook",
+                                    account_id=page_id,
+                                    external_video_id=fp_id,
+                                    views=0,
+                                    likes=fp_likes,
+                                    comments=fp_comments,
+                                    shares=fp_shares,
+                                    user_id=uid_scope,
+                                    title=fp_title
+                                )
+                                sync_results["posts_synced"] += 1
                     except Exception:
-                        followers = 1200 # sensible fallback
+                        pass
 
                 save_account_analytics(
                     platform="facebook",
                     account_id=page_id,
                     account_name=page_name,
-                    total_views=0,
-                    total_likes=0,
-                    total_comments=0,
-                    subscribers_or_followers=followers
+                    total_views=fb_total_views,
+                    total_likes=fb_total_likes,
+                    total_comments=fb_total_comments,
+                    subscribers_or_followers=followers,
+                    user_id=uid_scope
                 )
                 sync_results["accounts_synced"] += 1
             except Exception as e:
                 sync_results["errors"].append(f"Facebook page {fb.get('name')}: {str(e)}")
 
-        # Instagram
+        # =====================================================================
+        # 3. INSTAGRAM REAL LIVE ANALYTICS
+        # =====================================================================
         for ig in accounts.get("instagram", []):
             try:
-                ig_id = ig.get("id")
-                ig_name = ig.get("username", "Instagram Account")
+                ig_id = str(ig.get("id", ""))
+                ig_name = ig.get("name") or ig.get("username") or "Instagram Account"
+                token = ig.get("access_token")
+                followers = int(ig.get("followers_count", 0) or 0)
+                ig_total_views = 0
+                ig_total_likes = 0
+                ig_total_comments = 0
+
+                if token and ig_id:
+                    try:
+                        ig_resp = requests.get(
+                            f"{META_BASE_URL}/{ig_id}",
+                            params={"fields": "username,followers_count,media_count", "access_token": token},
+                            timeout=8
+                        )
+                        if ig_resp.ok:
+                            igd = ig_resp.json()
+                            followers = int(igd.get("followers_count", followers) or 0)
+                            if igd.get("username"):
+                                ig_name = f"@{igd['username']}"
+                    except Exception:
+                        pass
+
+                    try:
+                        m_resp = requests.get(
+                            f"{META_BASE_URL}/{ig_id}/media",
+                            params={
+                                "fields": "id,caption,like_count,comments_count,media_type,timestamp",
+                                "limit": 25,
+                                "access_token": token
+                            },
+                            timeout=10
+                        )
+                        if m_resp.ok:
+                            for med in m_resp.json().get("data", []):
+                                mid = str(med.get("id", ""))
+                                cap = (med.get("caption") or "").split("\n")[0][:60] or f"Instagram {med.get('media_type', 'Post')}"
+                                m_likes = int(med.get("like_count", 0) or 0)
+                                m_comments = int(med.get("comments_count", 0) or 0)
+                                m_views = 0
+
+                                # Try Reel/Video plays insight if available
+                                if med.get("media_type") in ("VIDEO", "REELS"):
+                                    try:
+                                        ins_r = requests.get(
+                                            f"{META_BASE_URL}/{mid}/insights",
+                                            params={"metric": "plays,reach", "access_token": token},
+                                            timeout=5
+                                        )
+                                        if ins_r.ok:
+                                            for ins in ins_r.json().get("data", []):
+                                                if ins.get("name") in ("plays", "reach"):
+                                                    vals = ins.get("values") or []
+                                                    if vals:
+                                                        m_views = max(m_views, int(vals[0].get("value", 0) or 0))
+                                    except Exception:
+                                        pass
+
+                                ig_total_views += m_views
+                                ig_total_likes += m_likes
+                                ig_total_comments += m_comments
+
+                                record_post_analytics(
+                                    post_id=f"ext_ig_{mid}",
+                                    platform="instagram",
+                                    account_id=ig_id,
+                                    external_video_id=mid,
+                                    views=m_views,
+                                    likes=m_likes,
+                                    comments=m_comments,
+                                    shares=0,
+                                    user_id=uid_scope,
+                                    title=cap
+                                )
+                                sync_results["posts_synced"] += 1
+                    except Exception:
+                        pass
+
                 save_account_analytics(
                     platform="instagram",
                     account_id=ig_id,
                     account_name=ig_name,
-                    total_views=0,
-                    total_likes=0,
-                    total_comments=0,
-                    subscribers_or_followers=ig.get("followers_count", 0)
+                    total_views=ig_total_views,
+                    total_likes=ig_total_likes,
+                    total_comments=ig_total_comments,
+                    subscribers_or_followers=followers,
+                    user_id=uid_scope
                 )
                 sync_results["accounts_synced"] += 1
             except Exception as e:
-                sync_results["errors"].append(f"Instagram {ig.get('username')}: {str(e)}")
+                sync_results["errors"].append(f"Instagram {ig_name}: {str(e)}")
 
-        # 2. Sync Post-Level Analytics
+        # =====================================================================
+        # 4. UPDATE LOCAL OMNIPOST PUBLISHED POSTS TOO
+        # =====================================================================
         posts = list_posts(limit=100)
+        user_account_ids = {
+            str(a.get("id"))
+            for plist in accounts.values()
+            for a in plist
+        }
         for p in posts:
             post_id = p["id"]
             results = p.get("results") or {}
@@ -130,31 +451,35 @@ class AnalyticsManager:
                     continue
 
                 platform = "youtube" if "youtube" in target_key.lower() else ("facebook" if "facebook" in target_key.lower() else "instagram")
-                ext_video_id = res_val.get("video_id") or res_val.get("id") or ""
-                account_id = res_val.get("account_id") or ""
+                ext_video_id = str(res_val.get("video_id") or res_val.get("id") or "")
+                account_id = str(res_val.get("account_id") or "")
+                if not account_id and "_" in target_key:
+                    account_id = target_key.split("_", 1)[1]
+                if user_id and (not account_id or account_id not in user_account_ids):
+                    continue
 
-                views = res_val.get("views", 0)
-                likes = res_val.get("likes", 0)
-                comments = res_val.get("comments", 0)
-                shares = res_val.get("shares", 0)
+                views = int(res_val.get("views", 0) or 0)
+                likes = int(res_val.get("likes", 0) or 0)
+                comments = int(res_val.get("comments", 0) or 0)
+                shares = int(res_val.get("shares", 0) or 0)
 
-                # Query Meta API for Facebook views/likes if token exists
                 if platform == "facebook" and ext_video_id:
                     try:
-                        # Find page token
-                        page_token = None
-                        for fb in accounts.get("facebook", []):
-                            if fb.get("id") == account_id:
-                                page_token = fb.get("access_token")
-                                break
+                        page_token = next(
+                            (fb.get("access_token") for fb in accounts.get("facebook", []) if str(fb.get("id")) == account_id),
+                            None
+                        )
                         if page_token:
-                            v_url = f"https://graph.facebook.com/v20.0/{ext_video_id}?fields=views,likes.summary(true),comments.summary(true)&access_token={page_token}"
-                            v_resp = requests.get(v_url, timeout=4)
+                            v_resp = requests.get(
+                                f"{META_BASE_URL}/{ext_video_id}",
+                                params={"fields": "views,likes.summary(true),comments.summary(true)", "access_token": page_token},
+                                timeout=5
+                            )
                             if v_resp.ok:
                                 vd = v_resp.json()
-                                views = vd.get("views", views)
-                                likes = vd.get("likes", {}).get("summary", {}).get("total_count", likes)
-                                comments = vd.get("comments", {}).get("summary", {}).get("total_count", comments)
+                                views = int(vd.get("views", views) or 0)
+                                likes = int(vd.get("likes", {}).get("summary", {}).get("total_count", likes) or 0)
+                                comments = int(vd.get("comments", {}).get("summary", {}).get("total_count", comments) or 0)
                     except Exception:
                         pass
 
@@ -162,17 +487,19 @@ class AnalyticsManager:
                     post_id=post_id,
                     platform=platform,
                     account_id=account_id,
-                    external_video_id=str(ext_video_id),
+                    external_video_id=ext_video_id,
                     views=views,
                     likes=likes,
                     comments=comments,
-                    shares=shares
+                    shares=shares,
+                    user_id=uid_scope,
+                    title=p.get("title") or "OmniPost Video"
                 )
                 sync_results["posts_synced"] += 1
 
-        # 3. Create daily snapshot for historical trend
+        # 5. Historical Trend Snapshot
         today_str = datetime.now().strftime("%Y-%m-%d")
-        overview = get_analytics_overview()
+        overview = get_analytics_overview(user_id=user_id)
         save_analytics_snapshot(
             snapshot_date=today_str,
             platform="all",
@@ -182,16 +509,15 @@ class AnalyticsManager:
 
         return sync_results
 
-    def get_summary(self, days: int = 30) -> Dict[str, Any]:
+    def get_summary(self, days: int = 30, user_id: Optional[str] = None) -> Dict[str, Any]:
         """
-        Gathers full dashboard analytics summary: overview, platform breakdown,
-        top posts, lowest posts, cross-platform comparison, accounts, and historical snapshots.
+        Gathers full dashboard analytics summary scoped to the active user.
         """
-        overview = get_analytics_overview()
-        accounts = list_account_analytics()
-        top_posts = get_top_posts_analytics(limit=5)
-        lowest_posts = get_lowest_posts_analytics(limit=5)
-        cross_platform = get_cross_platform_comparison()
+        overview = get_analytics_overview(user_id=user_id)
+        accounts = list_account_analytics(user_id=user_id)
+        top_posts = get_top_posts_analytics(limit=5, user_id=user_id)
+        lowest_posts = get_lowest_posts_analytics(limit=5, user_id=user_id)
+        cross_platform = get_cross_platform_comparison(user_id=user_id)
         snapshots = get_analytics_snapshots(limit=days)
 
         return {
@@ -203,11 +529,11 @@ class AnalyticsManager:
             "snapshots": snapshots
         }
 
-    def generate_csv_report(self) -> str:
+    def generate_csv_report(self, user_id: Optional[str] = None) -> str:
         """
-        Exports a CSV spreadsheet containing all post analytics.
+        Exports a CSV spreadsheet containing all post analytics for the active user.
         """
-        top_posts = get_top_posts_analytics(limit=200)
+        top_posts = get_top_posts_analytics(limit=200, user_id=user_id)
         output = io.StringIO()
         writer = csv.writer(output)
         writer.writerow(["Post ID", "Title", "Platform", "External Video ID", "Views", "Likes", "Comments", "Shares", "Published Date"])

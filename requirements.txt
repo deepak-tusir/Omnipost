@@ -31,3 +31,6 @@ apscheduler>=3.10.4         # Persistent scheduler for delayed/scheduled social 
 # Security, Authentication & User Management
 bcrypt>=4.1.0               # Strong password hashing for user authentication
 pyjwt>=2.8.0                # Secure JWT session tokens for login/signup authentication
+
+# Persistent Cloud Database (PostgreSQL support via DATABASE_URL)
+psycopg2-binary>=2.9.9      # PostgreSQL driver for persistent Render/Neon/Supabase storage

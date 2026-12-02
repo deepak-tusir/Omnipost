@@ -194,7 +194,7 @@ class OAuthManager:
         with open(token_file_path, "w", encoding="utf-8") as tf:
             json.dump(stored_token_payload, tf, indent=2)
 
-        # 4. Register in AccountsManager for this specific user
+        # 4. Register in AccountsManager for this specific user (with metadata backup for cloud persistence)
         account_data = {
             "id": channel_id,
             "name": channel_name,
@@ -202,7 +202,8 @@ class OAuthManager:
             "avatar": thumbnail_url,
             "subscriber_count": subscribers,
             "view_count": views,
-            "is_active": True
+            "is_active": True,
+            "metadata": {"token_payload": stored_token_payload}
         }
         self.accounts_mgr.add_or_update_account("youtube", account_data, user_id=user_id)
 
@@ -212,7 +213,8 @@ class OAuthManager:
             account_id=channel_id,
             account_name=channel_name,
             total_views=views,
-            subscribers_or_followers=subscribers
+            subscribers_or_followers=subscribers,
+            user_id=user_id or ""
         )
 
         return {

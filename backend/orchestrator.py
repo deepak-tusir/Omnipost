@@ -1,3 +1,4 @@
+import json
 import uuid
 import time
 import threading
@@ -6,7 +7,7 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from backend.config import CREATOR_HANDLE
+from backend.config import BASE_DIR, CREATOR_HANDLE
 from backend.video_validator import get_video_metadata, validate_for_short_form
 from backend.youtube_uploader import YouTubeUploader
 from backend.meta_uploader import MetaUploader
@@ -278,9 +279,18 @@ class Orchestrator:
                     self.append_log(job_id, f"▶ Starting YouTube Shorts upload for '{acc_name}'...", progress=base_prog)
                     yt_data = formatted["youtube"]
 
-                    # Lookup custom token if configured
+                    # Lookup custom token if configured (and restore from DB metadata if container restarted)
                     account = self.accounts_mgr.get_account("youtube", acc_id)
                     token_file = account.get("token_file") if account else None
+                    if token_file and account:
+                        tf_path = BASE_DIR / token_file
+                        if not tf_path.exists():
+                            meta = account.get("metadata") or {}
+                            tp = meta.get("token_payload") if isinstance(meta, dict) else None
+                            if tp:
+                                tf_path.parent.mkdir(parents=True, exist_ok=True)
+                                with open(tf_path, "w", encoding="utf-8") as tf:
+                                    json.dump(tp, tf, indent=2)
 
                     def yt_cb(pct, msg):
                         current = base_prog + (pct / 100.0) * progress_per_target
