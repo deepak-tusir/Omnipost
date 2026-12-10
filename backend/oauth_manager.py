@@ -242,7 +242,31 @@ class OAuthManager:
         if not app_id:
             raise ValueError("Meta App ID is missing. Please set META_APP_ID in .env or Settings.")
 
-        # Clean Facebook & Meta scopes (avoids 'Invalid Scopes' error for apps without standalone Instagram product)
+        if not state:
+            prefix = "meta_ig" if focus == "instagram" else ("meta_fb" if focus == "facebook" else "meta")
+            u_part = f"_u_{user_id}" if user_id else ""
+            state = f"{prefix}{u_part}_{uuid.uuid4().hex[:8]}"
+
+        # Support Meta 'Facebook Login for Business' / 'Unified Login' Configuration ID
+        ig_config_id = (os.getenv("META_IG_CONFIG_ID") or "").strip()
+        fb_config_id = (os.getenv("META_LOGIN_CONFIG_ID") or "").strip()
+        active_config_id = (ig_config_id or fb_config_id) if focus == "instagram" else fb_config_id
+
+        if active_config_id:
+            params = {
+                "client_id": app_id,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "config_id": active_config_id,
+                "override_default_response_type": "true",
+                "state": state
+            }
+            return f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urllib.parse.urlencode(params)}"
+
+        # Optional custom scope overrides via env vars
+        custom_ig_scopes = (os.getenv("META_IG_SCOPES") or "").strip()
+
+        # Clean Facebook & Meta scopes
         if focus == "facebook":
             scopes = [
                 "pages_show_list",
@@ -251,15 +275,17 @@ class OAuthManager:
                 "public_profile"
             ]
         elif focus == "instagram":
-            # Request Instagram Graph permissions explicitly alongside Pages permissions
-            scopes = [
-                "pages_show_list",
-                "pages_read_engagement",
-                "pages_manage_posts",
-                "instagram_basic",
-                "instagram_content_publish",
-                "public_profile"
-            ]
+            if custom_ig_scopes:
+                scopes = [s.strip() for s in custom_ig_scopes.split(",") if s.strip()]
+            else:
+                scopes = [
+                    "pages_show_list",
+                    "pages_read_engagement",
+                    "pages_manage_posts",
+                    "instagram_basic",
+                    "instagram_content_publish",
+                    "public_profile"
+                ]
         else:
             scopes = [
                 "pages_show_list",
@@ -267,11 +293,6 @@ class OAuthManager:
                 "pages_manage_posts",
                 "public_profile"
             ]
-        
-        if not state:
-            prefix = "meta_ig" if focus == "instagram" else ("meta_fb" if focus == "facebook" else "meta")
-            u_part = f"_u_{user_id}" if user_id else ""
-            state = f"{prefix}{u_part}_{uuid.uuid4().hex[:8]}"
 
         params = {
             "client_id": app_id,
