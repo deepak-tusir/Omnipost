@@ -338,6 +338,8 @@ class Orchestrator:
                     account = self.accounts_mgr.get_account("instagram", acc_id)
                     ig_user_id = account.get("id") if account else acc_id
                     ig_token = account.get("access_token") if account else None
+                    ig_meta = account.get("metadata") if account and isinstance(account.get("metadata"), dict) else {}
+                    ig_api_host = ig_meta.get("api_host")
 
                     def ig_cb(pct, msg):
                         current = base_prog + (pct / 100.0) * progress_per_target
@@ -349,6 +351,7 @@ class Orchestrator:
                         ig_user_id=ig_user_id,
                         access_token=ig_token,
                         relative_video_url_path=relative_web_url,
+                        api_base_url=ig_api_host,
                         progress_callback=ig_cb
                     )
                     results[result_key] = {**res, "account_name": acc_name}

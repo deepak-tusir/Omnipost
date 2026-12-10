@@ -88,6 +88,14 @@ class OAuthManager:
         app_secret = os.getenv("META_APP_SECRET") or META_APP_SECRET
         return (app_id.strip() if app_id else None), (app_secret.strip() if app_secret else None)
 
+    def get_instagram_login_credentials(self) -> Tuple[Optional[str], Optional[str]]:
+        """
+        Retrieves Instagram App ID and Secret for 'Instagram API with Instagram Login'.
+        """
+        ig_id = os.getenv("INSTAGRAM_APP_ID") or ""
+        ig_secret = os.getenv("INSTAGRAM_APP_SECRET") or ""
+        return (ig_id.strip() if ig_id else None), (ig_secret.strip() if ig_secret else None)
+
     def get_oauth_status(self) -> Dict[str, Any]:
         """
         Reports whether 1-Click Connect is ready for Google and Meta.
@@ -307,6 +315,122 @@ class OAuthManager:
             "facebook_pages_count": sync_result.get("synced_facebook_pages", 0),
             "instagram_accounts_count": sync_result.get("synced_instagram_accounts", 0),
             "accounts": sync_result.get("accounts", {})
+        }
+
+    # =========================================================================
+    # DIRECT INSTAGRAM API WITH INSTAGRAM LOGIN (graph.instagram.com)
+    # =========================================================================
+    def get_instagram_auth_url(self, redirect_uri: str, state: Optional[str] = None, user_id: Optional[str] = None) -> str:
+        ig_app_id, _ = self.get_instagram_login_credentials()
+        if not ig_app_id:
+            raise ValueError("INSTAGRAM_APP_ID is not configured.")
+
+        if not state:
+            u_part = f"_u_{user_id}" if user_id else ""
+            state = f"igdirect{u_part}_{uuid.uuid4().hex[:8]}"
+
+        params = {
+            "enable_fb_login": "0",
+            "force_authentication": "1",
+            "client_id": ig_app_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": "instagram_business_basic,instagram_business_content_publish",
+            "state": state
+        }
+        return f"https://www.instagram.com/oauth/authorize?{urllib.parse.urlencode(params)}"
+
+    def handle_instagram_callback(self, code: str, redirect_uri: str, user_id: Optional[str] = None) -> Dict[str, Any]:
+        ig_app_id, ig_app_secret = self.get_instagram_login_credentials()
+        if not ig_app_id or not ig_app_secret:
+            raise ValueError("INSTAGRAM_APP_ID or INSTAGRAM_APP_SECRET missing.")
+
+        # 1. Exchange code for short-lived Instagram User Access Token (POST form-encoded)
+        clean_code = code.rstrip("#_")
+        token_resp = requests.post(
+            "https://api.instagram.com/oauth/access_token",
+            data={
+                "client_id": ig_app_id,
+                "client_secret": ig_app_secret,
+                "grant_type": "authorization_code",
+                "redirect_uri": redirect_uri,
+                "code": clean_code
+            },
+            timeout=15
+        )
+        token_data = token_resp.json()
+        if not token_resp.ok or "error_type" in token_data or "error_message" in token_data:
+            err_msg = token_data.get("error_message") or str(token_data)
+            raise RuntimeError(f"Instagram Token Exchange Error: {err_msg}")
+
+        short_token = token_data.get("access_token")
+        ig_user_id = str(token_data.get("user_id", ""))
+
+        # 2. Exchange for 60-day Long-Lived Instagram Token
+        long_token = short_token
+        try:
+            ll_resp = requests.get(
+                "https://graph.instagram.com/access_token",
+                params={
+                    "grant_type": "ig_exchange_token",
+                    "client_secret": ig_app_secret,
+                    "access_token": short_token
+                },
+                timeout=15
+            )
+            ll_data = ll_resp.json()
+            if ll_resp.ok and ll_data.get("access_token"):
+                long_token = ll_data["access_token"]
+        except Exception:
+            pass
+
+        # 3. Fetch profile details from graph.instagram.com
+        profile_resp = requests.get(
+            "https://graph.instagram.com/v21.0/me",
+            params={
+                "fields": "user_id,id,username,name,profile_picture_url,followers_count,account_type",
+                "access_token": long_token
+            },
+            timeout=15
+        )
+        prof = profile_resp.json()
+        final_ig_id = str(prof.get("user_id") or prof.get("id") or ig_user_id)
+        username = prof.get("username") or f"ig_{final_ig_id}"
+        avatar_url = prof.get("profile_picture_url", "")
+        followers = int(prof.get("followers_count", 0) or 0)
+
+        ig_account_data = {
+            "id": final_ig_id,
+            "name": f"@{username}",
+            "access_token": long_token,
+            "avatar": avatar_url,
+            "subscriber_count": followers,
+            "is_active": True,
+            "metadata": {
+                "auth_type": "instagram_login",
+                "api_host": "https://graph.instagram.com/v21.0",
+                "account_type": prof.get("account_type", "")
+            }
+        }
+        self.accounts_mgr.add_or_update_account("instagram", ig_account_data, user_id=user_id)
+
+        save_account_analytics(
+            platform="instagram",
+            account_id=final_ig_id,
+            account_name=f"@{username}",
+            total_views=0,
+            total_likes=0,
+            total_comments=0,
+            subscribers_or_followers=followers,
+            user_id=user_id or ""
+        )
+
+        return {
+            "success": True,
+            "platform": "instagram",
+            "ig_id": final_ig_id,
+            "username": f"@{username}",
+            "followers": followers
         }
 
 

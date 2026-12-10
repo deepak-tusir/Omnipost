@@ -342,7 +342,9 @@ class AnalyticsManager:
                 ig_id = str(ig.get("id", ""))
                 ig_name = ig.get("name") or ig.get("username") or "Instagram Account"
                 token = ig.get("access_token")
-                followers = int(ig.get("followers_count", 0) or 0)
+                ig_meta = ig.get("metadata") if isinstance(ig.get("metadata"), dict) else {}
+                ig_api_base = (ig_meta.get("api_host") or META_BASE_URL).rstrip("/")
+                followers = int(ig.get("subscriber_count") or ig.get("followers_count") or 0)
                 ig_total_views = 0
                 ig_total_likes = 0
                 ig_total_comments = 0
@@ -350,7 +352,7 @@ class AnalyticsManager:
                 if token and ig_id:
                     try:
                         ig_resp = requests.get(
-                            f"{META_BASE_URL}/{ig_id}",
+                            f"{ig_api_base}/{ig_id}",
                             params={"fields": "username,followers_count,media_count", "access_token": token},
                             timeout=8
                         )
@@ -364,7 +366,7 @@ class AnalyticsManager:
 
                     try:
                         m_resp = requests.get(
-                            f"{META_BASE_URL}/{ig_id}/media",
+                            f"{ig_api_base}/{ig_id}/media",
                             params={
                                 "fields": "id,caption,like_count,comments_count,media_type,timestamp",
                                 "limit": 25,
@@ -384,7 +386,7 @@ class AnalyticsManager:
                                 if med.get("media_type") in ("VIDEO", "REELS"):
                                     try:
                                         ins_r = requests.get(
-                                            f"{META_BASE_URL}/{mid}/insights",
+                                            f"{ig_api_base}/{mid}/insights",
                                             params={"metric": "plays,reach", "access_token": token},
                                             timeout=5
                                         )

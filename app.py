@@ -130,6 +130,7 @@ PUBLIC_EXACT_PATHS = {
     "/api/user/logout",
     "/api/auth/youtube/callback",
     "/api/auth/meta/callback",
+    "/api/auth/instagram/callback",
     "/favicon.ico"
 }
 PUBLIC_PREFIXES = ("/static",)
@@ -1201,15 +1202,60 @@ async def api_auth_facebook_login(request: Request):
 @app.get("/api/auth/instagram/login")
 async def api_auth_instagram_login(request: Request):
     """
-    Redirects user to Meta Login Dialog focused on Instagram Creator/Business accounts with user_id preserved in state.
+    Redirects user to Direct Instagram Login if INSTAGRAM_APP_ID & INSTAGRAM_APP_SECRET
+    are set, otherwise uses Meta Facebook Login with Instagram permissions.
     """
     current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
     user_id = current_user["id"] if current_user else None
     base_url = get_effective_base_url(request)
-    redirect_uri = f"{base_url}/api/auth/meta/callback"
+    ig_app_id, ig_app_secret = oauth_manager.get_instagram_login_credentials()
+
     try:
-        auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="instagram", user_id=user_id)
+        if ig_app_id and ig_app_secret:
+            redirect_uri = f"{base_url}/api/auth/instagram/callback"
+            auth_url = oauth_manager.get_instagram_auth_url(redirect_uri=redirect_uri, user_id=user_id)
+        else:
+            redirect_uri = f"{base_url}/api/auth/meta/callback"
+            auth_url = oauth_manager.get_meta_auth_url(redirect_uri=redirect_uri, focus="instagram", user_id=user_id)
         return RedirectResponse(url=auth_url, status_code=303)
+    except Exception as e:
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
+
+
+@app.get("/api/auth/instagram/callback")
+async def api_auth_instagram_callback(
+    request: Request,
+    code: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
+    error: Optional[str] = Query(None),
+    error_description: Optional[str] = Query(None)
+):
+    """
+    Handles Direct Instagram Login OAuth callback, exchanges code for 60-day token, and registers profile.
+    """
+    base_url = get_effective_base_url(request)
+    if error or error_description:
+        err_msg = error_description or error or "Instagram auth canceled"
+        return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(err_msg)}#accounts", status_code=303)
+
+    if not code:
+        return RedirectResponse(url=f"/?oauth_error=No+code+received#accounts", status_code=303)
+
+    user_id = _extract_user_id_from_state(state)
+    if not user_id:
+        current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+        user_id = current_user["id"] if current_user else None
+
+    redirect_uri = f"{base_url}/api/auth/instagram/callback"
+    try:
+        res = oauth_manager.handle_instagram_callback(code=code, redirect_uri=redirect_uri, user_id=user_id)
+        username = res.get("username", "Instagram Profile")
+        notification_manager.notify_publish_success(
+            post_id=res.get("ig_id", "ig"),
+            title=f"Connected Instagram: {username}",
+            targets=["Instagram"]
+        )
+        return RedirectResponse(url=f"/?oauth_success=instagram&igs=1#accounts", status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
 
@@ -1272,9 +1318,8 @@ async def api_auth_meta_callback(
             if ig_c == 0:
                 msg = (
                     f"Facebook Pages synced ({fb_c}), but 0 linked Instagram profiles were returned. "
-                    "Ensure: (1) Your Instagram is Creator/Business and linked to your Facebook Page, "
-                    "(2) In Meta Console -> Use cases -> Manage everything on your Page -> Customize, add 'instagram_basic' & 'instagram_content_publish', "
-                    "and (3) Select both your Page and Instagram account in the Meta popup."
+                    "Fix: Either add INSTAGRAM_APP_ID & INSTAGRAM_APP_SECRET in Render Environment (from Meta Console -> Use cases -> Manage messaging & content on Instagram), "
+                    "OR ensure your IG Creator/Business account is linked to your FB Page and 'instagram_basic' is enabled in 'Manage everything on your Page'."
                 )
                 return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(msg)}#accounts", status_code=303)
         elif "meta_fb" in state_str:

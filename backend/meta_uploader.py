@@ -26,7 +26,10 @@ class MetaUploader:
         self.default_fb_page_token = fb_page_token or FACEBOOK_PAGE_ACCESS_TOKEN
         self.default_ig_user_id = ig_user_id or INSTAGRAM_BUSINESS_ACCOUNT_ID
         self.default_user_token = user_token or META_USER_ACCESS_TOKEN or self.default_fb_page_token
-        self.public_base_url = (public_base_url or PUBLIC_BASE_URL).rstrip("/")
+        raw_pub = (public_base_url or PUBLIC_BASE_URL or "").strip()
+        if raw_pub and not raw_pub.startswith("http://") and not raw_pub.startswith("https://"):
+            raw_pub = f"https://{raw_pub}"
+        self.public_base_url = raw_pub.rstrip("/")
 
     # --------------------------------------------------------------------------
     # FACEBOOK PAGE REELS UPLOAD (Multi-Page & Scheduling Support)
@@ -139,6 +142,7 @@ class MetaUploader:
         ig_user_id: Optional[str] = None,
         access_token: Optional[str] = None,
         relative_video_url_path: Optional[str] = None,
+        api_base_url: Optional[str] = None,
         progress_callback: Optional[Callable[[float, str], None]] = None
     ) -> Dict[str, Any]:
         video_file = Path(video_path)
@@ -147,6 +151,7 @@ class MetaUploader:
 
         target_ig_id = ig_user_id or self.default_ig_user_id
         target_token = access_token or self.default_fb_page_token or self.default_user_token
+        ig_api_base = (api_base_url or META_BASE_URL).rstrip("/")
 
         if not target_ig_id:
             raise ValueError("Target Instagram Business Account ID is missing.")
@@ -160,7 +165,7 @@ class MetaUploader:
         if progress_callback:
             progress_callback(10.0, f"[Instagram: {target_ig_id}] Creating media container...")
 
-        container_url = f"{META_BASE_URL}/{target_ig_id}/media"
+        container_url = f"{ig_api_base}/{target_ig_id}/media"
         container_payload = {
             "media_type": "REELS",
             "caption": caption,
@@ -209,7 +214,7 @@ class MetaUploader:
         if progress_callback:
             progress_callback(50.0, f"[Instagram] Container created ({container_id}). Processing...")
 
-        status_url = f"{META_BASE_URL}/{container_id}"
+        status_url = f"{ig_api_base}/{container_id}"
         max_attempts = 30
         attempt = 0
         container_ready = False
@@ -244,7 +249,7 @@ class MetaUploader:
         if progress_callback:
             progress_callback(90.0, "[Instagram] Publishing Reel...")
 
-        publish_url = f"{META_BASE_URL}/{target_ig_id}/media_publish"
+        publish_url = f"{ig_api_base}/{target_ig_id}/media_publish"
         publish_payload = {
             "creation_id": container_id,
             "access_token": target_token
