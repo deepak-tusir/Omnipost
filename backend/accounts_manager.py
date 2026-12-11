@@ -213,10 +213,12 @@ class AccountsManager:
             res = requests.get(url, params=params, timeout=30)
             data = res.json()
 
+        pages_error = None
         if "error" in data:
-            raise RuntimeError(f"Meta Sync Error: {data['error'].get('message', data['error'])}")
-
-        pages_found = data.get("data", [])
+            pages_error = data["error"].get("message", str(data["error"])) if isinstance(data.get("error"), dict) else str(data.get("error"))
+            pages_found = []
+        else:
+            pages_found = data.get("data", [])
         synced_fb = 0
         synced_ig = 0
         discovered_fb_ids = set()
@@ -350,6 +352,9 @@ class AccountsManager:
                         synced_ig += 1
             except Exception:
                 pass
+
+        if pages_error and synced_fb == 0 and synced_ig == 0 and not discovered_fb_ids and not discovered_ig_ids:
+            raise RuntimeError(f"Meta Sync Error: {pages_error}")
 
         updated_accounts = self.load_accounts(user_id=effective_user_id)
         return {
