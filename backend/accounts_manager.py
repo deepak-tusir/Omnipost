@@ -269,6 +269,57 @@ class AccountsManager:
         for page in pages_found:
             _save_page_and_linked_ig(page)
 
+        # 1b. Query Business Integration SUAT endpoints (Unified Login / Business Portfolio)
+        try:
+            aig_res = requests.get(
+                f"{META_BASE_URL}/me/assigned_instagram_accounts",
+                params={
+                    "fields": "id,username,profile_picture_url,followers_count",
+                    "access_token": token,
+                    "limit": 100
+                },
+                timeout=15
+            )
+            if aig_res.ok:
+                aig_data = aig_res.json()
+                for ig_obj in aig_data.get("data", []):
+                    ig_id = str(ig_obj.get("id") or "")
+                    if not ig_id or ig_id in discovered_ig_ids:
+                        continue
+                    ig_uname = ig_obj.get("username") or f"ig_{ig_id}"
+                    db_save_social_account(
+                        user_id=effective_user_id,
+                        platform="instagram",
+                        account_data={
+                            "id": ig_id,
+                            "name": f"@{ig_uname}",
+                            "access_token": token,
+                            "avatar": ig_obj.get("profile_picture_url", ""),
+                            "subscriber_count": int(ig_obj.get("followers_count", 0) or 0),
+                            "is_active": True
+                        }
+                    )
+                    discovered_ig_ids.add(ig_id)
+                    synced_ig += 1
+        except Exception:
+            pass
+
+        try:
+            ap_res = requests.get(
+                f"{META_BASE_URL}/me/assigned_pages",
+                params={
+                    "fields": "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
+                    "access_token": token,
+                    "limit": 100
+                },
+                timeout=15
+            )
+            if ap_res.ok:
+                for ap_obj in ap_res.json().get("data", []):
+                    _save_page_and_linked_ig(ap_obj, fallback_token=token)
+        except Exception:
+            pass
+
         # 2. Inspect granted permissions & granular_scopes (discovers Business Portfolio Pages & IG IDs)
         granted_perms = set()
         extra_page_ids = set()

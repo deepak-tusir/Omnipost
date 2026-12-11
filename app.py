@@ -1308,7 +1308,18 @@ async def api_auth_meta_callback(
         ig_c = res.get("instagram_accounts_count", 0)
 
         if fb_c == 0 and ig_c == 0:
-            msg = "Facebook Login succeeded, but 0 Pages were returned. During Facebook Login, click 'Edit settings' and make sure your Facebook Pages are selected/enabled."
+            granted_perms = res.get("granted_permissions", [])
+            perm_note = f" (Granted: {', '.join(granted_perms)})" if granted_perms else ""
+            if "meta_ig" in str(state or ""):
+                msg = (
+                    f"Meta Login succeeded, but 0 Instagram accounts were returned{perm_note}. "
+                    "In the Meta popup, make sure you select your Business Portfolio and tick your Instagram account(s) (not skipped)."
+                )
+            else:
+                msg = (
+                    f"Facebook Login succeeded, but 0 Pages were returned{perm_note}. "
+                    "During Facebook Login, click 'Edit settings' and make sure your Facebook Pages are selected/enabled."
+                )
             return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(msg)}#accounts", status_code=303)
 
         # Target specific success redirect based on state
