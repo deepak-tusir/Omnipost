@@ -131,6 +131,7 @@ PUBLIC_EXACT_PATHS = {
     "/api/auth/youtube/callback",
     "/api/auth/meta/callback",
     "/api/auth/instagram/callback",
+    "/api/webhooks/meta",
     "/favicon.ico"
 }
 PUBLIC_PREFIXES = ("/static",)
@@ -1346,4 +1347,23 @@ async def api_auth_meta_callback(
         return RedirectResponse(url=f"/?oauth_success={target_platform}&pages={fb_c}&igs={ig_c}#accounts", status_code=303)
     except Exception as e:
         return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(str(e))}#accounts", status_code=303)
+
+
+@app.get("/api/webhooks/meta")
+async def api_meta_webhook_verify(
+    hub_mode: Optional[str] = Query(None, alias="hub.mode"),
+    hub_verify_token: Optional[str] = Query(None, alias="hub.verify_token"),
+    hub_challenge: Optional[str] = Query(None, alias="hub.challenge")
+):
+    """Meta Webhook endpoint verification handshake."""
+    expected_token = (os.getenv("META_WEBHOOK_VERIFY_TOKEN") or "omnipost_webhook_2026").strip()
+    if hub_mode == "subscribe" and hub_verify_token == expected_token and hub_challenge is not None:
+        return Response(content=hub_challenge, media_type="text/plain")
+    raise HTTPException(status_code=403, detail="Webhook verification failed")
+
+
+@app.post("/api/webhooks/meta")
+async def api_meta_webhook_receive(request: Request):
+    """Receives Meta Webhook event notifications."""
+    return JSONResponse(content={"status": "received"})
 
