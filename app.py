@@ -182,7 +182,7 @@ async def auth_session_middleware(request: Request, call_next):
 # AUTHENTICATION & USER MANAGEMENT VIEWS & APIs
 # =============================================================================
 def _render_legal_page(request: Request, section: str, page_title: str):
-    contact_email = (os.getenv("CONTACT_EMAIL") or os.getenv("ADMIN_EMAIL") or "deepaksame41@gmail.com").strip()
+    contact_email = (os.getenv("CONTACT_EMAIL") or "dtusirr@gmail.com").strip()
     return templates.TemplateResponse(
         request=request,
         name="legal.html",
