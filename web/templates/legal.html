@@ -44,53 +44,77 @@
         <main class="bg-cardbg/90 border border-borderbg rounded-2xl p-6 sm:p-10 shadow-2xl space-y-6 leading-relaxed text-sm sm:text-base text-gray-300">
             {% if section == 'privacy' %}
             <div>
-                <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">Privacy Policy</h1>
-                <p class="text-xs text-gray-400">Last updated: December 11, 2026 &bull; Service: OmniPost (https://omnipost.deepaktusir.in)</p>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">OmniPost Privacy Policy</h1>
+                <p class="text-xs text-gray-400">Effective &amp; Last Updated: December 11, 2026 &bull; Website: https://omnipost.deepaktusir.in &bull; Contact: {{ contact_email }}</p>
             </div>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-semibold text-white">1. Overview</h2>
-                <p>OmniPost is a multi-platform social media management and scheduling studio that lets authorized users connect their YouTube channels, Facebook Pages, and Instagram Professional (Business or Creator) accounts to publish, schedule, and review content analytics from one dashboard.</p>
+                <h2 class="text-lg font-semibold text-white">1. Introduction &amp; Scope</h2>
+                <p>OmniPost (accessible at <code>https://omnipost.deepaktusir.in</code>) provides a web-based multi-platform social publishing, scheduling, and analytics dashboard. This Privacy Policy explains clearly how OmniPost collects, accesses, uses, stores, protects, shares, and deletes personal data and data obtained through Google (YouTube) and Meta (Facebook &amp; Instagram) APIs.</p>
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-semibold text-white">2. Information We Collect</h2>
-                <ul class="list-disc pl-5 space-y-1.5">
-                    <li><strong>Account Information:</strong> Your name, email address, and securely hashed password (never stored in plain text) used to sign in to your OmniPost workspace.</li>
-                    <li><strong>Connected Social Profile Data (via OAuth 2.0):</strong> When you authorize Meta (Facebook / Instagram) or Google (YouTube), we receive official OAuth access/refresh tokens and basic profile metadata such as your Page ID, Page name, Instagram handle and ID, YouTube channel title and ID, profile picture URL, follower/subscriber counts, and post engagement insights.</li>
-                    <li><strong>Content You Upload or Schedule:</strong> Videos, captions, titles, and publish timestamps you submit solely so OmniPost can publish or schedule them on the destinations you select.</li>
-                    <li><strong>Zero Social Passwords:</strong> OmniPost never sees, collects, or stores your Facebook, Instagram, or Google account passwords.</li>
+                <h2 class="text-lg font-semibold text-white">2. Information &amp; Google / Meta User Data We Collect</h2>
+                <ul class="list-disc pl-5 space-y-2">
+                    <li><strong>OmniPost Account Information:</strong> Your display name, email address, and securely hashed password (using bcrypt) created when registering an OmniPost account.</li>
+                    <li><strong>Google &amp; YouTube User Data (via Google OAuth 2.0):</strong> When you authorize OmniPost with Google, we request only the permissions you grant:
+                        <ul class="list-disc pl-5 mt-1 space-y-1 text-gray-300">
+                            <li><code>https://www.googleapis.com/auth/userinfo.profile</code>: Basic Google profile name and avatar to label your connected account.</li>
+                            <li><code>https://www.googleapis.com/auth/youtube.readonly</code>: YouTube channel ID, channel title, subscriber count, total view count, and video statistics (views, likes, comments) displayed in your personal OmniPost Analytics dashboard.</li>
+                            <li><code>https://www.googleapis.com/auth/youtube.upload</code>: Authorization to upload and publish or schedule videos/Shorts that you explicitly submit inside OmniPost.</li>
+                        </ul>
+                    </li>
+                    <li><strong>Meta (Facebook &amp; Instagram) User Data (via Meta OAuth 2.0):</strong> Facebook Page IDs and titles, Instagram Professional account IDs, usernames, profile pictures, follower counts, media engagement metrics, and OAuth tokens solely to publish or schedule content and display analytics on your connected Pages/profiles.</li>
+                    <li><strong>User-Submitted Content:</strong> Video files, thumbnails, titles, captions, tags, and scheduled publish timestamps uploaded by you.</li>
+                    <li><strong>No Third-Party Account Passwords:</strong> OmniPost never sees, requests, or stores your Google, YouTube, Facebook, or Instagram passwords.</li>
                 </ul>
             </section>
 
             <section class="space-y-2">
                 <h2 class="text-lg font-semibold text-white">3. How We Use Your Data</h2>
                 <ul class="list-disc pl-5 space-y-1.5">
-                    <li>To authenticate your OmniPost account and keep your connected channels isolated strictly per user account.</li>
-                    <li>To publish and schedule Reels, Shorts, videos, and posts exclusively when triggered or scheduled by you.</li>
-                    <li>To display channel follower counts and video/post engagement metrics in your OmniPost Analytics view.</li>
+                    <li>To authenticate your OmniPost session and isolate connected channels strictly to your individual workspace (<code>user_id</code>).</li>
+                    <li>To upload, publish, or schedule videos and Reels exclusively to the YouTube channels, Facebook Pages, and Instagram accounts you explicitly select.</li>
+                    <li>To retrieve and display real-time follower counts, video views, likes, and comments in your Analytics dashboard.</li>
+                    <li>To maintain background scheduled jobs until your scheduled publication completes or is cancelled by you.</li>
                 </ul>
-                <p>We do <strong>not</strong> sell, rent, or transfer your personal data or social media tokens to third parties, data brokers, or advertisers, nor use platform data to train generalized AI/ML models.</p>
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-semibold text-white">4. Meta Platform &amp; Google API Compliance</h2>
-                <p>OmniPost's use of Meta Graph API data complies with the Meta Platform Terms and Developer Policies. OmniPost's use and transfer of information received from Google APIs adheres to the <em>Google API Services User Data Policy</em>, including the Limited Use requirements.</p>
+                <h2 class="text-lg font-semibold text-white">4. Sharing, Transfer, and Disclosure of Google &amp; Meta Data</h2>
+                <p>OmniPost does <strong>not</strong> sell, rent, trade, or transfer your Google user data, YouTube data, Meta data, or OAuth tokens to third parties, data brokers, or advertising networks. We do not use Google or Meta API data for serving advertisements or training generalized artificial intelligence (AI) or machine learning (ML) models.</p>
+                <p>Data is transmitted only directly to the official Google YouTube Data API or Meta Graph API endpoints as instructed by your publish/sync actions, or when strictly required to comply with applicable law or protect system security.</p>
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-semibold text-white">5. Data Security &amp; Retention</h2>
-                <p>Sessions use HTTP-only signed JWT cookies, passwords are protected with bcrypt hashing, and OAuth tokens are stored per user solely while your account remains connected. You can remove any connected account inside OmniPost or request full deletion at any time.</p>
+                <h2 class="text-lg font-semibold text-white">5. Google API Services User Data Policy (Limited Use Disclosure)</h2>
+                <p>OmniPost's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-semibold text-white">6. Revoking Access &amp; Data Deletion</h2>
-                <p>You may disconnect any channel inside OmniPost's <strong>Accounts</strong> panel, revoke app permissions directly from your Meta/Facebook/Instagram <em>Apps and Websites</em> settings or Google Account Security settings, or follow our <a href="/data-deletion" class="text-purple-400 underline hover:text-purple-300">User Data Deletion Instructions</a>.</p>
+                <h2 class="text-lg font-semibold text-white">6. Data Storage &amp; Security Mechanisms</h2>
+                <ul class="list-disc pl-5 space-y-1.5">
+                    <li>All communications between your browser, OmniPost servers, Google APIs, and Meta APIs are encrypted in transit using HTTPS / TLS.</li>
+                    <li>OmniPost user passwords are hashed using bcrypt; sessions use HTTP-only signed JWT cookies.</li>
+                    <li>OAuth access and refresh tokens are stored per user in our isolated backend database and are never exposed to other OmniPost users or third-party scripts.</li>
+                </ul>
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-semibold text-white">7. Contact</h2>
-                <p>For privacy questions or data deletion requests, contact: <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a></p>
+                <h2 class="text-lg font-semibold text-white">7. Data Retention, Revocation &amp; Deletion</h2>
+                <p>We retain your connected OAuth tokens and analytics snapshots only while your account or social connection remains active in OmniPost. Temporary uploaded video media is removed or stored solely to execute scheduled/published jobs you requested.</p>
+                <p>You can revoke OmniPost's access and delete your data at any time by:</p>
+                <ul class="list-disc pl-5 space-y-1.5">
+                    <li>Disconnecting any channel inside OmniPost's <strong>Accounts</strong> section (which immediately deletes stored tokens for that channel).</li>
+                    <li>Revoking Google OAuth access directly at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">Google Account Permissions</a>.</li>
+                    <li>Revoking Meta access in Facebook/Instagram <em>Apps and Websites</em> / <em>Business Integrations</em> settings.</li>
+                    <li>Following our <a href="/data-deletion" class="text-purple-400 underline hover:text-purple-300">User Data Deletion Instructions</a> or emailing <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a> to permanently erase all account records within 7 days.</li>
+                </ul>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">8. Contact Information</h2>
+                <p>If you have any questions about this Privacy Policy or how OmniPost handles your data, please contact us at: <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a></p>
             </section>
 
             {% elif section == 'terms' %}
@@ -101,7 +125,7 @@
 
             <section class="space-y-2">
                 <h2 class="text-lg font-semibold text-white">1. Acceptance of Terms</h2>
-                <p>By accessing or using OmniPost (<code>https://omnipost.deepaktusir.in</code>), you agree to these Terms of Service and to abide by all applicable platform rules, including Meta Platform Terms, Instagram Community Guidelines, and YouTube Terms of Service.</p>
+                <p>By accessing or using OmniPost (<code>https://omnipost.deepaktusir.in</code>), you agree to these Terms of Service and to abide by all applicable platform rules, including the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">YouTube Terms of Service</a>, Google API Services Terms, Meta Platform Terms, and Instagram Community Guidelines.</p>
             </section>
 
             <section class="space-y-2">
@@ -129,6 +153,7 @@
                 <h2 class="text-lg font-semibold text-white">How to Remove Your Data from OmniPost</h2>
                 <ol class="list-decimal pl-5 space-y-2">
                     <li><strong>Inside OmniPost:</strong> Sign in to your dashboard, open the <strong>Accounts &amp; Connections</strong> tab, and click <strong>Disconnect / Remove</strong> on any connected YouTube channel, Facebook Page, or Instagram profile. This deletes its stored access token and profile record from our database.</li>
+                    <li><strong>From Google (YouTube):</strong> Visit <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">Google Account Third-Party Access</a>, select <strong>OmniPost</strong>, and click <strong>Remove Access</strong>.</li>
                     <li><strong>From Meta (Facebook / Instagram):</strong> Go to your Facebook Account Settings &rarr; <em>Security and Login</em> &rarr; <em>Business Integrations</em> (or <em>Apps and Websites</em>), select <strong>OmniPost</strong>, and click <strong>Remove</strong>.</li>
                     <li><strong>Complete Account &amp; Data Deletion Request:</strong> Email <a href="mailto:{{ contact_email }}?subject=OmniPost%20Data%20Deletion%20Request" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a> from your registered email address with the subject <code>OmniPost Data Deletion Request</code>. We will permanently delete your user record, connected tokens, analytics snapshots, and uploaded media within 7 days.</li>
                 </ol>

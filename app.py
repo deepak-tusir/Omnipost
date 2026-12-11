@@ -122,6 +122,7 @@ accounts_mgr = AccountsManager()
 # AUTHENTICATION & ACCESS CONTROL MIDDLEWARE
 # =============================================================================
 PUBLIC_EXACT_PATHS = {
+    "/",
     "/login",
     "/signup",
     "/logout",
@@ -293,7 +294,16 @@ async def api_user_me(request: Request):
 @app.get("/", response_class=HTMLResponse)
 async def index_view(request: Request):
     current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    if not current_user:
+        return templates.TemplateResponse(
+            request=request,
+            name="landing.html",
+            context={
+                "contact_email": (os.getenv("CONTACT_EMAIL") or "dtusirr@gmail.com").strip(),
+                "google_site_verification": (os.getenv("GOOGLE_SITE_VERIFICATION") or "").strip(),
+            },
+        )
+    user_id = current_user["id"]
     platform_info = get_platform_statuses()
     all_accounts = accounts_mgr.load_accounts(user_id=user_id)
     scheduled_jobs = list_scheduled_jobs()
