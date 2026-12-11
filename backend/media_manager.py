@@ -21,43 +21,41 @@ from backend.database import (
     delete_media_file
 )
 from backend.config import UPLOAD_DIR
+from backend.security import MEDIA_EXTENSIONS, VIDEO_EXTENSIONS, validate_and_save_upload
 from backend.video_validator import get_video_metadata
 
 
 class MediaManager:
     STORAGE_QUOTA_BYTES = 5 * 1024 * 1024 * 1024  # 5 GB default local quota
 
-    def list_folders(self) -> List[Dict[str, Any]]:
-        return list_media_folders()
+    def list_folders(self, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        return list_media_folders(user_id=user_id)
 
-    def create_folder(self, name: str, parent_id: Optional[str] = None) -> Dict[str, Any]:
+    def create_folder(self, name: str, parent_id: Optional[str] = None, user_id: str = "") -> Dict[str, Any]:
         if not name or not name.strip():
             raise ValueError("Folder name cannot be empty.")
-        return create_media_folder(name=name.strip(), parent_id=parent_id)
+        return create_media_folder(name=name.strip(), parent_id=parent_id, user_id=user_id)
 
-    def delete_folder(self, folder_id: str) -> bool:
-        return delete_media_folder(folder_id=folder_id)
+    def delete_folder(self, folder_id: str, user_id: Optional[str] = None) -> bool:
+        return delete_media_folder(folder_id=folder_id, user_id=user_id)
 
     def list_assets(
         self,
         folder_id: Optional[str] = None,
         file_type: Optional[str] = None,
-        search: Optional[str] = None
+        search: Optional[str] = None,
+        user_id: Optional[str] = None
     ) -> List[Dict[str, Any]]:
-        return list_media_files(folder_id=folder_id, file_type=file_type, search=search)
+        return list_media_files(folder_id=folder_id, file_type=file_type, search=search, user_id=user_id)
 
-    def upload_asset(self, file: UploadFile, folder_id: Optional[str] = None) -> Dict[str, Any]:
-        ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-        is_video = ext in ("mp4", "mov", "webm", "avi", "mkv")
+    def upload_asset(self, file: UploadFile, folder_id: Optional[str] = None, user_id: str = "") -> Dict[str, Any]:
+        saved_path, unique_name, file_size, safe_orig_name = validate_and_save_upload(
+            file, allowed_extensions=MEDIA_EXTENSIONS, prefix_len=10
+        )
+        ext = os.path.splitext(safe_orig_name)[1].lower()
+        is_video = ext in VIDEO_EXTENSIONS
         file_type = "video" if is_video else "image"
 
-        unique_name = f"{uuid.uuid4().hex[:10]}_{file.filename.replace(' ', '_')}"
-        saved_path = UPLOAD_DIR / unique_name
-
-        with open(saved_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-
-        file_size = saved_path.stat().st_size
         rel_url = f"uploads/{unique_name}"
         duration = 0.0
 
@@ -69,29 +67,31 @@ class MediaManager:
                 pass
 
         return add_media_file(
-            file_name=file.filename,
+            file_name=safe_orig_name,
             file_path=str(saved_path),
             relative_url=rel_url,
             folder_id=folder_id,
             file_type=file_type,
             file_size=file_size,
-            duration=duration
+            duration=duration,
+            user_id=user_id
         )
 
-    def delete_asset(self, file_id: str) -> bool:
-        files = list_media_files(limit=1000)
+    def delete_asset(self, file_id: str, user_id: Optional[str] = None) -> bool:
+        files = list_media_files(limit=1000, user_id=user_id)
         target = next((f for f in files if f["id"] == file_id), None)
-        if target:
-            try:
-                p = Path(target["file_path"])
-                if p.exists():
-                    p.unlink()
-            except Exception:
-                pass
-        return delete_media_file(file_id=file_id)
+        if not target:
+            return False
+        try:
+            p = Path(target["file_path"]).resolve()
+            if p.is_relative_to(UPLOAD_DIR.resolve()) and p.exists():
+                p.unlink()
+        except Exception:
+            pass
+        return delete_media_file(file_id=file_id, user_id=user_id)
 
-    def get_storage_quota_overview(self) -> Dict[str, Any]:
-        stats = get_media_stats()
+    def get_storage_quota_overview(self, user_id: Optional[str] = None) -> Dict[str, Any]:
+        stats = get_media_stats(user_id=user_id)
         used_bytes = stats.get("total_size_bytes", 0)
         used_mb = round(used_bytes / (1024 * 1024), 2)
         used_gb = round(used_bytes / (1024 * 1024 * 1024), 2)

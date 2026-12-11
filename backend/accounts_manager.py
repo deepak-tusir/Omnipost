@@ -114,13 +114,6 @@ class AccountsManager:
             for item in items:
                 db_save_social_account(user_id=effective_user_id, platform=platform, account_data=item)
 
-        # Also mirror to JSON for backup/reference
-        try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
-        except Exception:
-            pass
-
     def get_account(self, platform: str, account_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """Retrieves a specific connected social account by ID and platform (optionally scoped to user)."""
         return db_get_social_account(platform=platform, account_id=account_id, user_id=user_id)

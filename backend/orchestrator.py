@@ -34,7 +34,8 @@ class Orchestrator:
         targets: List[Dict[str, Any]] | List[str],
         platform_metadata: Optional[Dict[str, Any]] = None,
         relative_video_url: Optional[str] = None,
-        privacy: str = "public"
+        privacy: str = "public",
+        user_id: str = ""
     ) -> str:
         job_id = str(uuid.uuid4())
         
@@ -52,6 +53,7 @@ class Orchestrator:
         with _LOCK:
             _JOBS[job_id] = {
                 "id": job_id,
+                "user_id": user_id or "",
                 "status": "QUEUED",
                 "progress": 0,
                 "created_at": time.time(),
@@ -78,7 +80,8 @@ class Orchestrator:
                 platform_metadata=platform_metadata or {},
                 targets=normalized_targets,
                 privacy=privacy,
-                status="PUBLISHING"
+                status="PUBLISHING",
+                user_id=user_id or ""
             )
         except Exception as pe:
             print(f"[Orchestrator] Warning creating DB post: {pe}")
@@ -86,9 +89,14 @@ class Orchestrator:
         return job_id
 
     @staticmethod
-    def get_job(job_id: str) -> Optional[Dict[str, Any]]:
+    def get_job(job_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with _LOCK:
-            return _JOBS.get(job_id)
+            job = _JOBS.get(job_id)
+            if not job:
+                return None
+            if user_id and job.get("user_id") != user_id:
+                return None
+            return job
 
     @staticmethod
     def append_log(job_id: str, message: str, progress: Optional[float] = None):
@@ -138,11 +146,12 @@ class Orchestrator:
         try:
             from backend.notification_manager import notification_manager
             post_title = (job.get("title") if job else "") or "Post"
+            uid_scope = (job.get("user_id") if job else "") or ""
             if final_status == "FAILED":
-                notification_manager.notify_publish_failure(job_id, post_title, errors)
+                notification_manager.notify_publish_failure(job_id, post_title, errors, user_id=uid_scope)
             else:
                 target_names = list(results.keys())
-                notification_manager.notify_publish_success(job_id, post_title, target_names)
+                notification_manager.notify_publish_success(job_id, post_title, target_names, user_id=uid_scope)
         except Exception as ne:
             print(f"[Orchestrator] Warning creating notification: {ne}")
 
@@ -228,7 +237,8 @@ class Orchestrator:
         privacy_status: str = "public",
         scheduled_iso: Optional[str] = None,
         relative_web_url: Optional[str] = None,
-        platform_metadata: Optional[Dict[str, Any]] = None
+        platform_metadata: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None
     ):
         video_file = Path(video_path)
         self.append_log(job_id, f"Validating video file: {video_file.name}", progress=5.0)
@@ -279,8 +289,10 @@ class Orchestrator:
                     self.append_log(job_id, f"▶ Starting YouTube Shorts upload for '{acc_name}'...", progress=base_prog)
                     yt_data = formatted["youtube"]
 
-                    # Lookup custom token if configured (and restore from DB metadata if container restarted)
-                    account = self.accounts_mgr.get_account("youtube", acc_id)
+                    # Lookup custom token strictly scoped to user_id
+                    account = self.accounts_mgr.get_account("youtube", acc_id, user_id=user_id)
+                    if user_id and not account:
+                        raise PermissionError(f"Unauthorized YouTube target account: {acc_id}")
                     token_file = account.get("token_file") if account else None
                     if token_file and account:
                         tf_path = BASE_DIR / token_file
@@ -313,7 +325,9 @@ class Orchestrator:
                     self.append_log(job_id, f"▶ Starting Facebook Reel upload for '{acc_name}'...", progress=base_prog)
                     fb_data = formatted["facebook"]
 
-                    account = self.accounts_mgr.get_account("facebook", acc_id)
+                    account = self.accounts_mgr.get_account("facebook", acc_id, user_id=user_id)
+                    if user_id and not account:
+                        raise PermissionError(f"Unauthorized Facebook target account: {acc_id}")
                     page_id = account.get("id") if account else acc_id
                     page_token = account.get("access_token") if account else None
 
@@ -335,7 +349,9 @@ class Orchestrator:
                     self.append_log(job_id, f"▶ Starting Instagram Reel upload for '{acc_name}'...", progress=base_prog)
                     ig_data = formatted["instagram"]
 
-                    account = self.accounts_mgr.get_account("instagram", acc_id)
+                    account = self.accounts_mgr.get_account("instagram", acc_id, user_id=user_id)
+                    if user_id and not account:
+                        raise PermissionError(f"Unauthorized Instagram target account: {acc_id}")
                     ig_user_id = account.get("id") if account else acc_id
                     ig_token = account.get("access_token") if account else None
                     ig_meta = account.get("metadata") if account and isinstance(account.get("metadata"), dict) else {}

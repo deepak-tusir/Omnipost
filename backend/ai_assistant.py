@@ -32,7 +32,8 @@ class AIAssistant:
         platform: str = "all",
         tone: str = "viral",
         language: str = "hinglish",
-        num_suggestions: int = 4
+        num_suggestions: int = 4,
+        user_id: str = ""
     ) -> Dict[str, Any]:
         """
         Main entrypoint to generate social media content tailored for YouTube Shorts,
@@ -91,12 +92,14 @@ class AIAssistant:
             platform=platform,
             tone=tone,
             language=language,
-            results=results
+            results=results,
+            user_id=user_id
         )
         log_ai_usage(
             generation_id=saved_record["id"],
             model=model_used,
-            tokens_used=tokens_est
+            tokens_used=tokens_est,
+            user_id=user_id
         )
 
         return {

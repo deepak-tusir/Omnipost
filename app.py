@@ -59,11 +59,13 @@ from backend.database import (
     get_ai_usage_stats,
     create_bulk_batch,
     add_bulk_item,
+    get_bulk_batch,
     get_bulk_batch_items,
     list_bulk_batches,
     update_bulk_item,
     delete_bulk_batch,
-    delete_bulk_item
+    delete_bulk_item,
+    backfill_legacy_user_ownership
 )
 from backend.ai_assistant import AIAssistant
 from backend.bulk_uploader import calculate_schedule_times, execute_bulk_scheduling
@@ -71,11 +73,21 @@ from backend.analytics_manager import analytics_manager
 from backend.media_manager import media_manager
 from backend.notification_manager import notification_manager
 from backend.oauth_manager import oauth_manager
+from backend.security import (
+    MEDIA_EXTENSIONS,
+    VIDEO_EXTENSIONS,
+    check_rate_limit,
+    validate_and_save_upload,
+    resolve_upload_path,
+    sanitize_account_for_client,
+    sanitize_accounts_map
+)
 from backend.auth_manager import (
     auth_manager,
     create_access_token,
     set_auth_cookie,
-    clear_auth_cookie
+    clear_auth_cookie,
+    revoke_request_token
 )
 
 @asynccontextmanager
@@ -89,6 +101,14 @@ async def lifespan(app: FastAPI):
             auth_manager.register(name=admin_name, email=admin_email, password=admin_pwd)
         except Exception:
             pass
+
+    # One-time backfill of any legacy unowned rows to the primary admin
+    try:
+        admin_id = accounts_mgr._get_default_admin_id()
+        if admin_id:
+            backfill_legacy_user_ownership(admin_id)
+    except Exception:
+        pass
 
     # Startup: Start scheduler & restore scheduled jobs
     get_scheduler()
@@ -142,19 +162,95 @@ PUBLIC_EXACT_PATHS = {
 PUBLIC_PREFIXES = ("/static",)
 
 
+def _client_ip(request: Request) -> str:
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if fwd:
+        return fwd
+    return request.client.host if request.client else "unknown"
+
+
+def _apply_security_headers(response: Response, request: Request, path: str) -> Response:
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    proto = (request.headers.get("x-forwarded-proto") or "").lower()
+    if proto == "https" or str(request.url).startswith("https://"):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if path.startswith("/uploads/"):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; media-src 'self'; img-src 'self'; sandbox"
+    return response
+
+
+def _get_user_id(request: Request) -> str:
+    user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    if not user or not user.get("id"):
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    return user["id"]
+
+
+def _require_admin(request: Request) -> Dict[str, Any]:
+    user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    if not user or not user.get("id"):
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required.")
+    return user
+
+
+def _validate_targets_ownership(target_list: List[Dict[str, Any]], user_id: str) -> None:
+    """Verifies every target account in a publish/schedule request belongs to user_id."""
+    for t in target_list:
+        platform = str(t.get("platform", "")).lower().strip()
+        acc_id = str(t.get("account_id", "")).strip()
+        if not platform or not acc_id:
+            raise HTTPException(status_code=400, detail="Invalid target account specification.")
+        owned = accounts_mgr.get_account(platform=platform, account_id=acc_id, user_id=user_id)
+        if not owned:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Unauthorized target account ({platform}: {acc_id})."
+            )
+
+
 @app.middleware("http")
 async def auth_session_middleware(request: Request, call_next):
     path = request.url.path
 
+    # 0. Block unsafe non-media file serving under /uploads
+    if path.startswith("/uploads/"):
+        ext = os.path.splitext(path)[1].lower()
+        if ext not in MEDIA_EXTENSIONS:
+            return _apply_security_headers(
+                JSONResponse(status_code=403, content={"detail": "Forbidden media type."}),
+                request,
+                path,
+            )
+
+    # 0b. Cross-site Origin check on state-changing API requests (CSRF defense-in-depth)
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and path.startswith("/api/") and path != "/api/webhooks/meta":
+        origin = (request.headers.get("origin") or "").strip()
+        if origin:
+            origin_host = urllib.parse.urlparse(origin).netloc.lower()
+            req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip().lower()
+            if origin_host and req_host and origin_host != req_host:
+                return _apply_security_headers(
+                    JSONResponse(status_code=403, content={"detail": "Cross-origin request blocked."}),
+                    request,
+                    path,
+                )
+
     # 1. Allow public paths, assets, and OAuth callbacks
     if path in PUBLIC_EXACT_PATHS or any(path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
-        return await call_next(request)
+        resp = await call_next(request)
+        return _apply_security_headers(resp, request, path)
 
     # 2. Check authenticated user via JWT Cookie or Authorization header
     current_user = auth_manager.get_current_user(request)
     if current_user:
         request.state.user = current_user
-        return await call_next(request)
+        resp = await call_next(request)
+        return _apply_security_headers(resp, request, path)
 
     # 3. Unauthenticated access handling
     has_users = auth_manager.has_any_users()
@@ -162,21 +258,30 @@ async def auth_session_middleware(request: Request, call_next):
     # For API endpoints, return JSON 401
     if path.startswith("/api/"):
         if not has_users:
-            return JSONResponse(
-                status_code=401,
-                content={
-                    "detail": "Setup required: No administrator account exists. Please sign up at /signup",
-                    "setup_required": True
-                }
+            return _apply_security_headers(
+                JSONResponse(
+                    status_code=401,
+                    content={
+                        "detail": "Setup required: No administrator account exists. Please sign up at /signup",
+                        "setup_required": True
+                    }
+                ),
+                request,
+                path,
             )
-        return JSONResponse(
-            status_code=401,
-            content={"detail": "Authentication required. Please sign in to continue."}
+        return _apply_security_headers(
+            JSONResponse(
+                status_code=401,
+                content={"detail": "Authentication required. Please sign in to continue."}
+            ),
+            request,
+            path,
         )
 
     # For HTML views, always direct cleanly to /login (never trap away from /login)
     next_param = urllib.parse.quote(path)
-    return RedirectResponse(url=f"/login?next={next_param}", status_code=303)
+    resp = RedirectResponse(url=f"/login?next={next_param}", status_code=303)
+    return _apply_security_headers(resp, request, path)
 
 
 # =============================================================================
@@ -239,6 +344,7 @@ async def signup_page(request: Request):
 
 @app.get("/logout")
 async def logout_view(request: Request):
+    revoke_request_token(request)
     response = RedirectResponse(url="/login", status_code=303)
     clear_auth_cookie(response)
     return response
@@ -248,6 +354,7 @@ async def logout_view(request: Request):
 async def api_user_login(request: Request, payload: Dict[str, Any] = Body(...)):
     email = payload.get("email", "")
     password = payload.get("password", "")
+    check_rate_limit("login", f"{_client_ip(request)}:{str(email).strip().lower()}", limit=10, window_seconds=300)
     success, msg, user = auth_manager.authenticate(email=email, password=password)
     if not success or not user:
         raise HTTPException(status_code=400, detail=msg)
@@ -260,6 +367,7 @@ async def api_user_login(request: Request, payload: Dict[str, Any] = Body(...)):
 
 @app.post("/api/user/signup")
 async def api_user_signup(request: Request, payload: Dict[str, Any] = Body(...)):
+    check_rate_limit("signup", _client_ip(request), limit=10, window_seconds=600)
     name = payload.get("name", "")
     email = payload.get("email", "")
     password = payload.get("password", "")
@@ -274,7 +382,8 @@ async def api_user_signup(request: Request, payload: Dict[str, Any] = Body(...))
 
 
 @app.post("/api/user/logout")
-async def api_user_logout():
+async def api_user_logout(request: Request):
+    revoke_request_token(request)
     response = JSONResponse(content={"success": True, "message": "Logged out successfully"})
     clear_auth_cookie(response)
     return response
@@ -329,18 +438,18 @@ async def index_view(request: Request):
 # ------------------------------------------------------------------------------
 @app.get("/api/accounts")
 async def get_accounts_api(request: Request):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
-    return accounts_mgr.load_accounts(user_id=user_id)
+    user_id = _get_user_id(request)
+    return sanitize_accounts_map(accounts_mgr.load_accounts(user_id=user_id))
 
 
 @app.post("/api/accounts/sync-meta")
 async def sync_meta_api(request: Request, payload: Optional[Dict[str, str]] = Body(None)):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    user_id = _get_user_id(request)
     token = payload.get("user_token") if payload else None
     try:
         res = accounts_mgr.sync_meta_accounts(user_access_token=token, user_id=user_id)
+        if isinstance(res, dict) and "accounts" in res:
+            res["accounts"] = sanitize_accounts_map(res["accounts"])
         return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -348,13 +457,16 @@ async def sync_meta_api(request: Request, payload: Optional[Dict[str, str]] = Bo
 
 @app.post("/api/accounts/add-facebook-page")
 async def add_facebook_page_api(request: Request, payload: Dict[str, str] = Body(...)):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    user_id = _get_user_id(request)
     page_id = payload.get("page_id", "").strip()
     if not page_id:
         raise HTTPException(status_code=400, detail="Page ID is required.")
     try:
         res = accounts_mgr.add_facebook_page_by_id(page_id, user_id=user_id)
+        if isinstance(res, dict) and isinstance(res.get("account"), dict):
+            res["account"] = sanitize_account_for_client(res["account"])
+        if isinstance(res, dict) and isinstance(res.get("instagram_account"), dict):
+            res["instagram_account"] = sanitize_account_for_client(res["instagram_account"])
         return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -362,8 +474,7 @@ async def add_facebook_page_api(request: Request, payload: Dict[str, str] = Body
 
 @app.post("/api/accounts/auth-youtube")
 async def auth_youtube_api(request: Request, payload: Dict[str, str] = Body(...)):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    user_id = _get_user_id(request)
     label = payload.get("label", "Channel").strip()
     safe_slug = "".join([c if c.isalnum() else "_" for c in label]).lower()
     token_filename = f"tokens/yt_{safe_slug}_{uuid.uuid4().hex[:6]}.json"
@@ -378,15 +489,14 @@ async def auth_youtube_api(request: Request, payload: Dict[str, str] = Body(...)
             "is_active": True
         }
         accounts_mgr.add_or_update_account("youtube", acc_data, user_id=user_id)
-        return {"success": True, "account": acc_data}
+        return {"success": True, "account": sanitize_account_for_client(acc_data)}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"YouTube Authorization Failed: {str(e)}")
 
 
 @app.delete("/api/accounts/{platform}/{account_id}")
 async def delete_account_api(request: Request, platform: str, account_id: str):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    user_id = _get_user_id(request)
     success = accounts_mgr.delete_account(platform, account_id, user_id=user_id)
     if not success:
         raise HTTPException(status_code=404, detail="Account not found")
@@ -394,23 +504,26 @@ async def delete_account_api(request: Request, platform: str, account_id: str):
 
 
 # ------------------------------------------------------------------------------
-# SETTINGS & CREDENTIALS ENDPOINTS (DASHBOARD-BASED SETUP)
+# SETTINGS & CREDENTIALS ENDPOINTS (ADMIN ONLY)
 # ------------------------------------------------------------------------------
 @app.get("/api/settings")
-async def get_settings_api():
+async def get_settings_api(request: Request):
+    _require_admin(request)
     return get_current_settings()
 
 
 @app.post("/api/settings")
 async def update_settings_api(request: Request, payload: Dict[str, Any] = Body(...)):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    admin_user = _require_admin(request)
+    user_id = admin_user["id"]
     try:
         updated = update_env_settings(payload)
         sync_result = None
         if payload.get("META_USER_ACCESS_TOKEN"):
             try:
                 sync_result = accounts_mgr.sync_meta_accounts(payload["META_USER_ACCESS_TOKEN"], user_id=user_id)
+                if isinstance(sync_result, dict) and "accounts" in sync_result:
+                    sync_result["accounts"] = sanitize_accounts_map(sync_result["accounts"])
             except Exception as se:
                 sync_result = {"error": str(se)}
         return {"success": True, "settings": updated, "sync_result": sync_result}
@@ -419,8 +532,11 @@ async def update_settings_api(request: Request, payload: Dict[str, Any] = Body(.
 
 
 @app.post("/api/settings/upload-client-secrets")
-async def upload_client_secrets_api(file: UploadFile = File(...)):
+async def upload_client_secrets_api(request: Request, file: UploadFile = File(...)):
+    _require_admin(request)
     content = await file.read()
+    if len(content) > 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Client secrets JSON exceeds 1 MB limit.")
     try:
         result = save_uploaded_client_secrets(content)
         return result
@@ -432,13 +548,15 @@ async def upload_client_secrets_api(file: UploadFile = File(...)):
 # SCHEDULING ENDPOINTS
 # ------------------------------------------------------------------------------
 @app.get("/api/schedules")
-async def list_schedules_api():
-    return list_scheduled_jobs()
+async def list_schedules_api(request: Request):
+    user_id = _get_user_id(request)
+    return list_scheduled_jobs(user_id=user_id)
 
 
 @app.delete("/api/schedules/{schedule_id}")
-async def delete_schedule_api(schedule_id: str):
-    success = cancel_scheduled_job(schedule_id)
+async def delete_schedule_api(request: Request, schedule_id: str):
+    user_id = _get_user_id(request)
+    success = cancel_scheduled_job(schedule_id, user_id=user_id)
     if not success:
         raise HTTPException(status_code=404, detail="Scheduled job not found")
     return {"success": True}
@@ -449,6 +567,7 @@ async def delete_schedule_api(schedule_id: str):
 # ------------------------------------------------------------------------------
 @app.post("/api/publish")
 async def api_publish_video(
+    request: Request,
     video: UploadFile = File(...),
     title: str = Form(...),
     caption: str = Form(""),
@@ -459,22 +578,22 @@ async def api_publish_video(
     is_scheduled: str = Form("false"),
     schedule_time: Optional[str] = Form(None)
 ):
-    if not video.filename:
-        raise HTTPException(status_code=400, detail="No video file provided")
+    user_id = _get_user_id(request)
 
     try:
         target_list = json.loads(targets)
     except Exception:
         target_list = [{"platform": p.strip(), "account_id": "default", "name": p.capitalize()} for p in targets.split(",") if p.strip()]
 
-    if not target_list:
+    if not target_list or not isinstance(target_list, list):
         raise HTTPException(status_code=400, detail="At least one target account must be selected")
 
-    unique_filename = f"{uuid.uuid4().hex[:12]}_{video.filename.replace(' ', '_')}"
-    saved_path = UPLOAD_DIR / unique_filename
+    # Enforce strict ownership verification BEFORE saving upload or creating job
+    _validate_targets_ownership(target_list, user_id)
 
-    with open(saved_path, "wb") as buffer:
-        shutil.copyfileobj(video.file, buffer)
+    saved_path, unique_filename, _, _ = validate_and_save_upload(
+        video, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=12
+    )
 
     tag_list = [t.strip() for t in tags.split(",") if t.strip()]
     relative_url = f"uploads/{unique_filename}"
@@ -502,7 +621,8 @@ async def api_publish_video(
                 scheduled_time_iso=schedule_time,
                 privacy_status=privacy,
                 relative_web_url=relative_url,
-                platform_metadata=meta_dict
+                platform_metadata=meta_dict,
+                user_id=user_id
             )
             return {
                 "scheduled": True,
@@ -521,7 +641,8 @@ async def api_publish_video(
         targets=target_list,
         platform_metadata=meta_dict,
         relative_video_url=relative_url,
-        privacy=privacy
+        privacy=privacy,
+        user_id=user_id
     )
 
     threading.Thread(
@@ -535,7 +656,8 @@ async def api_publish_video(
             "targets": target_list,
             "privacy_status": privacy,
             "relative_web_url": relative_url,
-            "platform_metadata": meta_dict
+            "platform_metadata": meta_dict,
+            "user_id": user_id
         },
         daemon=True
     ).start()
@@ -549,8 +671,9 @@ async def api_publish_video(
 
 
 @app.get("/api/jobs/{job_id}")
-async def api_job_status(job_id: str):
-    job = orchestrator.get_job(job_id)
+async def api_job_status(request: Request, job_id: str):
+    user_id = _get_user_id(request)
+    job = orchestrator.get_job(job_id, user_id=user_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
@@ -560,18 +683,21 @@ async def api_job_status(job_id: str):
 # BLUEPRINT PHASE 1: DASHBOARD, POSTS, DRAFTS, CALENDAR & TEMPLATES ENDPOINTS
 # ------------------------------------------------------------------------------
 @app.get("/api/dashboard/stats")
-async def api_dashboard_stats():
-    return get_dashboard_stats()
+async def api_dashboard_stats(request: Request):
+    user_id = _get_user_id(request)
+    return get_dashboard_stats(user_id=user_id)
 
 
 @app.get("/api/posts")
-async def api_list_posts(status: Optional[str] = None, limit: int = 150):
-    return list_posts(status_filter=status, limit=limit)
+async def api_list_posts(request: Request, status: Optional[str] = None, limit: int = 150):
+    user_id = _get_user_id(request)
+    return list_posts(status_filter=status, limit=limit, user_id=user_id)
 
 
 @app.get("/api/posts/{post_id}")
-async def api_get_post(post_id: str):
-    post = get_post(post_id)
+async def api_get_post(request: Request, post_id: str):
+    user_id = _get_user_id(request)
+    post = get_post(post_id, user_id=user_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     return post
@@ -579,6 +705,7 @@ async def api_get_post(post_id: str):
 
 @app.post("/api/drafts")
 async def api_save_draft(
+    request: Request,
     title: str = Form(""),
     caption: str = Form(""),
     tags: str = Form(""),
@@ -591,14 +718,26 @@ async def api_save_draft(
     post_id: Optional[str] = Form(None),
     video: Optional[UploadFile] = File(None)
 ):
-    saved_path = existing_video_path
-    relative_url = existing_video_url
+    user_id = _get_user_id(request)
+    saved_path = ""
+    relative_url = ""
+
+    if existing_video_path:
+        confined = resolve_upload_path(existing_video_path)
+        if not confined:
+            raise HTTPException(status_code=400, detail="Invalid video path reference.")
+        saved_path = str(confined)
+
+    if existing_video_url:
+        clean_rel = str(existing_video_url).strip().lstrip("/")
+        if not clean_rel.startswith("uploads/") or ".." in clean_rel:
+            raise HTTPException(status_code=400, detail="Invalid video URL reference.")
+        relative_url = clean_rel
 
     if video and video.filename:
-        unique_filename = f"{uuid.uuid4().hex[:12]}_{video.filename.replace(' ', '_')}"
-        sp = UPLOAD_DIR / unique_filename
-        with open(sp, "wb") as buffer:
-            shutil.copyfileobj(video.file, buffer)
+        sp, unique_filename, _, _ = validate_and_save_upload(
+            video, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=12
+        )
         saved_path = str(sp)
         relative_url = f"uploads/{unique_filename}"
 
@@ -607,25 +746,30 @@ async def api_save_draft(
     except Exception:
         parsed_targets = []
 
+    if parsed_targets and isinstance(parsed_targets, list):
+        _validate_targets_ownership(parsed_targets, user_id)
+
     try:
         parsed_meta = json.loads(platform_metadata) if platform_metadata else {}
     except Exception:
         parsed_meta = {}
 
     if post_id:
-        # Update existing post
+        existing_post = get_post(post_id, user_id=user_id)
+        if not existing_post:
+            raise HTTPException(status_code=404, detail="Draft not found")
         updated = update_post(post_id, {
             "title": title,
             "caption": caption,
             "tags": tags,
-            "video_path": saved_path or "",
-            "relative_video_url": relative_url or "",
+            "video_path": saved_path,
+            "relative_video_url": relative_url,
             "targets": parsed_targets,
             "platform_metadata": parsed_meta,
             "privacy": privacy,
             "scheduled_time": scheduled_time,
             "status": "DRAFT"
-        })
+        }, user_id=user_id)
         return {"success": True, "post": updated, "message": "Draft updated successfully"}
     else:
         created = create_post(
@@ -638,38 +782,47 @@ async def api_save_draft(
             targets=parsed_targets,
             privacy=privacy,
             status="DRAFT",
-            scheduled_time=scheduled_time
+            scheduled_time=scheduled_time,
+            user_id=user_id
         )
         return {"success": True, "post": created, "message": "Draft created successfully"}
 
 
 @app.put("/api/posts/{post_id}")
-async def api_update_post(post_id: str, payload: Dict[str, Any] = Body(...)):
-    post = get_post(post_id)
+async def api_update_post(request: Request, post_id: str, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
+    post = get_post(post_id, user_id=user_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    updated = update_post(post_id, payload)
+    if isinstance(payload.get("targets"), list):
+        _validate_targets_ownership(payload["targets"], user_id)
+    updated = update_post(post_id, payload, user_id=user_id)
     return {"success": True, "post": updated}
 
 
 @app.delete("/api/posts/{post_id}")
-async def api_delete_post(post_id: str):
-    # Cancel in scheduler if it was scheduled
-    cancel_scheduled_job(post_id)
-    deleted = delete_post(post_id)
+async def api_delete_post(request: Request, post_id: str):
+    user_id = _get_user_id(request)
+    post = get_post(post_id, user_id=user_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    cancel_scheduled_job(post_id, user_id=user_id)
+    deleted = delete_post(post_id, user_id=user_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Post not found")
     return {"success": True, "message": "Post deleted"}
 
 
 @app.post("/api/posts/{post_id}/retry")
-async def api_retry_failed_targets(post_id: str):
-    post = get_post(post_id)
+async def api_retry_failed_targets(request: Request, post_id: str):
+    user_id = _get_user_id(request)
+    post = get_post(post_id, user_id=user_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     
     video_path_str = post.get("video_path")
-    if not video_path_str or not Path(video_path_str).exists():
+    confined_video = resolve_upload_path(video_path_str)
+    if not confined_video or not confined_video.exists():
         raise HTTPException(status_code=400, detail="Original video file is missing on server")
 
     all_targets = post.get("targets", [])
@@ -684,36 +837,40 @@ async def api_retry_failed_targets(post_id: str):
             failed_targets.append(t)
     
     if not failed_targets:
-        failed_targets = all_targets  # Retry all if none specifically marked
+        failed_targets = all_targets
+
+    _validate_targets_ownership(failed_targets, user_id)
 
     tag_list = [t.strip() for t in post.get("tags", "").split(",") if t.strip()] if isinstance(post.get("tags"), str) else (post.get("tags") or [])
     
     # Start fresh job
     job_id = orchestrator.create_job(
-        video_path=video_path_str,
+        video_path=str(confined_video),
         title=post.get("title", ""),
         caption=post.get("caption", ""),
         tags=tag_list,
         targets=failed_targets,
         platform_metadata=post.get("platform_metadata"),
         relative_video_url=post.get("relative_video_url"),
-        privacy=post.get("privacy", "public")
+        privacy=post.get("privacy", "public"),
+        user_id=user_id
     )
 
-    update_post(post_id, {"status": "PUBLISHING"})
+    update_post(post_id, {"status": "PUBLISHING"}, user_id=user_id)
 
     threading.Thread(
         target=orchestrator.execute_publish_pipeline,
         kwargs={
             "job_id": job_id,
-            "video_path": Path(video_path_str),
+            "video_path": confined_video,
             "title": post.get("title", ""),
             "caption": post.get("caption", ""),
             "tags": tag_list,
             "targets": failed_targets,
             "privacy_status": post.get("privacy", "public"),
             "relative_web_url": post.get("relative_video_url"),
-            "platform_metadata": post.get("platform_metadata")
+            "platform_metadata": post.get("platform_metadata"),
+            "user_id": user_id
         },
         daemon=True
     ).start()
@@ -727,22 +884,26 @@ async def api_retry_failed_targets(post_id: str):
 
 
 @app.get("/api/calendar/events")
-async def api_get_calendar_events():
-    return get_calendar_events()
+async def api_get_calendar_events(request: Request):
+    user_id = _get_user_id(request)
+    return get_calendar_events(user_id=user_id)
 
 
 @app.post("/api/calendar/reschedule")
-async def api_calendar_reschedule(payload: Dict[str, Any] = Body(...)):
+async def api_calendar_reschedule(request: Request, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
     post_id = payload.get("post_id")
     new_time = payload.get("new_time")
     if not post_id or not new_time:
         raise HTTPException(status_code=400, detail="post_id and new_time are required")
+
+    if not get_post(post_id, user_id=user_id):
+        raise HTTPException(status_code=404, detail="Scheduled post not found")
     
     # Update in scheduler & DB
-    success = reschedule_job(post_id, new_time)
+    success = reschedule_job(post_id, new_time, user_id=user_id)
     if not success:
-        # If not active in scheduler file, update database post record directly
-        reschedule_post(post_id, new_time)
+        reschedule_post(post_id, new_time, user_id=user_id)
     return {"success": True, "post_id": post_id, "new_time": new_time}
 
 
@@ -761,12 +922,14 @@ async def api_update_queue_settings(payload: Dict[str, Any] = Body(...)):
 
 
 @app.get("/api/templates")
-async def api_list_templates():
-    return list_templates()
+async def api_list_templates(request: Request):
+    user_id = _get_user_id(request)
+    return list_templates(user_id=user_id)
 
 
 @app.post("/api/templates")
-async def api_create_template(payload: Dict[str, Any] = Body(...)):
+async def api_create_template(request: Request, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
     name = payload.get("name", "").strip()
     if not name:
         raise HTTPException(status_code=400, detail="Template name is required")
@@ -775,14 +938,16 @@ async def api_create_template(payload: Dict[str, Any] = Body(...)):
         title=payload.get("title", ""),
         caption=payload.get("caption", ""),
         tags=payload.get("tags", ""),
-        platform=payload.get("platform", "all")
+        platform=payload.get("platform", "all"),
+        user_id=user_id
     )
     return {"success": True, "template": tpl}
 
 
 @app.delete("/api/templates/{template_id}")
-async def api_delete_template(template_id: str):
-    success = delete_template(template_id)
+async def api_delete_template(request: Request, template_id: str):
+    user_id = _get_user_id(request)
+    success = delete_template(template_id, user_id=user_id)
     if not success:
         raise HTTPException(status_code=404, detail="Template not found")
     return {"success": True}
@@ -795,14 +960,16 @@ ai_assistant = AIAssistant()
 
 
 @app.post("/api/ai/generate")
-async def api_ai_generate(payload: Dict[str, Any] = Body(...)):
+async def api_ai_generate(request: Request, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
+    check_rate_limit("ai", user_id, limit=30, window_seconds=300)
     topic = payload.get("topic", "").strip()
     if not topic:
         raise HTTPException(status_code=400, detail="Topic or video context is required")
     platform = payload.get("platform", "all")
     tone = payload.get("tone", "viral")
     language = payload.get("language", "hinglish")
-    num_suggestions = int(payload.get("num_suggestions", 4))
+    num_suggestions = max(1, min(10, int(payload.get("num_suggestions", 4))))
 
     try:
         result = ai_assistant.generate_social_content(
@@ -810,7 +977,8 @@ async def api_ai_generate(payload: Dict[str, Any] = Body(...)):
             platform=platform,
             tone=tone,
             language=language,
-            num_suggestions=num_suggestions
+            num_suggestions=num_suggestions,
+            user_id=user_id
         )
         return {"success": True, "result": result}
     except Exception as e:
@@ -818,21 +986,24 @@ async def api_ai_generate(payload: Dict[str, Any] = Body(...)):
 
 
 @app.get("/api/ai/history")
-async def api_ai_history(limit: int = 40):
-    return list_ai_generations(limit=limit)
+async def api_ai_history(request: Request, limit: int = 40):
+    user_id = _get_user_id(request)
+    return list_ai_generations(limit=limit, user_id=user_id)
 
 
 @app.delete("/api/ai/history/{gen_id}")
-async def api_ai_delete_history(gen_id: str):
-    success = delete_ai_generation(gen_id)
+async def api_ai_delete_history(request: Request, gen_id: str):
+    user_id = _get_user_id(request)
+    success = delete_ai_generation(gen_id, user_id=user_id)
     if not success:
         raise HTTPException(status_code=404, detail="Generation record not found")
     return {"success": True}
 
 
 @app.get("/api/ai/usage")
-async def api_ai_usage():
-    return get_ai_usage_stats()
+async def api_ai_usage(request: Request):
+    user_id = _get_user_id(request)
+    return get_ai_usage_stats(user_id=user_id)
 
 
 # ------------------------------------------------------------------------------
@@ -840,16 +1011,18 @@ async def api_ai_usage():
 # ------------------------------------------------------------------------------
 @app.post("/api/bulk/upload")
 async def api_bulk_upload(
+    request: Request,
     files: List[UploadFile] = File(...),
     batch_name: Optional[str] = Form(None),
     mode: str = Form("queue"),
     interval_hours: float = Form(2.0),
     start_time: Optional[str] = Form(None)
 ):
+    user_id = _get_user_id(request)
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
 
-    batch = create_bulk_batch(batch_name=batch_name, mode=mode)
+    batch = create_bulk_batch(batch_name=batch_name, mode=mode, user_id=user_id)
     schedule_times = calculate_schedule_times(
         count=len(files),
         mode=mode,
@@ -859,23 +1032,21 @@ async def api_bulk_upload(
 
     created_items = []
     for idx, f in enumerate(files):
-        unique_name = f"{uuid.uuid4().hex[:10]}_{f.filename.replace(' ', '_')}"
-        saved_path = UPLOAD_DIR / unique_name
-        with open(saved_path, "wb") as buffer:
-            shutil.copyfileobj(f.file, buffer)
-
-        file_size = saved_path.stat().st_size
+        saved_path, unique_name, file_size, safe_orig_name = validate_and_save_upload(
+            f, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=10
+        )
         rel_url = f"uploads/{unique_name}"
-        raw_title = f.filename.rsplit(".", 1)[0].replace("_", " ").replace("-", " ").strip()
+        raw_title = safe_orig_name.rsplit(".", 1)[0].replace("_", " ").replace("-", " ").strip()
 
         item = add_bulk_item(
             batch_id=batch["id"],
             video_path=str(saved_path),
             relative_video_url=rel_url,
-            file_name=f.filename,
+            file_name=safe_orig_name,
             file_size=file_size,
             title=raw_title,
-            scheduled_time=schedule_times[idx] if idx < len(schedule_times) else None
+            scheduled_time=schedule_times[idx] if idx < len(schedule_times) else None,
+            user_id=user_id
         )
         created_items.append(item)
 
@@ -888,50 +1059,68 @@ async def api_bulk_upload(
 
 
 @app.get("/api/bulk/batches")
-async def api_list_bulk_batches(limit: int = 30):
-    return list_bulk_batches(limit=limit)
+async def api_list_bulk_batches(request: Request, limit: int = 30):
+    user_id = _get_user_id(request)
+    return list_bulk_batches(limit=limit, user_id=user_id)
 
 
 @app.get("/api/bulk/batches/{batch_id}")
-async def api_get_bulk_batch(batch_id: str):
-    items = get_bulk_batch_items(batch_id)
+async def api_get_bulk_batch(request: Request, batch_id: str):
+    user_id = _get_user_id(request)
+    if not get_bulk_batch(batch_id, user_id=user_id):
+        raise HTTPException(status_code=404, detail="Batch not found")
+    items = get_bulk_batch_items(batch_id, user_id=user_id)
     return {"batch_id": batch_id, "items": items}
 
 
 @app.put("/api/bulk/items/{item_id}")
-async def api_update_bulk_item(item_id: str, payload: Dict[str, Any] = Body(...)):
-    success = update_bulk_item(item_id, payload)
+async def api_update_bulk_item(request: Request, item_id: str, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
+    if isinstance(payload.get("targets"), list):
+        _validate_targets_ownership(payload["targets"], user_id)
+    success = update_bulk_item(item_id, payload, user_id=user_id)
     if not success:
         raise HTTPException(status_code=404, detail="Bulk item not found")
     return {"success": True}
 
 
 @app.delete("/api/bulk/items/{item_id}")
-async def api_delete_bulk_item(item_id: str):
-    success = delete_bulk_item(item_id)
+async def api_delete_bulk_item(request: Request, item_id: str):
+    user_id = _get_user_id(request)
+    success = delete_bulk_item(item_id, user_id=user_id)
     return {"success": success}
 
 
 @app.delete("/api/bulk/batches/{batch_id}")
-async def api_delete_bulk_batch(batch_id: str):
-    success = delete_bulk_batch(batch_id)
+async def api_delete_bulk_batch(request: Request, batch_id: str):
+    user_id = _get_user_id(request)
+    success = delete_bulk_batch(batch_id, user_id=user_id)
     return {"success": success}
 
 
 @app.post("/api/bulk/batches/{batch_id}/schedule")
-async def api_schedule_bulk_batch(batch_id: str, payload: Dict[str, Any] = Body(...)):
+async def api_schedule_bulk_batch(request: Request, batch_id: str, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
+    if not get_bulk_batch(batch_id, user_id=user_id):
+        raise HTTPException(status_code=404, detail="Batch not found")
     targets = payload.get("targets", [])
+    if targets and isinstance(targets, list):
+        _validate_targets_ownership(targets, user_id)
+    for item in get_bulk_batch_items(batch_id, user_id=user_id):
+        if item.get("targets"):
+            _validate_targets_ownership(item["targets"], user_id)
     privacy = payload.get("privacy", "public")
     try:
-        res = execute_bulk_scheduling(batch_id=batch_id, global_targets=targets, global_privacy=privacy)
+        res = execute_bulk_scheduling(batch_id=batch_id, global_targets=targets, global_privacy=privacy, user_id=user_id)
         return {"success": True, "result": res}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/bulk/batches/{batch_id}/ai-titles")
-async def api_ai_generate_bulk_titles(batch_id: str, payload: Optional[Dict[str, Any]] = Body(None)):
-    items = get_bulk_batch_items(batch_id)
+async def api_ai_generate_bulk_titles(request: Request, batch_id: str, payload: Optional[Dict[str, Any]] = Body(None)):
+    user_id = _get_user_id(request)
+    items = get_bulk_batch_items(batch_id, user_id=user_id)
     if not items:
         raise HTTPException(status_code=404, detail="Batch has no items")
 
@@ -945,7 +1134,8 @@ async def api_ai_generate_bulk_titles(batch_id: str, payload: Optional[Dict[str,
                 topic=item["title"] or item["file_name"],
                 language=language,
                 tone=tone,
-                num_suggestions=1
+                num_suggestions=1,
+                user_id=user_id
             )
             data = res.get("data", {})
             first_title = (data.get("titles") or [""])[0]
@@ -971,7 +1161,7 @@ async def api_ai_generate_bulk_titles(batch_id: str, payload: Optional[Dict[str,
                     }
                 }
             }
-            update_bulk_item(item["id"], updates)
+            update_bulk_item(item["id"], updates, user_id=user_id)
             item.update(updates)
             updated_items.append(item)
         except Exception as e:
@@ -1019,88 +1209,104 @@ async def api_export_analytics(request: Request, format: str = "csv"):
 # MODULE 04: MEDIA LIBRARY ENDPOINTS
 # =============================================================================
 @app.get("/api/media/folders")
-async def api_list_media_folders():
-    return media_manager.list_folders()
+async def api_list_media_folders(request: Request):
+    user_id = _get_user_id(request)
+    return media_manager.list_folders(user_id=user_id)
 
 
 @app.post("/api/media/folders")
-async def api_create_media_folder(payload: Dict[str, Any] = Body(...)):
+async def api_create_media_folder(request: Request, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
     name = payload.get("name", "").strip()
     parent_id = payload.get("parent_id")
     try:
-        folder = media_manager.create_folder(name=name, parent_id=parent_id)
+        folder = media_manager.create_folder(name=name, parent_id=parent_id, user_id=user_id)
         return {"success": True, "folder": folder}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.delete("/api/media/folders/{folder_id}")
-async def api_delete_media_folder(folder_id: str):
-    success = media_manager.delete_folder(folder_id)
+async def api_delete_media_folder(request: Request, folder_id: str):
+    user_id = _get_user_id(request)
+    success = media_manager.delete_folder(folder_id, user_id=user_id)
     return {"success": success}
 
 
 @app.get("/api/media/assets")
 async def api_list_media_assets(
+    request: Request,
     folder_id: Optional[str] = None,
     file_type: Optional[str] = None,
     search: Optional[str] = None
 ):
-    return media_manager.list_assets(folder_id=folder_id, file_type=file_type, search=search)
+    user_id = _get_user_id(request)
+    return media_manager.list_assets(folder_id=folder_id, file_type=file_type, search=search, user_id=user_id)
 
 
 @app.post("/api/media/upload")
 async def api_upload_media_asset(
+    request: Request,
     file: UploadFile = File(...),
     folder_id: Optional[str] = Form(None)
 ):
+    user_id = _get_user_id(request)
     try:
-        asset = media_manager.upload_asset(file=file, folder_id=folder_id)
+        asset = media_manager.upload_asset(file=file, folder_id=folder_id, user_id=user_id)
         return {"success": True, "asset": asset}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.delete("/api/media/assets/{asset_id}")
-async def api_delete_media_asset(asset_id: str):
-    success = media_manager.delete_asset(asset_id)
+async def api_delete_media_asset(request: Request, asset_id: str):
+    user_id = _get_user_id(request)
+    success = media_manager.delete_asset(asset_id, user_id=user_id)
     return {"success": success}
 
 
 @app.get("/api/media/quota")
-async def api_get_media_quota():
-    return media_manager.get_storage_quota_overview()
+async def api_get_media_quota(request: Request):
+    user_id = _get_user_id(request)
+    return media_manager.get_storage_quota_overview(user_id=user_id)
 
 
 # =============================================================================
 # MODULE 05: NOTIFICATION SYSTEM ENDPOINTS
 # =============================================================================
 @app.get("/api/notifications")
-async def api_list_notifications(unread_only: bool = False, limit: int = 50):
-    return notification_manager.get_notifications(unread_only=unread_only, limit=limit)
+async def api_list_notifications(request: Request, unread_only: bool = False, limit: int = 50):
+    user_id = _get_user_id(request)
+    return notification_manager.get_notifications(unread_only=unread_only, limit=limit, user_id=user_id)
 
 
 @app.get("/api/notifications/unread-count")
-async def api_get_unread_notifications_count():
-    count = notification_manager.get_unread_count()
+async def api_get_unread_notifications_count(request: Request):
+    user_id = _get_user_id(request)
+    count = notification_manager.get_unread_count(user_id=user_id)
     return {"unread": count}
 
 
 @app.post("/api/notifications/{notif_id}/read")
-async def api_mark_notification_read(notif_id: str):
-    success = notification_manager.mark_read(notif_id)
+async def api_mark_notification_read(request: Request, notif_id: str):
+    user_id = _get_user_id(request)
+    success = notification_manager.mark_read(notif_id, user_id=user_id)
     return {"success": success}
 
 
 @app.post("/api/notifications/mark-all-read")
-async def api_mark_all_notifications_read():
-    success = notification_manager.mark_all_read()
+async def api_mark_all_notifications_read(request: Request):
+    user_id = _get_user_id(request)
+    success = notification_manager.mark_all_read(user_id=user_id)
     return {"success": success}
 
 
 @app.delete("/api/notifications/{notif_id}")
-async def api_delete_notification(notif_id: str):
-    success = notification_manager.remove(notif_id)
+async def api_delete_notification(request: Request, notif_id: str):
+    user_id = _get_user_id(request)
+    success = notification_manager.remove(notif_id, user_id=user_id)
     return {"success": success}
 
 
@@ -1220,7 +1426,8 @@ async def api_auth_youtube_callback(
         notification_manager.notify_publish_success(
             post_id=res.get("channel_id", "yt"),
             title=f"Connected YouTube: {res.get('channel_name')}",
-            targets=["YouTube"]
+            targets=["YouTube"],
+            user_id=user_id or ""
         )
         return RedirectResponse(url=f"/?oauth_success=youtube&channel={ch_name}#accounts", status_code=303)
     except Exception as e:
@@ -1297,7 +1504,8 @@ async def api_auth_instagram_callback(
         notification_manager.notify_publish_success(
             post_id=res.get("ig_id", "ig"),
             title=f"Connected Instagram: {username}",
-            targets=["Instagram"]
+            targets=["Instagram"],
+            user_id=user_id or ""
         )
         return RedirectResponse(url=f"/?oauth_success=instagram&igs=1#accounts", status_code=303)
     except Exception as e:
@@ -1396,7 +1604,8 @@ async def api_auth_meta_callback(
         notification_manager.notify_publish_success(
             post_id="meta",
             title=notif_title,
-            targets=["Facebook", "Instagram"]
+            targets=["Facebook", "Instagram"],
+            user_id=user_id or ""
         )
         return RedirectResponse(url=f"/?oauth_success={target_platform}&pages={fb_c}&igs={ig_c}#accounts", status_code=303)
     except Exception as e:

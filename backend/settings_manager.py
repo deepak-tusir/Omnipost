@@ -13,6 +13,20 @@ from backend.config import (
 )
 
 
+ALLOWED_ENV_KEYS = {
+    "META_APP_ID",
+    "META_APP_SECRET",
+    "META_USER_ACCESS_TOKEN",
+    "META_IG_CONFIG_ID",
+    "META_LOGIN_CONFIG_ID",
+    "CREATOR_HANDLE",
+    "PUBLIC_BASE_URL",
+    "YOUTUBE_DEFAULT_PRIVACY",
+    "GEMINI_API_KEY",
+    "OPENAI_API_KEY",
+}
+
+
 def get_current_settings() -> Dict[str, Any]:
     load_dotenv(dotenv_path=ENV_PATH, override=True)
     
@@ -20,6 +34,9 @@ def get_current_settings() -> Dict[str, Any]:
     masked_token = ""
     if meta_token:
         masked_token = f"{meta_token[:10]}...{meta_token[-6:]}" if len(meta_token) > 16 else "********"
+
+    meta_secret = os.getenv("META_APP_SECRET", "")
+    masked_meta_secret = f"{meta_secret[:4]}****{meta_secret[-4:]}" if len(meta_secret) > 10 else ("********" if meta_secret else "")
 
     gemini_key = os.getenv("GEMINI_API_KEY", "")
     masked_gemini = f"{gemini_key[:6]}...{gemini_key[-4:]}" if len(gemini_key) > 10 else ("Configured" if gemini_key else "")
@@ -32,7 +49,8 @@ def get_current_settings() -> Dict[str, Any]:
     return {
         "creator_handle": os.getenv("CREATOR_HANDLE", "@dot.deepax"),
         "meta_app_id": os.getenv("META_APP_ID", ""),
-        "meta_app_secret": os.getenv("META_APP_SECRET", ""),
+        "has_meta_secret": bool(meta_secret),
+        "meta_secret_masked": masked_meta_secret,
         "has_meta_token": bool(meta_token),
         "meta_token_masked": masked_token,
         "has_youtube_secrets": has_yt_secrets,
@@ -50,6 +68,8 @@ def update_env_settings(updates: Dict[str, str]) -> Dict[str, Any]:
         ENV_PATH.touch()
 
     for key, value in updates.items():
+        if key not in ALLOWED_ENV_KEYS:
+            raise ValueError(f"Setting '{key}' cannot be modified via API.")
         if value is not None:
             clean_val = str(value).strip()
             set_key(str(ENV_PATH), key, clean_val)

@@ -50,7 +50,8 @@ def schedule_post(
     scheduled_time_iso: str,
     privacy_status: str = "public",
     relative_web_url: Optional[str] = None,
-    platform_metadata: Optional[Dict[str, Any]] = None
+    platform_metadata: Optional[Dict[str, Any]] = None,
+    user_id: str = ""
 ) -> Dict[str, Any]:
     """
     Schedules a post to be published at a future ISO timestamp.
@@ -63,6 +64,7 @@ def schedule_post(
     job_id = str(uuid.uuid4())
     job_record = {
         "id": job_id,
+        "user_id": user_id or "",
         "status": "PENDING",
         "video_path": video_path,
         "video_name": Path(video_path).name,
@@ -95,7 +97,8 @@ def schedule_post(
             targets=targets,
             privacy=privacy_status,
             status="SCHEDULED",
-            scheduled_time=scheduled_time_iso
+            scheduled_time=scheduled_time_iso,
+            user_id=user_id or ""
         )
     except Exception as de:
         print(f"[Scheduler] Warning creating DB scheduled post: {de}")
@@ -114,7 +117,7 @@ def schedule_post(
     # Dispatch in-app notification (Module 05)
     try:
         from backend.notification_manager import notification_manager
-        notification_manager.notify_schedule_created(job_id, title, scheduled_time_iso)
+        notification_manager.notify_schedule_created(job_id, title, scheduled_time_iso, user_id=user_id or "")
     except Exception:
         pass
 
@@ -133,6 +136,7 @@ def _execute_scheduled_task(job_id: str):
 
     from backend.orchestrator import Orchestrator
     orchestrator = Orchestrator()
+    uid_scope = job.get("user_id") or ""
 
     job["status"] = "RUNNING"
     _save_jobs(jobs)
@@ -144,7 +148,8 @@ def _execute_scheduled_task(job_id: str):
         caption=job["caption"],
         tags=job["tags"],
         targets=job["targets"],
-        platform_metadata=job.get("platform_metadata")
+        platform_metadata=job.get("platform_metadata"),
+        user_id=uid_scope
     )
 
     try:
@@ -157,7 +162,8 @@ def _execute_scheduled_task(job_id: str):
             targets=job["targets"],
             privacy_status=job.get("privacy", "public"),
             relative_web_url=job.get("relative_web_url"),
-            platform_metadata=job.get("platform_metadata")
+            platform_metadata=job.get("platform_metadata"),
+            user_id=uid_scope or None
         )
         job["status"] = "COMPLETED"
         job["execution_job_id"] = run_job_id
@@ -168,45 +174,54 @@ def _execute_scheduled_task(job_id: str):
     _save_jobs(jobs)
 
 
-def list_scheduled_jobs() -> List[Dict[str, Any]]:
-    return _load_jobs()
+def list_scheduled_jobs(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    jobs = _load_jobs()
+    if user_id:
+        return [j for j in jobs if j.get("user_id") == user_id]
+    return jobs
 
 
-def cancel_scheduled_job(job_id: str) -> bool:
+def cancel_scheduled_job(job_id: str, user_id: Optional[str] = None) -> bool:
+    jobs = _load_jobs()
+    target = next((j for j in jobs if j.get("id") == job_id), None)
+    if not target:
+        return False
+    if user_id and target.get("user_id") != user_id:
+        return False
+
     scheduler = get_scheduler()
     try:
         scheduler.remove_job(job_id)
     except Exception:
         pass
 
-    jobs = _load_jobs()
-    initial_len = len(jobs)
     jobs = [j for j in jobs if j.get("id") != job_id]
-    if len(jobs) != initial_len:
-        _save_jobs(jobs)
-        try:
-            update_post(job_id, {"status": "CANCELLED"})
-        except Exception:
-            pass
-        return True
-    return False
+    _save_jobs(jobs)
+    try:
+        update_post(job_id, {"status": "CANCELLED"}, user_id=user_id)
+    except Exception:
+        pass
+    return True
 
 
-def reschedule_job(job_id: str, new_scheduled_time_iso: str) -> bool:
+def reschedule_job(job_id: str, new_scheduled_time_iso: str, user_id: Optional[str] = None) -> bool:
     run_date = datetime.fromisoformat(new_scheduled_time_iso)
     if run_date.timestamp() <= time.time():
         raise ValueError("New scheduled time must be in the future.")
 
     jobs = _load_jobs()
     job = next((j for j in jobs if j.get("id") == job_id), None)
+    if job and user_id and job.get("user_id") != user_id:
+        return False
     if not job:
-        # Check if exists in DB
+        # Check if exists in DB scoped to user_id
         from backend.database import get_post
-        db_post = get_post(job_id)
+        db_post = get_post(job_id, user_id=user_id)
         if not db_post:
             return False
         job = {
             "id": db_post["id"],
+            "user_id": db_post.get("user_id", user_id or ""),
             "video_path": db_post["video_path"],
             "title": db_post["title"],
             "caption": db_post["caption"],
@@ -228,7 +243,7 @@ def reschedule_job(job_id: str, new_scheduled_time_iso: str) -> bool:
         update_post(job_id, {
             "scheduled_time": new_scheduled_time_iso,
             "status": "SCHEDULED"
-        })
+        }, user_id=user_id)
     except Exception as e:
         print(f"[Scheduler] DB reschedule error: {e}")
 

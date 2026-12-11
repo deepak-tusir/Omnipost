@@ -88,12 +88,13 @@ def calculate_schedule_times(
 def execute_bulk_scheduling(
     batch_id: str,
     global_targets: Optional[List[Dict[str, Any]]] = None,
-    global_privacy: str = "public"
+    global_privacy: str = "public",
+    user_id: Optional[str] = None
 ) -> Dict[str, Any]:
     """
-    Takes all items in a batch and registers them with the APScheduler & Database.
+    Takes all items in a batch belonging to user_id and registers them with APScheduler & Database.
     """
-    items = get_bulk_batch_items(batch_id)
+    items = get_bulk_batch_items(batch_id, user_id=user_id)
     if not items:
         raise ValueError("Batch has no items to schedule.")
 
@@ -123,14 +124,15 @@ def execute_bulk_scheduling(
                 scheduled_time_iso=target_time,
                 privacy_status=global_privacy,
                 relative_web_url=item.get("relative_video_url"),
-                platform_metadata=item.get("platform_metadata")
+                platform_metadata=item.get("platform_metadata"),
+                user_id=user_id or ""
             )
 
             update_bulk_item(item["id"], {
                 "status": "SCHEDULED",
                 "job_id": job_record["id"],
                 "scheduled_time": target_time
-            })
+            }, user_id=user_id)
             scheduled_count += 1
         except Exception as e:
             errors.append(f"Error scheduling '{item['file_name']}': {str(e)}")
@@ -138,7 +140,10 @@ def execute_bulk_scheduling(
     # Update batch status in database
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("UPDATE bulk_upload_batches SET status = 'SCHEDULED' WHERE id = ?", (batch_id,))
+        if user_id:
+            cursor.execute("UPDATE bulk_upload_batches SET status = 'SCHEDULED' WHERE id = ? AND user_id = ?", (batch_id, user_id))
+        else:
+            cursor.execute("UPDATE bulk_upload_batches SET status = 'SCHEDULED' WHERE id = ?", (batch_id,))
         conn.commit()
 
     return {

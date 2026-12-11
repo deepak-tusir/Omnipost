@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional
 
 from backend.config import BASE_DIR
+from backend.security import encrypt_secret, decrypt_secret
 
 CONFIG_DIR = BASE_DIR / "config"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -364,16 +365,44 @@ def init_db():
         """)
         cursor.execute("INSERT INTO notification_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
 
-        # Safe schema upgrades for analytics user scoping and post titles
+        # Revoked JWT Session Blocklist (enforces server-side logout invalidation)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS revoked_tokens (
+                jti TEXT PRIMARY KEY,
+                expires_at TEXT
+            )
+        """)
+
+        # Safe schema upgrades for analytics user scoping, auth revocation, and multi-tenant isolation
+        _ensure_column(cursor, "users", "token_version", "INTEGER DEFAULT 0")
         _ensure_column(cursor, "account_analytics", "user_id", "TEXT DEFAULT ''")
         _ensure_column(cursor, "post_analytics", "user_id", "TEXT DEFAULT ''")
         _ensure_column(cursor, "post_analytics", "title", "TEXT DEFAULT ''")
+        for tbl in (
+            "posts",
+            "templates",
+            "ai_generations",
+            "ai_usage_logs",
+            "bulk_upload_batches",
+            "bulk_upload_items",
+            "media_folders",
+            "media_files",
+            "notifications",
+        ):
+            _ensure_column(cursor, tbl, "user_id", "TEXT DEFAULT ''")
 
         conn.commit()
 
 
 # Initialize database upon import
 init_db()
+
+
+_ALLOWED_POST_UPDATE_KEYS = {
+    "title", "caption", "tags", "video_path", "relative_video_url",
+    "platform_metadata", "targets", "privacy", "status",
+    "scheduled_time", "published_time", "results", "errors", "logs"
+}
 
 
 def create_post(
@@ -387,7 +416,8 @@ def create_post(
     privacy: str = "public",
     status: str = "DRAFT",
     scheduled_time: Optional[str] = None,
-    job_id: Optional[str] = None
+    job_id: Optional[str] = None,
+    user_id: str = ""
 ) -> Dict[str, Any]:
     post_id = job_id or f"post_{uuid.uuid4().hex[:12]}"
     now_iso = datetime.now().isoformat()
@@ -398,8 +428,8 @@ def create_post(
             INSERT INTO posts (
                 id, title, caption, tags, video_path, relative_video_url,
                 platform_metadata, targets, privacy, status, scheduled_time,
-                results, errors, logs, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                results, errors, logs, created_at, updated_at, user_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             post_id,
             title,
@@ -416,85 +446,111 @@ def create_post(
             "{}",
             json.dumps([]),
             now_iso,
-            now_iso
+            now_iso,
+            user_id or ""
         ))
         conn.commit()
     return get_post(post_id)
 
 
-def update_post(post_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def update_post(post_id: str, updates: Dict[str, Any], user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
         fields = []
         values = []
         for key, val in updates.items():
+            if key not in _ALLOWED_POST_UPDATE_KEYS:
+                continue
             if key in ("platform_metadata", "targets", "results", "errors", "logs") and isinstance(val, (dict, list)):
                 val = json.dumps(val)
             fields.append(f"{key} = ?")
             values.append(val)
         
+        if not fields:
+            return get_post(post_id, user_id=user_id)
+
         fields.append("updated_at = ?")
         values.append(datetime.now().isoformat())
         values.append(post_id)
-        
-        query = f"UPDATE posts SET {', '.join(fields)} WHERE id = ?"
+        if user_id:
+            values.append(user_id)
+            query = f"UPDATE posts SET {', '.join(fields)} WHERE id = ? AND user_id = ?"
+        else:
+            query = f"UPDATE posts SET {', '.join(fields)} WHERE id = ?"
         cursor.execute(query, tuple(values))
         conn.commit()
-    return get_post(post_id)
+    return get_post(post_id, user_id=user_id)
 
 
-def get_post(post_id: str) -> Optional[Dict[str, Any]]:
+def get_post(post_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM posts WHERE id = ?", (post_id,))
+        if user_id:
+            cursor.execute("SELECT * FROM posts WHERE id = ? AND user_id = ?", (post_id, user_id))
+        else:
+            cursor.execute("SELECT * FROM posts WHERE id = ?", (post_id,))
         row = cursor.fetchone()
         if not row:
             return None
         return _format_post_row(row)
 
 
-def list_posts(status_filter: Optional[str] = None, limit: int = 150) -> List[Dict[str, Any]]:
+def list_posts(status_filter: Optional[str] = None, limit: int = 150, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
+        clauses = []
+        params: List[Any] = []
+        if user_id:
+            clauses.append("user_id = ?")
+            params.append(user_id)
         if status_filter and status_filter.upper() != "ALL":
-            cursor.execute("""
-                SELECT * FROM posts 
-                WHERE status = ? 
-                ORDER BY COALESCE(scheduled_time, created_at) DESC 
-                LIMIT ?
-            """, (status_filter.upper(), limit))
-        else:
-            cursor.execute("""
-                SELECT * FROM posts 
-                ORDER BY COALESCE(scheduled_time, created_at) DESC 
-                LIMIT ?
-            """, (limit,))
+            clauses.append("status = ?")
+            params.append(status_filter.upper())
+        where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.append(limit)
+        cursor.execute(f"""
+            SELECT * FROM posts
+            {where_sql}
+            ORDER BY COALESCE(scheduled_time, created_at) DESC
+            LIMIT ?
+        """, tuple(params))
         
         rows = cursor.fetchall()
         return [_format_post_row(r) for r in rows]
 
 
-def delete_post(post_id: str) -> bool:
+def delete_post(post_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+        if user_id:
+            cursor.execute("DELETE FROM posts WHERE id = ? AND user_id = ?", (post_id, user_id))
+        else:
+            cursor.execute("DELETE FROM posts WHERE id = ?", (post_id,))
         conn.commit()
         return cursor.rowcount > 0
 
 
-def get_calendar_events() -> List[Dict[str, Any]]:
+def get_calendar_events(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """
     Returns events for the visual content calendar.
     Includes both scheduled posts and published history.
     """
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT id, title, status, scheduled_time, published_time, created_at, targets, platform_metadata
-            FROM posts 
-            WHERE scheduled_time IS NOT NULL OR published_time IS NOT NULL OR status IN ('SCHEDULED', 'PUBLISHED', 'DRAFT')
-            ORDER BY COALESCE(scheduled_time, published_time, created_at) ASC
-        """)
+        if user_id:
+            cursor.execute("""
+                SELECT id, title, status, scheduled_time, published_time, created_at, targets, platform_metadata
+                FROM posts
+                WHERE user_id = ? AND (scheduled_time IS NOT NULL OR published_time IS NOT NULL OR status IN ('SCHEDULED', 'PUBLISHED', 'DRAFT'))
+                ORDER BY COALESCE(scheduled_time, published_time, created_at) ASC
+            """, (user_id,))
+        else:
+            cursor.execute("""
+                SELECT id, title, status, scheduled_time, published_time, created_at, targets, platform_metadata
+                FROM posts 
+                WHERE scheduled_time IS NOT NULL OR published_time IS NOT NULL OR status IN ('SCHEDULED', 'PUBLISHED', 'DRAFT')
+                ORDER BY COALESCE(scheduled_time, published_time, created_at) ASC
+            """)
         rows = cursor.fetchall()
         events = []
         for r in rows:
@@ -513,17 +569,20 @@ def get_calendar_events() -> List[Dict[str, Any]]:
         return events
 
 
-def reschedule_post(post_id: str, new_time_iso: str) -> Optional[Dict[str, Any]]:
+def reschedule_post(post_id: str, new_time_iso: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     return update_post(post_id, {
         "scheduled_time": new_time_iso,
         "status": "SCHEDULED"
-    })
+    }, user_id=user_id)
 
 
-def get_dashboard_stats() -> Dict[str, Any]:
+def get_dashboard_stats(user_id: Optional[str] = None) -> Dict[str, Any]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT status, COUNT(*) as count FROM posts GROUP BY status")
+        if user_id:
+            cursor.execute("SELECT status, COUNT(*) as count FROM posts WHERE user_id = ? GROUP BY status", (user_id,))
+        else:
+            cursor.execute("SELECT status, COUNT(*) as count FROM posts GROUP BY status")
         rows = cursor.fetchall()
         counts = {r["status"]: r["count"] for r in rows}
         
@@ -534,13 +593,22 @@ def get_dashboard_stats() -> Dict[str, Any]:
         drafts = counts.get("DRAFT", 0)
         
         # Upcoming 5 scheduled posts
-        cursor.execute("""
-            SELECT id, title, scheduled_time, targets 
-            FROM posts 
-            WHERE status = 'SCHEDULED' 
-            ORDER BY scheduled_time ASC 
-            LIMIT 5
-        """)
+        if user_id:
+            cursor.execute("""
+                SELECT id, title, scheduled_time, targets 
+                FROM posts 
+                WHERE user_id = ? AND status = 'SCHEDULED' 
+                ORDER BY scheduled_time ASC 
+                LIMIT 5
+            """, (user_id,))
+        else:
+            cursor.execute("""
+                SELECT id, title, scheduled_time, targets 
+                FROM posts 
+                WHERE status = 'SCHEDULED' 
+                ORDER BY scheduled_time ASC 
+                LIMIT 5
+            """)
         upcoming = []
         for r in cursor.fetchall():
             upcoming.append({
@@ -561,30 +629,36 @@ def get_dashboard_stats() -> Dict[str, Any]:
 
 
 # Templates Management
-def list_templates() -> List[Dict[str, Any]]:
+def list_templates(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM templates ORDER BY created_at DESC")
+        if user_id:
+            cursor.execute("SELECT * FROM templates WHERE user_id = ? ORDER BY created_at DESC", (user_id,))
+        else:
+            cursor.execute("SELECT * FROM templates ORDER BY created_at DESC")
         return [dict(r) for r in cursor.fetchall()]
 
 
-def create_template(name: str, title: str = "", caption: str = "", tags: str = "", platform: str = "all") -> Dict[str, Any]:
+def create_template(name: str, title: str = "", caption: str = "", tags: str = "", platform: str = "all", user_id: str = "") -> Dict[str, Any]:
     tid = f"tpl_{uuid.uuid4().hex[:8]}"
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO templates (id, name, title, caption, tags, platform, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (tid, name, title, caption, tags, platform, now_iso))
+            INSERT INTO templates (id, name, title, caption, tags, platform, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (tid, name, title, caption, tags, platform, now_iso, user_id or ""))
         conn.commit()
     return {"id": tid, "name": name, "title": title, "caption": caption, "tags": tags, "platform": platform}
 
 
-def delete_template(template_id: str) -> bool:
+def delete_template(template_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM templates WHERE id = ?", (template_id,))
+        if user_id:
+            cursor.execute("DELETE FROM templates WHERE id = ? AND user_id = ?", (template_id, user_id))
+        else:
+            cursor.execute("DELETE FROM templates WHERE id = ?", (template_id,))
         conn.commit()
         return cursor.rowcount > 0
 
@@ -625,16 +699,17 @@ def save_ai_generation(
     platform: str,
     tone: str,
     language: str,
-    results: Dict[str, Any]
+    results: Dict[str, Any],
+    user_id: str = ""
 ) -> Dict[str, Any]:
     gen_id = f"gen_{uuid.uuid4().hex[:10]}"
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO ai_generations (id, topic, platform, tone, language, results, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (gen_id, topic, platform, tone, language, json.dumps(results), now_iso))
+            INSERT INTO ai_generations (id, topic, platform, tone, language, results, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (gen_id, topic, platform, tone, language, json.dumps(results), now_iso, user_id or ""))
         conn.commit()
     return {
         "id": gen_id,
@@ -647,10 +722,13 @@ def save_ai_generation(
     }
 
 
-def list_ai_generations(limit: int = 40) -> List[Dict[str, Any]]:
+def list_ai_generations(limit: int = 40, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM ai_generations ORDER BY created_at DESC LIMIT ?", (limit,))
+        if user_id:
+            cursor.execute("SELECT * FROM ai_generations WHERE user_id = ? ORDER BY created_at DESC LIMIT ?", (user_id, limit))
+        else:
+            cursor.execute("SELECT * FROM ai_generations ORDER BY created_at DESC LIMIT ?", (limit,))
         rows = cursor.fetchall()
         out = []
         for r in rows:
@@ -663,10 +741,13 @@ def list_ai_generations(limit: int = 40) -> List[Dict[str, Any]]:
         return out
 
 
-def get_ai_generation(gen_id: str) -> Optional[Dict[str, Any]]:
+def get_ai_generation(gen_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM ai_generations WHERE id = ?", (gen_id,))
+        if user_id:
+            cursor.execute("SELECT * FROM ai_generations WHERE id = ? AND user_id = ?", (gen_id, user_id))
+        else:
+            cursor.execute("SELECT * FROM ai_generations WHERE id = ?", (gen_id,))
         row = cursor.fetchone()
         if not row:
             return None
@@ -678,37 +759,49 @@ def get_ai_generation(gen_id: str) -> Optional[Dict[str, Any]]:
         return d
 
 
-def delete_ai_generation(gen_id: str) -> bool:
+def delete_ai_generation(gen_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM ai_generations WHERE id = ?", (gen_id,))
+        if user_id:
+            cursor.execute("DELETE FROM ai_generations WHERE id = ? AND user_id = ?", (gen_id, user_id))
+        else:
+            cursor.execute("DELETE FROM ai_generations WHERE id = ?", (gen_id,))
         conn.commit()
         return cursor.rowcount > 0
 
 
-def log_ai_usage(generation_id: str, model: str, tokens_used: int = 0):
+def log_ai_usage(generation_id: str, model: str, tokens_used: int = 0, user_id: str = ""):
     log_id = f"usg_{uuid.uuid4().hex[:8]}"
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO ai_usage_logs (id, generation_id, model, tokens_used, created_at)
-            VALUES (?, ?, ?, ?, ?)
-        """, (log_id, generation_id, model, tokens_used, now_iso))
+            INSERT INTO ai_usage_logs (id, generation_id, model, tokens_used, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (log_id, generation_id, model, tokens_used, now_iso, user_id or ""))
         conn.commit()
 
 
-def get_ai_usage_stats() -> Dict[str, Any]:
+def get_ai_usage_stats(user_id: Optional[str] = None) -> Dict[str, Any]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) as total_generations FROM ai_generations")
+        if user_id:
+            cursor.execute("SELECT COUNT(*) as total_generations FROM ai_generations WHERE user_id = ?", (user_id,))
+        else:
+            cursor.execute("SELECT COUNT(*) as total_generations FROM ai_generations")
         total_gen = cursor.fetchone()["total_generations"]
 
-        cursor.execute("SELECT SUM(tokens_used) as total_tokens FROM ai_usage_logs")
+        if user_id:
+            cursor.execute("SELECT SUM(tokens_used) as total_tokens FROM ai_usage_logs WHERE user_id = ?", (user_id,))
+        else:
+            cursor.execute("SELECT SUM(tokens_used) as total_tokens FROM ai_usage_logs")
         row_tokens = cursor.fetchone()
         total_tokens = row_tokens["total_tokens"] or 0
 
-        cursor.execute("SELECT model, COUNT(*) as count FROM ai_usage_logs GROUP BY model")
+        if user_id:
+            cursor.execute("SELECT model, COUNT(*) as count FROM ai_usage_logs WHERE user_id = ? GROUP BY model", (user_id,))
+        else:
+            cursor.execute("SELECT model, COUNT(*) as count FROM ai_usage_logs GROUP BY model")
         model_counts = {r["model"]: r["count"] for r in cursor.fetchall()}
 
         return {
@@ -721,16 +814,22 @@ def get_ai_usage_stats() -> Dict[str, Any]:
 # ------------------------------------------------------------------------------
 # MODULE 02: BULK UPLOAD DATABASE FUNCTIONS
 # ------------------------------------------------------------------------------
-def create_bulk_batch(batch_name: str = "", mode: str = "queue") -> Dict[str, Any]:
+_ALLOWED_BULK_ITEM_UPDATE_KEYS = {
+    "title", "caption", "tags", "platform_metadata", "targets",
+    "scheduled_time", "status", "job_id"
+}
+
+
+def create_bulk_batch(batch_name: str = "", mode: str = "queue", user_id: str = "") -> Dict[str, Any]:
     bid = f"batch_{uuid.uuid4().hex[:10]}"
     now_iso = datetime.now().isoformat()
     name = batch_name or f"Batch {datetime.now().strftime('%d %b %H:%M')}"
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO bulk_upload_batches (id, batch_name, total_items, mode, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (bid, name, 0, mode, "DRAFT", now_iso))
+            INSERT INTO bulk_upload_batches (id, batch_name, total_items, mode, status, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (bid, name, 0, mode, "DRAFT", now_iso, user_id or ""))
         conn.commit()
     return {"id": bid, "batch_name": name, "total_items": 0, "mode": mode, "status": "DRAFT", "created_at": now_iso}
 
@@ -746,7 +845,8 @@ def add_bulk_item(
     tags: str = "",
     targets: Optional[List[Dict[str, Any]]] = None,
     scheduled_time: Optional[str] = None,
-    platform_metadata: Optional[Dict[str, Any]] = None
+    platform_metadata: Optional[Dict[str, Any]] = None,
+    user_id: str = ""
 ) -> Dict[str, Any]:
     item_id = f"bitem_{uuid.uuid4().hex[:10]}"
     now_iso = datetime.now().isoformat()
@@ -758,12 +858,12 @@ def add_bulk_item(
             INSERT INTO bulk_upload_items (
                 id, batch_id, video_path, relative_video_url, file_name, file_size,
                 title, caption, tags, platform_metadata, targets, scheduled_time,
-                status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                status, created_at, user_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             item_id, batch_id, video_path, relative_video_url, file_name, file_size,
             raw_title, caption, tags, json.dumps(platform_metadata or {}),
-            json.dumps(targets or []), scheduled_time, "PENDING", now_iso
+            json.dumps(targets or []), scheduled_time, "PENDING", now_iso, user_id or ""
         ))
         cursor.execute("UPDATE bulk_upload_batches SET total_items = total_items + 1 WHERE id = ?", (batch_id,))
         conn.commit()
@@ -783,10 +883,24 @@ def add_bulk_item(
     }
 
 
-def get_bulk_batch_items(batch_id: str) -> List[Dict[str, Any]]:
+def get_bulk_batch(batch_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM bulk_upload_items WHERE batch_id = ? ORDER BY created_at ASC", (batch_id,))
+        if user_id:
+            cursor.execute("SELECT * FROM bulk_upload_batches WHERE id = ? AND user_id = ?", (batch_id, user_id))
+        else:
+            cursor.execute("SELECT * FROM bulk_upload_batches WHERE id = ?", (batch_id,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+
+def get_bulk_batch_items(batch_id: str, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        if user_id:
+            cursor.execute("SELECT * FROM bulk_upload_items WHERE batch_id = ? AND user_id = ? ORDER BY created_at ASC", (batch_id, user_id))
+        else:
+            cursor.execute("SELECT * FROM bulk_upload_items WHERE batch_id = ? ORDER BY created_at ASC", (batch_id,))
         rows = cursor.fetchall()
         out = []
         for r in rows:
@@ -800,48 +914,72 @@ def get_bulk_batch_items(batch_id: str) -> List[Dict[str, Any]]:
         return out
 
 
-def list_bulk_batches(limit: int = 30) -> List[Dict[str, Any]]:
+def list_bulk_batches(limit: int = 30, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM bulk_upload_batches ORDER BY created_at DESC LIMIT ?", (limit,))
+        if user_id:
+            cursor.execute("SELECT * FROM bulk_upload_batches WHERE user_id = ? ORDER BY created_at DESC LIMIT ?", (user_id, limit))
+        else:
+            cursor.execute("SELECT * FROM bulk_upload_batches ORDER BY created_at DESC LIMIT ?", (limit,))
         return [dict(r) for r in cursor.fetchall()]
 
 
-def update_bulk_item(item_id: str, updates: Dict[str, Any]) -> bool:
+def update_bulk_item(item_id: str, updates: Dict[str, Any], user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
         fields = []
         values = []
         for k, v in updates.items():
+            if k not in _ALLOWED_BULK_ITEM_UPDATE_KEYS:
+                continue
             if k in ("platform_metadata", "targets") and isinstance(v, (dict, list)):
                 v = json.dumps(v)
             fields.append(f"{k} = ?")
             values.append(v)
+        if not fields:
+            return False
         values.append(item_id)
-        query = f"UPDATE bulk_upload_items SET {', '.join(fields)} WHERE id = ?"
+        if user_id:
+            values.append(user_id)
+            query = f"UPDATE bulk_upload_items SET {', '.join(fields)} WHERE id = ? AND user_id = ?"
+        else:
+            query = f"UPDATE bulk_upload_items SET {', '.join(fields)} WHERE id = ?"
         cursor.execute(query, tuple(values))
         conn.commit()
         return cursor.rowcount > 0
 
 
-def delete_bulk_item(item_id: str) -> bool:
+def delete_bulk_item(item_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT batch_id FROM bulk_upload_items WHERE id = ?", (item_id,))
+        if user_id:
+            cursor.execute("SELECT batch_id FROM bulk_upload_items WHERE id = ? AND user_id = ?", (item_id, user_id))
+        else:
+            cursor.execute("SELECT batch_id FROM bulk_upload_items WHERE id = ?", (item_id,))
         row = cursor.fetchone()
-        batch_id = row["batch_id"] if row else None
-        cursor.execute("DELETE FROM bulk_upload_items WHERE id = ?", (item_id,))
-        if batch_id:
+        if not row:
+            return False
+        batch_id = row["batch_id"]
+        if user_id:
+            cursor.execute("DELETE FROM bulk_upload_items WHERE id = ? AND user_id = ?", (item_id, user_id))
+        else:
+            cursor.execute("DELETE FROM bulk_upload_items WHERE id = ?", (item_id,))
+        deleted = cursor.rowcount > 0
+        if deleted and batch_id:
             cursor.execute("UPDATE bulk_upload_batches SET total_items = CASE WHEN total_items > 0 THEN total_items - 1 ELSE 0 END WHERE id = ?", (batch_id,))
         conn.commit()
-        return cursor.rowcount > 0
+        return deleted
 
 
-def delete_bulk_batch(batch_id: str) -> bool:
+def delete_bulk_batch(batch_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM bulk_upload_items WHERE batch_id = ?", (batch_id,))
-        cursor.execute("DELETE FROM bulk_upload_batches WHERE id = ?", (batch_id,))
+        if user_id:
+            cursor.execute("DELETE FROM bulk_upload_items WHERE batch_id = ? AND user_id = ?", (batch_id, user_id))
+            cursor.execute("DELETE FROM bulk_upload_batches WHERE id = ? AND user_id = ?", (batch_id, user_id))
+        else:
+            cursor.execute("DELETE FROM bulk_upload_items WHERE batch_id = ?", (batch_id,))
+            cursor.execute("DELETE FROM bulk_upload_batches WHERE id = ?", (batch_id,))
         conn.commit()
         return cursor.rowcount > 0
 
@@ -1199,31 +1337,38 @@ def get_analytics_snapshots(limit: int = 30) -> List[Dict[str, Any]]:
 # =============================================================================
 # MODULE 04: MEDIA LIBRARY DATABASE METHODS
 # =============================================================================
-def create_media_folder(name: str, parent_id: Optional[str] = None) -> Dict[str, Any]:
+def create_media_folder(name: str, parent_id: Optional[str] = None, user_id: str = "") -> Dict[str, Any]:
     folder_id = f"fold_{uuid.uuid4().hex[:10]}"
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO media_folders (id, name, parent_id, created_at)
-            VALUES (?, ?, ?, ?)
-        """, (folder_id, name.strip(), parent_id, now_iso))
+            INSERT INTO media_folders (id, name, parent_id, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?)
+        """, (folder_id, name.strip(), parent_id, now_iso, user_id or ""))
         conn.commit()
     return {"id": folder_id, "name": name.strip(), "parent_id": parent_id, "created_at": now_iso}
 
 
-def list_media_folders() -> List[Dict[str, Any]]:
+def list_media_folders(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM media_folders ORDER BY name ASC")
+        if user_id:
+            cursor.execute("SELECT * FROM media_folders WHERE user_id = ? ORDER BY name ASC", (user_id,))
+        else:
+            cursor.execute("SELECT * FROM media_folders ORDER BY name ASC")
         return [dict(r) for r in cursor.fetchall()]
 
 
-def delete_media_folder(folder_id: str) -> bool:
+def delete_media_folder(folder_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("UPDATE media_files SET folder_id = NULL WHERE folder_id = ?", (folder_id,))
-        cursor.execute("DELETE FROM media_folders WHERE id = ?", (folder_id,))
+        if user_id:
+            cursor.execute("UPDATE media_files SET folder_id = NULL WHERE folder_id = ? AND user_id = ?", (folder_id, user_id))
+            cursor.execute("DELETE FROM media_folders WHERE id = ? AND user_id = ?", (folder_id, user_id))
+        else:
+            cursor.execute("UPDATE media_files SET folder_id = NULL WHERE folder_id = ?", (folder_id,))
+            cursor.execute("DELETE FROM media_folders WHERE id = ?", (folder_id,))
         conn.commit()
         return cursor.rowcount > 0
 
@@ -1236,16 +1381,17 @@ def add_media_file(
     file_type: str = "video",
     file_size: int = 0,
     duration: float = 0.0,
-    thumbnail_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None,
+    user_id: str = ""
 ) -> Dict[str, Any]:
     file_id = f"mf_{uuid.uuid4().hex[:10]}"
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO media_files (id, folder_id, file_name, file_path, relative_url, file_type, file_size, duration, thumbnail_url, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (file_id, folder_id, file_name, file_path, relative_url, file_type, file_size, duration, thumbnail_url, now_iso))
+            INSERT INTO media_files (id, folder_id, file_name, file_path, relative_url, file_type, file_size, duration, thumbnail_url, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (file_id, folder_id, file_name, file_path, relative_url, file_type, file_size, duration, thumbnail_url, now_iso, user_id or ""))
         conn.commit()
     return {
         "id": file_id,
@@ -1265,12 +1411,16 @@ def list_media_files(
     folder_id: Optional[str] = None,
     file_type: Optional[str] = None,
     search: Optional[str] = None,
-    limit: int = 100
+    limit: int = 100,
+    user_id: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
         query = "SELECT * FROM media_files WHERE 1=1"
-        params = []
+        params: List[Any] = []
+        if user_id:
+            query += " AND user_id = ?"
+            params.append(user_id)
         if folder_id is not None:
             query += " AND folder_id = ?"
             params.append(folder_id)
@@ -1286,25 +1436,39 @@ def list_media_files(
         return [dict(r) for r in cursor.fetchall()]
 
 
-def get_media_stats() -> Dict[str, Any]:
+def get_media_stats(user_id: Optional[str] = None) -> Dict[str, Any]:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT 
-                COUNT(*) as total_files,
-                COALESCE(SUM(file_size), 0) as total_size_bytes,
-                COALESCE(SUM(CASE WHEN file_type = 'video' THEN 1 ELSE 0 END), 0) as video_count,
-                COALESCE(SUM(CASE WHEN file_type = 'image' THEN 1 ELSE 0 END), 0) as image_count
-            FROM media_files
-        """)
+        if user_id:
+            cursor.execute("""
+                SELECT 
+                    COUNT(*) as total_files,
+                    COALESCE(SUM(file_size), 0) as total_size_bytes,
+                    COALESCE(SUM(CASE WHEN file_type = 'video' THEN 1 ELSE 0 END), 0) as video_count,
+                    COALESCE(SUM(CASE WHEN file_type = 'image' THEN 1 ELSE 0 END), 0) as image_count
+                FROM media_files
+                WHERE user_id = ?
+            """, (user_id,))
+        else:
+            cursor.execute("""
+                SELECT 
+                    COUNT(*) as total_files,
+                    COALESCE(SUM(file_size), 0) as total_size_bytes,
+                    COALESCE(SUM(CASE WHEN file_type = 'video' THEN 1 ELSE 0 END), 0) as video_count,
+                    COALESCE(SUM(CASE WHEN file_type = 'image' THEN 1 ELSE 0 END), 0) as image_count
+                FROM media_files
+            """)
         row = dict(cursor.fetchone())
         return row
 
 
-def delete_media_file(file_id: str) -> bool:
+def delete_media_file(file_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM media_files WHERE id = ?", (file_id,))
+        if user_id:
+            cursor.execute("DELETE FROM media_files WHERE id = ? AND user_id = ?", (file_id, user_id))
+        else:
+            cursor.execute("DELETE FROM media_files WHERE id = ?", (file_id,))
         conn.commit()
         return cursor.rowcount > 0
 
@@ -1317,7 +1481,8 @@ def create_notification(
     title: str,
     message: str = "",
     link: Optional[str] = None,
-    metadata: Optional[Dict[str, Any]] = None
+    metadata: Optional[Dict[str, Any]] = None,
+    user_id: str = ""
 ) -> Dict[str, Any]:
     notif_id = f"notif_{uuid.uuid4().hex[:10]}"
     now_iso = datetime.now().isoformat()
@@ -1325,9 +1490,9 @@ def create_notification(
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO notifications (id, type, title, message, link, is_read, metadata, created_at)
-            VALUES (?, ?, ?, ?, ?, 0, ?, ?)
-        """, (notif_id, type, title, message, link, meta_json, now_iso))
+            INSERT INTO notifications (id, type, title, message, link, is_read, metadata, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
+        """, (notif_id, type, title, message, link, meta_json, now_iso, user_id or ""))
         conn.commit()
     return {
         "id": notif_id,
@@ -1341,13 +1506,19 @@ def create_notification(
     }
 
 
-def list_notifications(unread_only: bool = False, limit: int = 50) -> List[Dict[str, Any]]:
+def list_notifications(unread_only: bool = False, limit: int = 50, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
+        clauses = []
+        params: List[Any] = []
+        if user_id:
+            clauses.append("user_id = ?")
+            params.append(user_id)
         if unread_only:
-            cursor.execute("SELECT * FROM notifications WHERE is_read = 0 ORDER BY created_at DESC LIMIT ?", (limit,))
-        else:
-            cursor.execute("SELECT * FROM notifications ORDER BY created_at DESC LIMIT ?", (limit,))
+            clauses.append("is_read = 0")
+        where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.append(limit)
+        cursor.execute(f"SELECT * FROM notifications {where_sql} ORDER BY created_at DESC LIMIT ?", tuple(params))
         rows = [dict(r) for r in cursor.fetchall()]
         for r in rows:
             try:
@@ -1357,34 +1528,46 @@ def list_notifications(unread_only: bool = False, limit: int = 50) -> List[Dict[
         return rows
 
 
-def mark_notification_as_read(notif_id: str) -> bool:
+def mark_notification_as_read(notif_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ?", (notif_id,))
+        if user_id:
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?", (notif_id, user_id))
+        else:
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ?", (notif_id,))
         conn.commit()
         return cursor.rowcount > 0
 
 
-def mark_all_notifications_as_read() -> bool:
+def mark_all_notifications_as_read(user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("UPDATE notifications SET is_read = 1 WHERE is_read = 0")
+        if user_id:
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE is_read = 0 AND user_id = ?", (user_id,))
+        else:
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE is_read = 0")
         conn.commit()
         return cursor.rowcount > 0
 
 
-def delete_notification(notif_id: str) -> bool:
+def delete_notification(notif_id: str, user_id: Optional[str] = None) -> bool:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM notifications WHERE id = ?", (notif_id,))
+        if user_id:
+            cursor.execute("DELETE FROM notifications WHERE id = ? AND user_id = ?", (notif_id, user_id))
+        else:
+            cursor.execute("DELETE FROM notifications WHERE id = ?", (notif_id,))
         conn.commit()
         return cursor.rowcount > 0
 
 
-def get_unread_notifications_count() -> int:
+def get_unread_notifications_count(user_id: Optional[str] = None) -> int:
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) as unread FROM notifications WHERE is_read = 0")
+        if user_id:
+            cursor.execute("SELECT COUNT(*) as unread FROM notifications WHERE is_read = 0 AND user_id = ?", (user_id,))
+        else:
+            cursor.execute("SELECT COUNT(*) as unread FROM notifications WHERE is_read = 0")
         row = cursor.fetchone()
         return row["unread"] if row else 0
 
@@ -1493,6 +1676,77 @@ def change_user_password(user_id: str, new_password_hash: str) -> bool:
         return cursor.rowcount > 0
 
 
+def db_revoke_token(jti: str, expires_at: str = "") -> None:
+    if not jti:
+        return
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO revoked_tokens (jti, expires_at)
+            VALUES (?, ?)
+            ON CONFLICT(jti) DO NOTHING
+        """, (jti, expires_at or datetime.now().isoformat()))
+        conn.commit()
+
+
+def db_is_token_revoked(jti: Optional[str]) -> bool:
+    if not jti:
+        return False
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT jti FROM revoked_tokens WHERE jti = ?", (jti,))
+        return cursor.fetchone() is not None
+
+
+def db_increment_user_token_version(user_id: str) -> bool:
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE users SET token_version = COALESCE(token_version, 0) + 1 WHERE id = ?", (user_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def backfill_legacy_user_ownership(admin_user_id: str) -> None:
+    """Assigns any legacy unowned rows (user_id='') once to the primary admin."""
+    if not admin_user_id:
+        return
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        for tbl in (
+            "posts", "templates", "ai_generations", "ai_usage_logs",
+            "bulk_upload_batches", "bulk_upload_items",
+            "media_folders", "media_files", "notifications"
+        ):
+            try:
+                cursor.execute(f"UPDATE {tbl} SET user_id = ? WHERE user_id IS NULL OR user_id = ''", (admin_user_id,))
+            except Exception:
+                pass
+        conn.commit()
+
+
+def _encrypt_account_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
+    meta_copy = dict(metadata or {})
+    if "token_payload" in meta_copy and meta_copy["token_payload"] is not None:
+        raw_tp = json.dumps(meta_copy.pop("token_payload"))
+        meta_copy["_enc_token_payload"] = encrypt_secret(raw_tp)
+    return meta_copy
+
+
+def _decrypt_account_metadata(raw_meta: Optional[str]) -> Dict[str, Any]:
+    try:
+        meta = json.loads(raw_meta or "{}")
+    except Exception:
+        meta = {}
+    if isinstance(meta, dict) and "_enc_token_payload" in meta:
+        dec = decrypt_secret(meta.pop("_enc_token_payload"))
+        if dec:
+            try:
+                meta["token_payload"] = json.loads(dec)
+            except Exception:
+                pass
+    return meta
+
+
 # =============================================================================
 # MULTI-TENANT SOCIAL ACCOUNTS DATABASE METHODS
 # =============================================================================
@@ -1500,13 +1754,15 @@ def db_save_social_account(user_id: str, platform: str, account_data: Dict[str, 
     acc_id = str(account_data.get("id", ""))
     name = str(account_data.get("name", "Social Account"))
     access_token = account_data.get("access_token", "")
+    enc_access_token = encrypt_secret(access_token) if access_token else ""
     token_file = account_data.get("token_file", "")
     avatar = account_data.get("avatar", "")
     subscriber_count = int(account_data.get("subscriber_count", 0) or 0)
     view_count = int(account_data.get("view_count", 0) or 0)
     is_active = 1 if account_data.get("is_active", True) else 0
     now_iso = datetime.now().isoformat()
-    meta_json = json.dumps(account_data.get("metadata", {}))
+    enc_meta = _encrypt_account_metadata(account_data.get("metadata", {}))
+    meta_json = json.dumps(enc_meta)
 
     with get_connection() as conn:
         cursor = conn.cursor()
@@ -1526,7 +1782,7 @@ def db_save_social_account(user_id: str, platform: str, account_data: Dict[str, 
                 metadata = CASE WHEN excluded.metadata != '{}' THEN excluded.metadata ELSE social_accounts.metadata END,
                 updated_at = excluded.updated_at
         """, (
-            acc_id, user_id, platform, name, access_token, token_file, avatar,
+            acc_id, user_id, platform, name, enc_access_token, token_file, avatar,
             subscriber_count, view_count, is_active, meta_json, now_iso, now_iso
         ))
         conn.commit()
@@ -1562,11 +1818,9 @@ def db_get_user_social_accounts(user_id: str) -> Dict[str, List[Dict[str, Any]]]
         """, (user_id,))
         for row in cursor.fetchall():
             acc = dict(row)
+            acc["access_token"] = decrypt_secret(acc.get("access_token"))
             acc["is_active"] = bool(acc["is_active"])
-            try:
-                acc["metadata"] = json.loads(acc.get("metadata") or "{}")
-            except Exception:
-                acc["metadata"] = {}
+            acc["metadata"] = _decrypt_account_metadata(acc.get("metadata"))
             p = acc.get("platform", "").lower()
             if p in result:
                 result[p].append(acc)
@@ -1590,11 +1844,9 @@ def db_get_social_account(platform: str, account_id: str, user_id: Optional[str]
         row = cursor.fetchone()
         if row:
             acc = dict(row)
+            acc["access_token"] = decrypt_secret(acc.get("access_token"))
             acc["is_active"] = bool(acc["is_active"])
-            try:
-                acc["metadata"] = json.loads(acc.get("metadata") or "{}")
-            except Exception:
-                acc["metadata"] = {}
+            acc["metadata"] = _decrypt_account_metadata(acc.get("metadata"))
             return acc
         return None
 
@@ -1623,6 +1875,7 @@ def db_count_social_accounts(user_id: Optional[str] = None) -> int:
 
 def db_save_user_meta_token(user_id: str, access_token: str) -> None:
     now_iso = datetime.now().isoformat()
+    enc_token = encrypt_secret(access_token) if access_token else ""
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
@@ -1631,7 +1884,7 @@ def db_save_user_meta_token(user_id: str, access_token: str) -> None:
             ON CONFLICT(user_id) DO UPDATE SET
                 access_token = excluded.access_token,
                 updated_at = excluded.updated_at
-        """, (user_id, access_token, now_iso))
+        """, (user_id, enc_token, now_iso))
         conn.commit()
 
 
@@ -1640,7 +1893,9 @@ def db_get_user_meta_token(user_id: str) -> Optional[str]:
         cursor = conn.cursor()
         cursor.execute("SELECT access_token FROM user_meta_tokens WHERE user_id = ?", (user_id,))
         row = cursor.fetchone()
-        return row["access_token"] if row else None
+        if not row or not row["access_token"]:
+            return None
+        return decrypt_secret(row["access_token"]) or None
 
 
 

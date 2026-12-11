@@ -4,9 +4,9 @@ Provides secure bcrypt password hashing, JWT session management,
 and multi-user authentication for production deployment.
 """
 import os
+import uuid
 import secrets
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Optional, Dict, Any, Tuple
 
 import bcrypt
@@ -14,7 +14,7 @@ import jwt
 from starlette.requests import Request
 from starlette.responses import Response
 
-from backend.config import BASE_DIR
+from backend.security import get_master_secret
 from backend.database import (
     create_user,
     get_user_by_email,
@@ -22,44 +22,17 @@ from backend.database import (
     update_user_last_login,
     count_users,
     list_users,
-    change_user_password
+    change_user_password,
+    db_revoke_token,
+    db_is_token_revoked,
+    db_increment_user_token_version
 )
 
-CONFIG_DIR = BASE_DIR / "config"
-CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-JWT_SECRET_FILE = CONFIG_DIR / "jwt_secret.key"
-
 COOKIE_NAME = "omnipost_session"
-DEFAULT_EXPIRY_DAYS = 30
+DEFAULT_EXPIRY_DAYS = 14
 JWT_ALGORITHM = "HS256"
 
-
-def get_jwt_secret() -> str:
-    """Retrieves or auto-generates a persistent cryptographically strong JWT secret."""
-    env_secret = os.getenv("JWT_SECRET_KEY")
-    if env_secret and len(env_secret.strip()) >= 16:
-        return env_secret.strip()
-
-    if JWT_SECRET_FILE.exists():
-        try:
-            with open(JWT_SECRET_FILE, "r", encoding="utf-8") as f:
-                saved = f.read().strip()
-                if saved:
-                    return saved
-        except Exception:
-            pass
-
-    # Generate persistent random secret
-    new_secret = secrets.token_hex(32)
-    try:
-        with open(JWT_SECRET_FILE, "w", encoding="utf-8") as f:
-            f.write(new_secret)
-    except Exception:
-        pass
-    return new_secret
-
-
-JWT_SECRET = get_jwt_secret()
+JWT_SECRET = get_master_secret()
 
 
 # =============================================================================
@@ -89,13 +62,15 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # JWT TOKEN HANDLING
 # =============================================================================
 def create_access_token(user_data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
-    """Generates a signed JWT token containing user identity and role."""
+    """Generates a signed JWT token containing user identity, role, and revocation metadata."""
     expire = datetime.now(timezone.utc) + (expires_delta or timedelta(days=DEFAULT_EXPIRY_DAYS))
     payload = {
         "sub": user_data["id"],
         "email": user_data["email"],
         "name": user_data.get("name", ""),
-        "role": user_data.get("role", "admin"),
+        "role": user_data.get("role", "user"),
+        "jti": uuid.uuid4().hex,
+        "tv": int(user_data.get("token_version", 0) or 0),
         "exp": expire,
         "iat": datetime.now(timezone.utc)
     }
@@ -103,12 +78,39 @@ def create_access_token(user_data: Dict[str, Any], expires_delta: Optional[timed
 
 
 def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
-    """Decodes and validates a signed JWT token."""
+    """Decodes, validates signature/expiry, and checks server-side revocation blocklist."""
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        jti = payload.get("jti")
+        if jti and db_is_token_revoked(jti):
+            return None
         return payload
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return None
+
+
+def extract_token_from_request(request: Request) -> Optional[str]:
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+    return token or None
+
+
+def revoke_request_token(request: Request) -> None:
+    """Adds the active request JWT (if any) to the server-side revocation blocklist."""
+    token = extract_token_from_request(request)
+    if not token:
+        return
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        jti = payload.get("jti")
+        exp = payload.get("exp")
+        if jti:
+            db_revoke_token(jti, str(exp or ""))
+    except Exception:
+        pass
 
 
 # =============================================================================
@@ -158,8 +160,8 @@ class AuthManager:
         if not email or "@" not in email or "." not in email:
             return False, "Please enter a valid email address.", None
 
-        if not password or len(password) < 6:
-            return False, "Password must be at least 6 characters long.", None
+        if not password or len(password) < 8:
+            return False, "Password must be at least 8 characters long.", None
 
         existing = get_user_by_email(email)
         if existing:
@@ -202,11 +204,7 @@ class AuthManager:
         1. HTTPOnly session cookie 'omnipost_session'
         2. Authorization header 'Bearer <token>'
         """
-        token = request.cookies.get(COOKIE_NAME)
-        if not token:
-            auth_header = request.headers.get("Authorization", "")
-            if auth_header.startswith("Bearer "):
-                token = auth_header[7:].strip()
+        token = extract_token_from_request(request)
 
         if not token:
             return None
@@ -217,6 +215,9 @@ class AuthManager:
 
         user = get_user_by_id(payload["sub"])
         if not user:
+            return None
+
+        if int(payload.get("tv", 0) or 0) != int(user.get("token_version", 0) or 0):
             return None
 
         safe_user = {k: v for k, v in user.items() if k != "password_hash"}
