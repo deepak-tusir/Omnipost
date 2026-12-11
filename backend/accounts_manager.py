@@ -219,41 +219,144 @@ class AccountsManager:
         pages_found = data.get("data", [])
         synced_fb = 0
         synced_ig = 0
+        discovered_fb_ids = set()
+        discovered_ig_ids = set()
 
-        for page in pages_found:
-            page_id = str(page.get("id"))
-            page_name = page.get("name")
-            page_token = page.get("access_token")
+        def _save_page_and_linked_ig(page_obj: Dict[str, Any], fallback_token: Optional[str] = None):
+            nonlocal synced_fb, synced_ig
+            p_id = str(page_obj.get("id") or "")
+            if not p_id:
+                return
+            p_name = page_obj.get("name") or f"Page {p_id}"
+            p_token = page_obj.get("access_token") or fallback_token
+            if not p_token:
+                return
 
-            # Update or Add Facebook Page for this user
-            fb_account_data = {
-                "id": page_id,
-                "name": page_name,
-                "access_token": page_token,
-                "is_active": True
-            }
-            db_save_social_account(user_id=effective_user_id, platform="facebook", account_data=fb_account_data)
-            synced_fb += 1
+            if p_id not in discovered_fb_ids:
+                db_save_social_account(
+                    user_id=effective_user_id,
+                    platform="facebook",
+                    account_data={
+                        "id": p_id,
+                        "name": p_name,
+                        "access_token": p_token,
+                        "is_active": True
+                    }
+                )
+                discovered_fb_ids.add(p_id)
+                synced_fb += 1
 
-            # Check for linked Instagram Account (either business or connected field)
-            ig_data = page.get("instagram_business_account") or page.get("connected_instagram_account")
-            if ig_data:
+            ig_data = page_obj.get("instagram_business_account") or page_obj.get("connected_instagram_account")
+            if ig_data and ig_data.get("id"):
                 ig_id = str(ig_data.get("id"))
                 ig_username = ig_data.get("username") or f"ig_{ig_id}"
-                ig_account_data = {
-                    "id": ig_id,
-                    "name": f"@{ig_username}",
-                    "access_token": page_token,
-                    "is_active": True
-                }
-                db_save_social_account(user_id=effective_user_id, platform="instagram", account_data=ig_account_data)
-                synced_ig += 1
+                if ig_id not in discovered_ig_ids:
+                    db_save_social_account(
+                        user_id=effective_user_id,
+                        platform="instagram",
+                        account_data={
+                            "id": ig_id,
+                            "name": f"@{ig_username}",
+                            "access_token": p_token,
+                            "is_active": True
+                        }
+                    )
+                    discovered_ig_ids.add(ig_id)
+                    synced_ig += 1
+
+        for page in pages_found:
+            _save_page_and_linked_ig(page)
+
+        # 2. Inspect granted permissions & granular_scopes (discovers Business Portfolio Pages & IG IDs)
+        granted_perms = set()
+        extra_page_ids = set()
+        extra_ig_ids = set()
+        try:
+            perm_res = requests.get(f"{META_BASE_URL}/me/permissions", params={"access_token": token}, timeout=10)
+            if perm_res.ok:
+                for p_entry in perm_res.json().get("data", []):
+                    if p_entry.get("status") == "granted" and p_entry.get("permission"):
+                        granted_perms.add(p_entry["permission"])
+        except Exception:
+            pass
+
+        app_id = os.getenv("META_APP_ID") or META_APP_ID
+        app_secret = os.getenv("META_APP_SECRET") or META_APP_SECRET
+        if app_id and app_secret:
+            try:
+                dbg_res = requests.get(
+                    f"{META_BASE_URL}/debug_token",
+                    params={"input_token": token, "access_token": f"{app_id}|{app_secret}"},
+                    timeout=10
+                )
+                if dbg_res.ok:
+                    dbg_data = dbg_res.json().get("data", {})
+                    for gs in dbg_data.get("granular_scopes", []):
+                        sc = gs.get("scope", "")
+                        t_ids = gs.get("target_ids") or []
+                        if sc in ("pages_show_list", "pages_manage_posts", "pages_read_engagement"):
+                            extra_page_ids.update(str(tid) for tid in t_ids if tid)
+                        elif sc in ("instagram_basic", "instagram_content_publish"):
+                            extra_ig_ids.update(str(tid) for tid in t_ids if tid)
+            except Exception:
+                pass
+
+        # Also check existing Facebook pages in DB (like manually added Business Portfolio pages)
+        existing_accs = self.load_accounts(user_id=effective_user_id)
+        for ex_fb in existing_accs.get("facebook", []):
+            if ex_fb.get("id"):
+                extra_page_ids.add(str(ex_fb["id"]))
+
+        for ep_id in sorted(extra_page_ids - discovered_fb_ids):
+            try:
+                p_res = requests.get(
+                    f"{META_BASE_URL}/{ep_id}",
+                    params={
+                        "fields": "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
+                        "access_token": token
+                    },
+                    timeout=10
+                )
+                if p_res.ok:
+                    p_json = p_res.json()
+                    if "error" not in p_json and p_json.get("access_token"):
+                        _save_page_and_linked_ig(p_json)
+            except Exception:
+                pass
+
+        # Finally, resolve any direct IG IDs returned in granular_scopes
+        for eig_id in sorted(extra_ig_ids - discovered_ig_ids):
+            try:
+                ig_res = requests.get(
+                    f"{META_BASE_URL}/{eig_id}",
+                    params={"fields": "id,username", "access_token": token},
+                    timeout=10
+                )
+                if ig_res.ok:
+                    ig_json = ig_res.json()
+                    if "error" not in ig_json and ig_json.get("id"):
+                        ig_uname = ig_json.get("username") or f"ig_{eig_id}"
+                        db_save_social_account(
+                            user_id=effective_user_id,
+                            platform="instagram",
+                            account_data={
+                                "id": str(ig_json["id"]),
+                                "name": f"@{ig_uname}",
+                                "access_token": token,
+                                "is_active": True
+                            }
+                        )
+                        discovered_ig_ids.add(str(ig_json["id"]))
+                        synced_ig += 1
+            except Exception:
+                pass
 
         updated_accounts = self.load_accounts(user_id=effective_user_id)
         return {
             "success": True,
             "synced_facebook_pages": synced_fb,
             "synced_instagram_accounts": synced_ig,
+            "granted_permissions": sorted(granted_perms),
             "accounts": updated_accounts
         }
 

@@ -1312,15 +1312,24 @@ async def api_auth_meta_callback(
 
         # Target specific success redirect based on state
         state_str = str(state or "")
+        granted_perms = res.get("granted_permissions", [])
         if "meta_ig" in state_str:
             target_platform = "instagram"
             notif_title = f"Connected Instagram: {ig_c} profile(s) synced"
             if ig_c == 0:
-                msg = (
-                    f"Facebook Pages synced ({fb_c}), but 0 linked Instagram profiles were returned. "
-                    "Fix: Either add INSTAGRAM_APP_ID & INSTAGRAM_APP_SECRET in Render Environment (from Meta Console -> Use cases -> Manage messaging & content on Instagram), "
-                    "OR ensure your IG Creator/Business account is linked to your FB Page and 'instagram_basic' is enabled in 'Manage everything on your Page'."
-                )
+                if granted_perms and "instagram_basic" not in granted_perms:
+                    msg = (
+                        f"Facebook Pages synced ({fb_c}), but Meta did NOT grant 'instagram_basic' permission "
+                        f"(Granted: {', '.join(granted_perms)}). "
+                        "Fix: Create a Configuration in Meta Console -> Facebook Login for Business -> Configurations "
+                        "(select User access token + tick instagram_basic & instagram_content_publish) and save its ID as META_IG_CONFIG_ID in Render Environment."
+                    )
+                else:
+                    msg = (
+                        f"Facebook Pages synced ({fb_c}), but 0 linked Instagram profiles were returned. "
+                        "Make sure you selected both your Instagram account and linked Facebook Page in the Meta popup, "
+                        "or set META_IG_CONFIG_ID in Render Environment."
+                    )
                 return RedirectResponse(url=f"/?oauth_error={urllib.parse.quote(msg)}#accounts", status_code=303)
         elif "meta_fb" in state_str:
             target_platform = "facebook"

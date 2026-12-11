@@ -335,6 +335,7 @@ class OAuthManager:
             "platform": "meta",
             "facebook_pages_count": sync_result.get("synced_facebook_pages", 0),
             "instagram_accounts_count": sync_result.get("synced_instagram_accounts", 0),
+            "granted_permissions": sync_result.get("granted_permissions", []),
             "accounts": sync_result.get("accounts", {})
         }
 
