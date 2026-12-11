@@ -132,6 +132,10 @@ PUBLIC_EXACT_PATHS = {
     "/api/auth/meta/callback",
     "/api/auth/instagram/callback",
     "/api/webhooks/meta",
+    "/privacy",
+    "/privacy-policy",
+    "/terms",
+    "/data-deletion",
     "/favicon.ico"
 }
 PUBLIC_PREFIXES = ("/static",)
@@ -177,6 +181,35 @@ async def auth_session_middleware(request: Request, call_next):
 # =============================================================================
 # AUTHENTICATION & USER MANAGEMENT VIEWS & APIs
 # =============================================================================
+def _render_legal_page(request: Request, section: str, page_title: str):
+    contact_email = (os.getenv("CONTACT_EMAIL") or os.getenv("ADMIN_EMAIL") or "deepaksame41@gmail.com").strip()
+    return templates.TemplateResponse(
+        request=request,
+        name="legal.html",
+        context={
+            "section": section,
+            "page_title": page_title,
+            "contact_email": contact_email,
+        },
+    )
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+@app.get("/privacy-policy", response_class=HTMLResponse)
+async def privacy_policy_page(request: Request):
+    return _render_legal_page(request, "privacy", "Privacy Policy")
+
+
+@app.get("/terms", response_class=HTMLResponse)
+async def terms_of_service_page(request: Request):
+    return _render_legal_page(request, "terms", "Terms of Service")
+
+
+@app.get("/data-deletion", response_class=HTMLResponse)
+async def data_deletion_page(request: Request):
+    return _render_legal_page(request, "data_deletion", "User Data Deletion Instructions")
+
+
 @app.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     user = auth_manager.get_current_user(request)

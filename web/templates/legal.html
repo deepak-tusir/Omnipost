@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ page_title }} – OmniPost</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9' },
+                        darkbg: '#0B0F19',
+                        cardbg: '#111827',
+                        borderbg: '#1F2937'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-darkbg text-gray-200 min-h-screen antialiased font-sans selection:bg-purple-600 selection:text-white">
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute -top-32 -left-32 w-80 h-80 bg-purple-600/10 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-32 -right-32 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-10">
+        <header class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-gray-800">
+            <a href="/" class="flex items-center gap-3 text-white font-bold text-xl tracking-tight">
+                <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white text-base">O</span>
+                <span>OmniPost</span>
+            </a>
+            <nav class="flex flex-wrap items-center gap-2 text-sm">
+                <a href="/privacy" class="px-3 py-1.5 rounded-lg transition {{ 'bg-purple-600/20 text-purple-300 border border-purple-500/40' if section == 'privacy' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Privacy Policy</a>
+                <a href="/terms" class="px-3 py-1.5 rounded-lg transition {{ 'bg-purple-600/20 text-purple-300 border border-purple-500/40' if section == 'terms' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Terms of Service</a>
+                <a href="/data-deletion" class="px-3 py-1.5 rounded-lg transition {{ 'bg-purple-600/20 text-purple-300 border border-purple-500/40' if section == 'data_deletion' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Data Deletion</a>
+                <a href="/login" class="ml-2 px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 transition">Sign In</a>
+            </nav>
+        </header>
+
+        <main class="bg-cardbg/90 border border-borderbg rounded-2xl p-6 sm:p-10 shadow-2xl space-y-6 leading-relaxed text-sm sm:text-base text-gray-300">
+            {% if section == 'privacy' %}
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">Privacy Policy</h1>
+                <p class="text-xs text-gray-400">Last updated: December 11, 2026 &bull; Service: OmniPost (https://omnipost.deepaktusir.in)</p>
+            </div>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">1. Overview</h2>
+                <p>OmniPost is a multi-platform social media management and scheduling studio that lets authorized users connect their YouTube channels, Facebook Pages, and Instagram Professional (Business or Creator) accounts to publish, schedule, and review content analytics from one dashboard.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">2. Information We Collect</h2>
+                <ul class="list-disc pl-5 space-y-1.5">
+                    <li><strong>Account Information:</strong> Your name, email address, and securely hashed password (never stored in plain text) used to sign in to your OmniPost workspace.</li>
+                    <li><strong>Connected Social Profile Data (via OAuth 2.0):</strong> When you authorize Meta (Facebook / Instagram) or Google (YouTube), we receive official OAuth access/refresh tokens and basic profile metadata such as your Page ID, Page name, Instagram handle and ID, YouTube channel title and ID, profile picture URL, follower/subscriber counts, and post engagement insights.</li>
+                    <li><strong>Content You Upload or Schedule:</strong> Videos, captions, titles, and publish timestamps you submit solely so OmniPost can publish or schedule them on the destinations you select.</li>
+                    <li><strong>Zero Social Passwords:</strong> OmniPost never sees, collects, or stores your Facebook, Instagram, or Google account passwords.</li>
+                </ul>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">3. How We Use Your Data</h2>
+                <ul class="list-disc pl-5 space-y-1.5">
+                    <li>To authenticate your OmniPost account and keep your connected channels isolated strictly per user account.</li>
+                    <li>To publish and schedule Reels, Shorts, videos, and posts exclusively when triggered or scheduled by you.</li>
+                    <li>To display channel follower counts and video/post engagement metrics in your OmniPost Analytics view.</li>
+                </ul>
+                <p>We do <strong>not</strong> sell, rent, or transfer your personal data or social media tokens to third parties, data brokers, or advertisers, nor use platform data to train generalized AI/ML models.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">4. Meta Platform &amp; Google API Compliance</h2>
+                <p>OmniPost's use of Meta Graph API data complies with the Meta Platform Terms and Developer Policies. OmniPost's use and transfer of information received from Google APIs adheres to the <em>Google API Services User Data Policy</em>, including the Limited Use requirements.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">5. Data Security &amp; Retention</h2>
+                <p>Sessions use HTTP-only signed JWT cookies, passwords are protected with bcrypt hashing, and OAuth tokens are stored per user solely while your account remains connected. You can remove any connected account inside OmniPost or request full deletion at any time.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">6. Revoking Access &amp; Data Deletion</h2>
+                <p>You may disconnect any channel inside OmniPost's <strong>Accounts</strong> panel, revoke app permissions directly from your Meta/Facebook/Instagram <em>Apps and Websites</em> settings or Google Account Security settings, or follow our <a href="/data-deletion" class="text-purple-400 underline hover:text-purple-300">User Data Deletion Instructions</a>.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">7. Contact</h2>
+                <p>For privacy questions or data deletion requests, contact: <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a></p>
+            </section>
+
+            {% elif section == 'terms' %}
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">Terms of Service</h1>
+                <p class="text-xs text-gray-400">Last updated: December 11, 2026 &bull; Service: OmniPost</p>
+            </div>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">1. Acceptance of Terms</h2>
+                <p>By accessing or using OmniPost (<code>https://omnipost.deepaktusir.in</code>), you agree to these Terms of Service and to abide by all applicable platform rules, including Meta Platform Terms, Instagram Community Guidelines, and YouTube Terms of Service.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">2. Authorized Use &amp; Content Responsibility</h2>
+                <p>You may only connect social accounts and publish media that you own or are explicitly authorized to manage. You retain full ownership and responsibility for all videos, captions, and media published through OmniPost.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">3. Service Availability</h2>
+                <p>OmniPost relies on official third-party APIs (Meta Graph API and Google YouTube Data API). Feature availability may change according to third-party API limits, token expiration, or platform policy updates.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">4. Termination &amp; Contact</h2>
+                <p>You may stop using OmniPost and revoke all OAuth access at any time. Questions: <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a></p>
+            </section>
+
+            {% else %}
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">User Data Deletion Instructions</h1>
+                <p class="text-xs text-gray-400">Meta &amp; Google Account Data Removal Guide &bull; OmniPost</p>
+            </div>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-semibold text-white">How to Remove Your Data from OmniPost</h2>
+                <ol class="list-decimal pl-5 space-y-2">
+                    <li><strong>Inside OmniPost:</strong> Sign in to your dashboard, open the <strong>Accounts &amp; Connections</strong> tab, and click <strong>Disconnect / Remove</strong> on any connected YouTube channel, Facebook Page, or Instagram profile. This deletes its stored access token and profile record from our database.</li>
+                    <li><strong>From Meta (Facebook / Instagram):</strong> Go to your Facebook Account Settings &rarr; <em>Security and Login</em> &rarr; <em>Business Integrations</em> (or <em>Apps and Websites</em>), select <strong>OmniPost</strong>, and click <strong>Remove</strong>.</li>
+                    <li><strong>Complete Account &amp; Data Deletion Request:</strong> Email <a href="mailto:{{ contact_email }}?subject=OmniPost%20Data%20Deletion%20Request" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a> from your registered email address with the subject <code>OmniPost Data Deletion Request</code>. We will permanently delete your user record, connected tokens, analytics snapshots, and uploaded media within 7 days.</li>
+                </ol>
+            </section>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>
