@@ -255,14 +255,15 @@ class OAuthManager:
         if active_config_id:
             params = {
                 "client_id": app_id,
-                "redirect_uri": redirect_uri,
                 "config_id": active_config_id,
+                "display": "popup",
+                "override_default_response_type": "true",
+                "redirect_uri": redirect_uri,
                 "response_type": "code",
-                "state": state
+                "state": state,
+                "prompt": "login",
             }
-            if os.getenv("META_OVERRIDE_DEFAULT_RESPONSE_TYPE", "").strip().lower() == "true":
-                params["override_default_response_type"] = "true"
-            return f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urllib.parse.urlencode(params)}"
+            return f"https://www.facebook.com/dialog/oauth?{urllib.parse.urlencode(params)}"
 
         # Optional custom scope overrides via env vars
         custom_ig_scopes = (os.getenv("META_IG_SCOPES") or "").strip()
@@ -319,6 +320,10 @@ class OAuthManager:
         }
         res = requests.get(token_url, params=params, timeout=15)
         data = res.json()
+        if (not res.ok or "error" in data) and "redirect_uri" in str(data.get("error", "")):
+            fallback_params = {k: v for k, v in params.items() if k != "redirect_uri"}
+            res = requests.get(token_url, params=fallback_params, timeout=15)
+            data = res.json()
         if not res.ok or "error" in data:
             err_msg = data.get("error", {}).get("message") if isinstance(data.get("error"), dict) else str(data.get("error"))
             raise RuntimeError(f"Meta Token Exchange Error: {err_msg}")
