@@ -256,11 +256,12 @@ class OAuthManager:
             params = {
                 "client_id": app_id,
                 "redirect_uri": redirect_uri,
-                "response_type": "code",
                 "config_id": active_config_id,
-                "override_default_response_type": "true",
+                "response_type": "code",
                 "state": state
             }
+            if os.getenv("META_OVERRIDE_DEFAULT_RESPONSE_TYPE", "").strip().lower() == "true":
+                params["override_default_response_type"] = "true"
             return f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urllib.parse.urlencode(params)}"
 
         # Optional custom scope overrides via env vars

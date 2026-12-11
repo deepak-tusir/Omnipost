@@ -23,7 +23,7 @@ YOUTUBE_DEFAULT_PRIVACY: str = os.getenv("YOUTUBE_DEFAULT_PRIVACY", "public").lo
 YOUTUBE_CATEGORY_ID: str = os.getenv("YOUTUBE_CATEGORY_ID", "28")
 
 # Meta Graph API Config
-META_GRAPH_API_VERSION: str = os.getenv("META_GRAPH_API_VERSION", "v19.0")
+META_GRAPH_API_VERSION: str = os.getenv("META_GRAPH_API_VERSION", "v21.0")
 META_BASE_URL: str = f"https://graph.facebook.com/{META_GRAPH_API_VERSION}"
 
 META_APP_ID: str = os.getenv("META_APP_ID", "")
