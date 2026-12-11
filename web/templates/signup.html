@@ -127,7 +127,7 @@
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                             <i data-lucide="lock" class="w-4 h-4"></i>
                         </div>
-                        <input type="password" id="password" required minlength="6" placeholder="At least 6 characters"
+                        <input type="password" id="password" required minlength="8" placeholder="At least 8 characters"
                                class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
                         <button type="button" onclick="togglePasswordVisibility('password', 'toggleEye1')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-200 transition">
                             <i id="toggleEye1" data-lucide="eye" class="w-4 h-4"></i>
@@ -142,7 +142,7 @@
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                             <i data-lucide="shield-check" class="w-4 h-4"></i>
                         </div>
-                        <input type="password" id="confirmPassword" required minlength="6" placeholder="Repeat your password"
+                        <input type="password" id="confirmPassword" required minlength="8" placeholder="Repeat your password"
                                class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
                         <button type="button" onclick="togglePasswordVisibility('confirmPassword', 'toggleEye2')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-200 transition">
                             <i id="toggleEye2" data-lucide="eye" class="w-4 h-4"></i>
@@ -152,7 +152,7 @@
 
                 <!-- Terms & Privacy disclaimer -->
                 <p class="text-[11px] text-gray-400 pt-1">
-                    By registering, you agree to our Terms of Service and secure account policies.
+                    By registering, you agree to our <a href="/terms" class="text-purple-400 underline hover:text-purple-300">Terms of Service</a> and <a href="/privacy" class="text-purple-400 underline hover:text-purple-300">Privacy Policy</a>.
                 </p>
 
                 <!-- Submit Button -->
@@ -222,8 +222,8 @@
                 return;
             }
 
-            if (password.length < 6) {
-                errorMessage.textContent = 'Password must be at least 6 characters long.';
+            if (password.length < 8) {
+                errorMessage.textContent = 'Password must be at least 8 characters long.';
                 errorBox.classList.remove('hidden');
                 return;
             }

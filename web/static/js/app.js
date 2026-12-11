@@ -1567,8 +1567,10 @@ function initSettingsListeners() {
 }
 
 async function loadSettings() {
+    if (!document.getElementById('viewSettings')) return;
     try {
         const res = await fetch('/api/settings');
+        if (!res.ok) return;
         const s = await res.json();
 
         const appId = document.getElementById('mainMetaAppIdInput');
@@ -1576,10 +1578,10 @@ async function loadSettings() {
         const handle = document.getElementById('mainPrefCreatorHandle');
         const baseUrl = document.getElementById('mainPrefPublicBaseUrl');
 
-        if (appId) appId.value = s.META_APP_ID || '';
-        if (hint) hint.textContent = s.META_USER_ACCESS_TOKEN ? `Current: ${s.META_USER_ACCESS_TOKEN.slice(0, 14)}...` : 'No token set';
-        if (handle) handle.value = s.CREATOR_HANDLE || '';
-        if (baseUrl) baseUrl.value = s.PUBLIC_BASE_URL || '';
+        if (appId) appId.value = s.meta_app_id || '';
+        if (hint) hint.textContent = s.has_meta_token ? `Current: ${s.meta_token_masked || 'Configured'}` : 'No token set';
+        if (handle) handle.value = s.creator_handle || '';
+        if (baseUrl) baseUrl.value = s.public_base_url || '';
     } catch (e) {
         console.error('Failed to load settings:', e);
     }
@@ -1994,9 +1996,11 @@ async function submitQuickAiGenerate() {
 // Update loadSettings to reflect Gemini key status
 const originalLoadSettings = loadSettings;
 loadSettings = async function() {
+    if (!document.getElementById('viewSettings')) return;
     await originalLoadSettings();
     try {
         const res = await fetch('/api/settings');
+        if (!res.ok) return;
         const s = await res.json();
         const geminiHint = document.getElementById('mainGeminiKeyHint');
         const openaiHint = document.getElementById('mainOpenAiKeyHint');

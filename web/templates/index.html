@@ -126,10 +126,12 @@
                     <span>Social Accounts</span>
                 </button>
 
+                {% if current_user and current_user.role == 'admin' %}
                 <button type="button" onclick="switchView('settings')" id="nav-settings" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition">
                     <i data-lucide="settings" class="w-4 h-4 text-gray-400"></i>
                     <span>Settings & Keys</span>
                 </button>
+                {% endif %}
             </nav>
         </div>
 
@@ -1707,8 +1709,9 @@
             </div>
 
             <!-- ================================================================= -->
-            <!-- VIEW 8: SETTINGS & KEYS -->
+            <!-- VIEW 8: SETTINGS & KEYS (ADMIN ONLY) -->
             <!-- ================================================================= -->
+            {% if current_user and current_user.role == 'admin' %}
             <div id="viewSettings" class="hidden space-y-6">
                 <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-6">
                     <div class="border-b border-gray-800 pb-4">
@@ -1733,13 +1736,13 @@
                                 Meta User Access Token
                             </label>
                             <textarea id="mainMetaUserTokenInput" rows="2" placeholder="Paste your Access Token (EAA...)" class="w-full bg-black/60 border border-gray-700 rounded-lg p-2.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500"></textarea>
-                            <span id="mainMetaTokenHint" class="text-[10px] text-gray-500 font-mono mt-0.5 block">Current: EAAQ0bUW...</span>
+                            <span id="mainMetaTokenHint" class="text-[10px] text-gray-500 font-mono mt-0.5 block">No token loaded</span>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label for="mainMetaAppIdInput" class="block text-[11px] font-medium text-gray-400 mb-0.5">Meta App ID</label>
-                                <input type="text" id="mainMetaAppIdInput" placeholder="1183543830770876" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
+                                <input type="text" id="mainMetaAppIdInput" placeholder="Enter Meta App ID" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
                             </div>
                             <div>
                                 <label for="mainMetaAppSecretInput" class="block text-[11px] font-medium text-gray-400 mb-0.5">Meta App Secret (Enables Permanent Token)</label>
@@ -1833,6 +1836,7 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
 
         </main>
     </div>

@@ -414,9 +414,9 @@ async def index_view(request: Request):
         )
     user_id = current_user["id"]
     platform_info = get_platform_statuses()
-    all_accounts = accounts_mgr.load_accounts(user_id=user_id)
-    scheduled_jobs = list_scheduled_jobs()
-    stats = get_dashboard_stats()
+    all_accounts = sanitize_accounts_map(accounts_mgr.load_accounts(user_id=user_id))
+    scheduled_jobs = list_scheduled_jobs(user_id=user_id)
+    stats = get_dashboard_stats(user_id=user_id)
     queue_settings = get_queue_settings()
     return templates.TemplateResponse(
         request=request,
