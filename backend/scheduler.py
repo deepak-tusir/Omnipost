@@ -12,7 +12,14 @@ from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
 from backend.config import BASE_DIR, UPLOAD_DIR
-from backend.database import create_post, update_post, delete_post, list_posts, get_post
+from backend.database import (
+    create_post,
+    update_post,
+    delete_post,
+    list_posts,
+    get_post,
+    get_protected_media_paths,
+)
 from backend.r2_storage import r2_storage
 
 CONFIG_DIR = BASE_DIR / "config"
@@ -21,12 +28,16 @@ SCHEDULE_FILE = CONFIG_DIR / "scheduled_jobs.json"
 
 DEFAULT_TIMEZONE = (os.getenv("APP_TIMEZONE") or "Asia/Kolkata").strip()
 OVERDUE_GRACE_SECONDS = 12 * 3600
+PUBLISHED_MEDIA_RETENTION_HOURS = max(1, int(os.getenv("PUBLISHED_MEDIA_RETENTION_HOURS", "24")))
 _SWEEPER_JOB_ID = "__due_job_sweeper__"
 _SWEEP_THROTTLE_SECONDS = 45.0
+_MEDIA_CLEANUP_INTERVAL_SECONDS = 900.0
 
 _scheduler: Optional[BackgroundScheduler] = None
 _jobs_lock = threading.RLock()
+_cleanup_lock = threading.Lock()
 _last_sweep_ts: float = 0.0
+_last_media_cleanup_ts: float = 0.0
 
 
 def get_timezone(tz_name: Optional[str] = None) -> tzinfo:
@@ -439,7 +450,102 @@ def run_due_scheduled_jobs() -> int:
 
     for jid in to_dispatch:
         _dispatch_job_async(jid)
+
+    if (now_ts - _last_media_cleanup_ts) >= _MEDIA_CLEANUP_INTERVAL_SECONDS:
+        _trigger_media_cleanup_async()
+
     return len(to_dispatch)
+
+
+def _trigger_media_cleanup_async():
+    threading.Thread(
+        target=cleanup_expired_published_media,
+        name="media-retention-cleanup",
+        daemon=True
+    ).start()
+
+
+def cleanup_expired_published_media(retention_hours: Optional[int] = None) -> int:
+    """
+    Deletes uploaded video objects (from Backblaze B2 / Cloudflare R2 and local UPLOAD_DIR)
+    for posts that have been PUBLISHED for at least `retention_hours` (default 24h),
+    unless the file is still referenced by Media Library, pending Bulk items,
+    unpublished/failed/retryable posts, or a recently published (<24h) post.
+    Returns count of deleted media objects.
+    """
+    global _last_media_cleanup_ts
+    if not _cleanup_lock.acquire(blocking=False):
+        return 0
+    try:
+        _last_media_cleanup_ts = time.time()
+        hours = retention_hours if retention_hours is not None else PUBLISHED_MEDIA_RETENTION_HOURS
+        retention_seconds = max(0, hours) * 3600
+        now_ts = time.time()
+
+        protected_keys = set()
+        for ref in get_protected_media_paths():
+            key = r2_storage.extract_object_key(ref)
+            if key:
+                protected_keys.add(key)
+
+        all_posts = list_posts(limit=1000)
+        expired_by_key: Dict[str, List[Dict[str, Any]]] = {}
+
+        for post in all_posts:
+            vref = (post.get("video_path") or post.get("relative_video_url") or "").strip()
+            if not vref:
+                continue
+            obj_key = r2_storage.extract_object_key(vref)
+            if not obj_key:
+                continue
+
+            status = (post.get("status") or "").upper()
+            pub_iso = (post.get("published_time") or "").strip()
+
+            if status in ("CANCELLED", "DELETED"):
+                continue
+
+            if status != "PUBLISHED" or not pub_iso:
+                # Protect drafts, scheduled posts, in-progress jobs, failed/partial retryable posts
+                protected_keys.add(obj_key)
+                continue
+
+            try:
+                pub_ts = parse_iso_datetime(pub_iso).timestamp()
+            except Exception:
+                protected_keys.add(obj_key)
+                continue
+
+            if (now_ts - pub_ts) < retention_seconds:
+                protected_keys.add(obj_key)
+            else:
+                expired_by_key.setdefault(obj_key, []).append(post)
+
+        deleted_count = 0
+        for obj_key, posts_list in expired_by_key.items():
+            if obj_key in protected_keys:
+                continue
+
+            sample_ref = (posts_list[0].get("video_path") or posts_list[0].get("relative_video_url") or obj_key).strip()
+            r2_storage.delete_media(sample_ref)
+            # Also ensure local fallback filename inside UPLOAD_DIR is cleaned up if stored as r2://
+            r2_storage.delete_media(str(UPLOAD_DIR / Path(obj_key).name))
+
+            for p in posts_list:
+                try:
+                    update_post(p["id"], {"video_path": "", "relative_video_url": ""})
+                except Exception:
+                    pass
+            deleted_count += 1
+
+        if deleted_count > 0:
+            print(f"[RetentionCleanup] Auto-deleted {deleted_count} published media file(s) older than {hours}h.")
+        return deleted_count
+    except Exception as e:
+        print(f"[RetentionCleanup] Warning during auto-cleanup: {e}")
+        return 0
+    finally:
+        _cleanup_lock.release()
 
 
 def trigger_due_sweep_if_needed() -> int:
@@ -502,6 +608,8 @@ def restore_scheduled_jobs_on_startup():
 
     for jid in overdue_to_run:
         _dispatch_job_async(jid)
+
+    _trigger_media_cleanup_async()
 
     if active_count > 0 or overdue_to_run:
         print(

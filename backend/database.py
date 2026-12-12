@@ -1898,5 +1898,29 @@ def db_get_user_meta_token(user_id: str) -> Optional[str]:
         return decrypt_secret(row["access_token"]) or None
 
 
+def get_protected_media_paths() -> List[str]:
+    """
+    Returns media file paths/URIs that are still explicitly saved in Media Library
+    or staged in pending Bulk Upload batches so 24h post cleanup does not delete them.
+    """
+    refs: List[str] = []
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT file_path, relative_url FROM media_files")
+        for row in cursor.fetchall():
+            if row["file_path"]:
+                refs.append(row["file_path"])
+            if row["relative_url"]:
+                refs.append(row["relative_url"])
+
+        cursor.execute("SELECT video_path, relative_video_url FROM bulk_upload_items WHERE status != 'SCHEDULED'")
+        for row in cursor.fetchall():
+            if row["video_path"]:
+                refs.append(row["video_path"])
+            if row["relative_video_url"]:
+                refs.append(row["relative_video_url"])
+    return refs
+
+
 
 

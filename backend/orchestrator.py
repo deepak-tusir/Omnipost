@@ -2,7 +2,7 @@ import json
 import uuid
 import time
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -138,7 +138,7 @@ class Orchestrator:
                 "results": results,
                 "errors": errors,
                 "logs": job.get("logs", []) if job else [],
-                "published_time": datetime.now().isoformat()
+                "published_time": datetime.now(timezone.utc).isoformat()
             })
         except Exception as de:
             print(f"[Orchestrator] Warning updating DB status: {de}")
