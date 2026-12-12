@@ -180,7 +180,7 @@ def validate_and_save_upload(
 
 
 def resolve_upload_path(raw_path: Optional[str]) -> Optional[Path]:
-    """Confines existing video path references strictly inside UPLOAD_DIR."""
+    """Confines existing local video path references strictly inside UPLOAD_DIR."""
     if not raw_path:
         return None
     try:
@@ -191,6 +191,16 @@ def resolve_upload_path(raw_path: Optional[str]) -> Optional[Path]:
         return candidate
     except Exception:
         return None
+
+
+def is_safe_media_reference(raw_path: Optional[str]) -> bool:
+    """Validates either a local UPLOAD_DIR path or a safe r2://uploads/... URI."""
+    if not raw_path:
+        return False
+    from backend.r2_storage import r2_storage
+    if r2_storage.is_r2_uri(raw_path):
+        return True
+    return resolve_upload_path(raw_path) is not None
 
 
 def sanitize_account_for_client(acc: Dict[str, Any]) -> Dict[str, Any]:

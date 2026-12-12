@@ -23,6 +23,7 @@ from backend.database import (
 from backend.config import UPLOAD_DIR
 from backend.security import MEDIA_EXTENSIONS, VIDEO_EXTENSIONS, validate_and_save_upload
 from backend.video_validator import get_video_metadata
+from backend.r2_storage import r2_storage
 
 
 class MediaManager:
@@ -56,9 +57,7 @@ class MediaManager:
         is_video = ext in VIDEO_EXTENSIONS
         file_type = "video" if is_video else "image"
 
-        rel_url = f"uploads/{unique_name}"
         duration = 0.0
-
         if is_video:
             try:
                 meta = get_video_metadata(str(saved_path))
@@ -66,9 +65,13 @@ class MediaManager:
             except Exception:
                 pass
 
+        stored_path, rel_url = r2_storage.persist_uploaded_file(
+            saved_path, unique_name, cleanup_local=True
+        )
+
         return add_media_file(
             file_name=safe_orig_name,
-            file_path=str(saved_path),
+            file_path=stored_path,
             relative_url=rel_url,
             folder_id=folder_id,
             file_type=file_type,
@@ -83,9 +86,7 @@ class MediaManager:
         if not target:
             return False
         try:
-            p = Path(target["file_path"]).resolve()
-            if p.is_relative_to(UPLOAD_DIR.resolve()) and p.exists():
-                p.unlink()
+            r2_storage.delete_media(target.get("file_path") or target.get("relative_url"))
         except Exception:
             pass
         return delete_media_file(file_id=file_id, user_id=user_id)
@@ -99,6 +100,7 @@ class MediaManager:
         used_percent = min(100.0, round((used_bytes / self.STORAGE_QUOTA_BYTES) * 100, 1))
 
         return {
+            "storage_backend": "cloudflare_r2" if r2_storage.is_enabled() else "local",
             "total_files": stats.get("total_files", 0),
             "video_count": stats.get("video_count", 0),
             "image_count": stats.get("image_count", 0),

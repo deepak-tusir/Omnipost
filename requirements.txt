@@ -36,3 +36,6 @@ cryptography>=42.0.0        # Fernet symmetric encryption for stored OAuth token
 
 # Persistent Cloud Database (PostgreSQL support via DATABASE_URL)
 psycopg2-binary>=2.9.9      # PostgreSQL driver for persistent Render/Neon/Supabase storage
+
+# Cloudflare R2 Object Storage (S3-compatible)
+boto3>=1.34.0               # Offloads video/media storage from Render ephemeral disk to Cloudflare R2

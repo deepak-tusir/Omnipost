@@ -13,6 +13,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from backend.config import BASE_DIR, UPLOAD_DIR
 from backend.database import create_post, update_post, delete_post, list_posts, get_post
+from backend.r2_storage import r2_storage
 
 CONFIG_DIR = BASE_DIR / "config"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -54,12 +55,18 @@ def _resolve_existing_video_path(video_path: str) -> Optional[str]:
     raw = (video_path or "").strip()
     if not raw:
         return None
+    if r2_storage.is_r2_uri(raw):
+        return raw if (r2_storage.is_enabled() and r2_storage.object_exists(raw)) else None
     p = Path(raw)
     if p.is_file():
         return str(p)
     fallback = UPLOAD_DIR / p.name
     if fallback.is_file():
         return str(fallback)
+    if r2_storage.is_enabled() and r2_storage.object_exists(raw):
+        key = r2_storage.extract_object_key(raw)
+        if key:
+            return r2_storage.build_r2_uri(key)
     return None
 
 

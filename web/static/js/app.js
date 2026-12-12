@@ -19,6 +19,15 @@ let allHistoryPosts = [];
 let currentHistFilter = 'ALL';
 let calCurrentDate = new Date();
 
+function resolveMediaHref(url) {
+    if (!url) return '';
+    const raw = String(url).trim();
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/')) {
+        return raw;
+    }
+    return '/' + raw;
+}
+
 // =============================================================================
 // INITIALIZATION & ROUTER
 // =============================================================================
@@ -1382,7 +1391,7 @@ async function openPostDetailModal(postId) {
                     ${p.relative_video_url ? `
                         <div>
                             <strong class="text-gray-300 block mb-1">Attached Media:</strong>
-                            <a href="/${p.relative_video_url}" target="_blank" class="text-purple-400 underline">${p.relative_video_url}</a>
+                            <a href="${escapeHtml(resolveMediaHref(p.relative_video_url))}" target="_blank" class="text-purple-400 underline">${escapeHtml(p.relative_video_url)}</a>
                         </div>
                     ` : ''}
 
@@ -2788,13 +2797,13 @@ async function loadMediaAssets() {
                 <div class="bg-cardbg border border-borderbg rounded-2xl overflow-hidden shadow-lg group hover:border-cyan-500/40 transition flex flex-col justify-between">
                     <div class="relative bg-gray-900/90 aspect-video flex items-center justify-center overflow-hidden">
                         ${isVideo 
-                            ? `<video src="/${a.relative_url}" class="w-full h-full object-cover" muted onmouseover="this.play()" onmouseout="this.pause()"></video>
+                            ? `<video src="${escapeHtml(resolveMediaHref(a.relative_url))}" class="w-full h-full object-cover" muted onmouseover="this.play()" onmouseout="this.pause()"></video>
                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition">
                                    <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center text-cyan-400">
                                        <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
                                    </div>
                                </div>`
-                            : `<img src="/${a.relative_url}" class="w-full h-full object-cover">`
+                            : `<img src="${escapeHtml(resolveMediaHref(a.relative_url))}" class="w-full h-full object-cover">`
                         }
                         ${durationBadge}
                     </div>
@@ -2890,7 +2899,8 @@ async function loadMediaQuota() {
         const fCount = document.getElementById('mediaTotalFilesCount');
         const vCount = document.getElementById('mediaVideoCount');
 
-        if (qText) qText.textContent = `${q.used_mb} MB / ${q.quota_gb} GB`;
+        const backendTag = q.storage_backend === 'cloudflare_r2' ? ' • Cloudflare R2' : '';
+        if (qText) qText.textContent = `${q.used_mb} MB / ${q.quota_gb} GB${backendTag}`;
         if (qBar) qBar.style.width = `${Math.min(100, q.used_percent)}%`;
         if (fCount) fCount.textContent = `${q.total_files} assets`;
         if (vCount) vCount.textContent = `${q.video_count} videos`;

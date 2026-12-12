@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 
 import urllib.parse
 from fastapi import FastAPI, File, UploadFile, Form, BackgroundTasks, HTTPException, Body, Query
-from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
@@ -81,9 +81,11 @@ from backend.security import (
     check_rate_limit,
     validate_and_save_upload,
     resolve_upload_path,
+    is_safe_media_reference,
     sanitize_account_for_client,
     sanitize_accounts_map
 )
+from backend.r2_storage import r2_storage
 from backend.auth_manager import (
     auth_manager,
     create_access_token,
@@ -134,7 +136,23 @@ STATIC_DIR.mkdir(parents=True, exist_ok=True)
 TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+
+
+@app.get("/uploads/{file_name}")
+async def serve_uploaded_media(file_name: str):
+    """Serves local media or redirects to Cloudflare R2 if offloaded."""
+    clean_name = Path(file_name).name
+    ext = os.path.splitext(clean_name)[1].lower()
+    if ext not in MEDIA_EXTENSIONS or clean_name != file_name or ".." in file_name:
+        raise HTTPException(status_code=403, detail="Forbidden media type.")
+    local_file = (UPLOAD_DIR / clean_name).resolve()
+    if local_file.is_relative_to(UPLOAD_DIR.resolve()) and local_file.is_file():
+        return FileResponse(path=str(local_file))
+    if r2_storage.is_enabled():
+        delivery_url = r2_storage.get_delivery_url(video_path=f"uploads/{clean_name}", expires_in=3600)
+        if delivery_url:
+            return RedirectResponse(url=delivery_url, status_code=307)
+    raise HTTPException(status_code=404, detail="Media file not found")
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 orchestrator = Orchestrator()
@@ -600,8 +618,10 @@ async def api_publish_video(
     )
 
     tag_list = [t.strip() for t in tags.split(",") if t.strip()]
-    relative_url = f"uploads/{unique_filename}"
     scheduled_mode = is_scheduled.lower() in ("true", "1", "yes")
+    stored_video_path, relative_url = r2_storage.persist_uploaded_file(
+        saved_path, unique_filename, cleanup_local=scheduled_mode
+    )
 
     meta_dict = {}
     if platform_metadata:
@@ -617,7 +637,7 @@ async def api_publish_video(
         
         try:
             job_record = schedule_post(
-                video_path=str(saved_path),
+                video_path=stored_video_path,
                 title=title,
                 caption=caption,
                 tags=tag_list,
@@ -638,7 +658,7 @@ async def api_publish_video(
 
     # Immediate Publishing
     job_id = orchestrator.create_job(
-        video_path=str(saved_path),
+        video_path=stored_video_path,
         title=title,
         caption=caption,
         tags=tag_list,
@@ -653,7 +673,7 @@ async def api_publish_video(
         target=orchestrator.execute_publish_pipeline,
         kwargs={
             "job_id": job_id,
-            "video_path": saved_path,
+            "video_path": stored_video_path,
             "title": title,
             "caption": caption,
             "tags": tag_list,
@@ -727,23 +747,32 @@ async def api_save_draft(
     relative_url = ""
 
     if existing_video_path:
-        confined = resolve_upload_path(existing_video_path)
-        if not confined:
-            raise HTTPException(status_code=400, detail="Invalid video path reference.")
-        saved_path = str(confined)
+        if r2_storage.is_r2_uri(existing_video_path):
+            saved_path = existing_video_path.strip()
+        else:
+            confined = resolve_upload_path(existing_video_path)
+            if not confined:
+                raise HTTPException(status_code=400, detail="Invalid video path reference.")
+            saved_path = str(confined)
 
     if existing_video_url:
-        clean_rel = str(existing_video_url).strip().lstrip("/")
-        if not clean_rel.startswith("uploads/") or ".." in clean_rel:
+        raw_url = str(existing_video_url).strip()
+        clean_rel = raw_url.lstrip("/")
+        r2_pub = r2_storage.public_url
+        if r2_pub and raw_url.startswith(r2_pub + "/"):
+            relative_url = raw_url
+        elif clean_rel.startswith("uploads/") and ".." not in clean_rel:
+            relative_url = clean_rel
+        else:
             raise HTTPException(status_code=400, detail="Invalid video URL reference.")
-        relative_url = clean_rel
 
     if video and video.filename:
         sp, unique_filename, _, _ = validate_and_save_upload(
             video, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=12
         )
-        saved_path = str(sp)
-        relative_url = f"uploads/{unique_filename}"
+        saved_path, relative_url = r2_storage.persist_uploaded_file(
+            sp, unique_filename, cleanup_local=True
+        )
 
     try:
         parsed_targets = json.loads(targets) if targets else []
@@ -825,9 +854,14 @@ async def api_retry_failed_targets(request: Request, post_id: str):
         raise HTTPException(status_code=404, detail="Post not found")
     
     video_path_str = post.get("video_path")
+    if not is_safe_media_reference(video_path_str):
+        raise HTTPException(status_code=400, detail="Invalid video path reference.")
     confined_video = resolve_upload_path(video_path_str)
-    if not confined_video or not confined_video.exists():
-        raise HTTPException(status_code=400, detail="Original video file is missing on server")
+    has_local = bool(confined_video and confined_video.exists())
+    has_remote = r2_storage.is_enabled() and r2_storage.object_exists(video_path_str)
+    if not has_local and not has_remote:
+        raise HTTPException(status_code=400, detail="Original video file is missing on server and R2")
+    retry_video_ref = str(confined_video) if has_local else video_path_str
 
     all_targets = post.get("targets", [])
     results = post.get("results", {})
@@ -849,7 +883,7 @@ async def api_retry_failed_targets(request: Request, post_id: str):
     
     # Start fresh job
     job_id = orchestrator.create_job(
-        video_path=str(confined_video),
+        video_path=retry_video_ref,
         title=post.get("title", ""),
         caption=post.get("caption", ""),
         tags=tag_list,
@@ -866,7 +900,7 @@ async def api_retry_failed_targets(request: Request, post_id: str):
         target=orchestrator.execute_publish_pipeline,
         kwargs={
             "job_id": job_id,
-            "video_path": confined_video,
+            "video_path": retry_video_ref,
             "title": post.get("title", ""),
             "caption": post.get("caption", ""),
             "tags": tag_list,
@@ -1039,12 +1073,14 @@ async def api_bulk_upload(
         saved_path, unique_name, file_size, safe_orig_name = validate_and_save_upload(
             f, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=10
         )
-        rel_url = f"uploads/{unique_name}"
+        stored_path, rel_url = r2_storage.persist_uploaded_file(
+            saved_path, unique_name, cleanup_local=True
+        )
         raw_title = safe_orig_name.rsplit(".", 1)[0].replace("_", " ").replace("-", " ").strip()
 
         item = add_bulk_item(
             batch_id=batch["id"],
-            video_path=str(saved_path),
+            video_path=stored_path,
             relative_video_url=rel_url,
             file_name=safe_orig_name,
             file_size=file_size,
@@ -1654,6 +1690,7 @@ async def health_check():
         content={
             "status": "ok",
             "service": "OmniPost",
+            "storage": "cloudflare_r2" if r2_storage.is_enabled() else "local",
             "due_dispatched": dispatched,
             "timestamp": datetime.now(timezone.utc).isoformat()
         }

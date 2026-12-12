@@ -159,8 +159,11 @@ class MetaUploader:
             raise ValueError("Meta access token is missing.")
 
         video_url = None
-        if self.public_base_url and relative_video_url_path:
-            video_url = f"{self.public_base_url}/{relative_video_url_path.lstrip('/')}"
+        if relative_video_url_path:
+            if str(relative_video_url_path).startswith(("http://", "https://")):
+                video_url = str(relative_video_url_path)
+            elif self.public_base_url:
+                video_url = f"{self.public_base_url}/{relative_video_url_path.lstrip('/')}"
 
         if progress_callback:
             progress_callback(10.0, f"[Instagram: {target_ig_id}] Creating media container...")

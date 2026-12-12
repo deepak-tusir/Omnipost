@@ -13,6 +13,7 @@ from backend.youtube_uploader import YouTubeUploader
 from backend.meta_uploader import MetaUploader
 from backend.accounts_manager import AccountsManager
 from backend.database import create_post, update_post
+from backend.r2_storage import r2_storage
 
 # In-memory store for active background publish jobs
 _JOBS: Dict[str, Dict[str, Any]] = {}
@@ -240,7 +241,51 @@ class Orchestrator:
         platform_metadata: Optional[Dict[str, Any]] = None,
         user_id: Optional[str] = None
     ):
-        video_file = Path(video_path)
+        downloaded_from_r2 = False
+        try:
+            video_file, downloaded_from_r2 = r2_storage.ensure_local_file(video_path)
+        except Exception as fnf:
+            self.append_log(job_id, f"❌ Error: {fnf}")
+            self.set_job_completed(job_id, {}, {"file": str(fnf)})
+            return
+
+        if downloaded_from_r2:
+            self.append_log(job_id, f"☁️ Fetched media from Cloudflare R2: {video_file.name}", progress=3.0)
+
+        try:
+            self._run_publish_pipeline_body(
+                job_id=job_id,
+                video_file=video_file,
+                raw_video_ref=str(video_path),
+                title=title,
+                caption=caption,
+                tags=tags,
+                targets=targets,
+                privacy_status=privacy_status,
+                scheduled_iso=scheduled_iso,
+                relative_web_url=relative_web_url,
+                platform_metadata=platform_metadata,
+                user_id=user_id,
+            )
+        finally:
+            if r2_storage.is_enabled():
+                r2_storage.cleanup_temp_local(video_file)
+
+    def _run_publish_pipeline_body(
+        self,
+        job_id: str,
+        video_file: Path,
+        raw_video_ref: str,
+        title: str,
+        caption: str,
+        tags: List[str],
+        targets: List[Dict[str, Any]] | List[str],
+        privacy_status: str = "public",
+        scheduled_iso: Optional[str] = None,
+        relative_web_url: Optional[str] = None,
+        platform_metadata: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None
+    ):
         self.append_log(job_id, f"Validating video file: {video_file.name}", progress=5.0)
 
         # 1. Video Validation
@@ -361,12 +406,13 @@ class Orchestrator:
                         current = base_prog + (pct / 100.0) * progress_per_target
                         self.append_log(job_id, f"[Instagram: {acc_name}] {msg}", progress=current)
 
+                    delivery_url = r2_storage.get_delivery_url(relative_web_url, raw_video_ref) or relative_web_url
                     res = self.meta.upload_instagram_reel(
                         video_path=video_file,
                         caption=ig_data["caption"],
                         ig_user_id=ig_user_id,
                         access_token=ig_token,
-                        relative_video_url_path=relative_web_url,
+                        relative_video_url_path=delivery_url,
                         api_base_url=ig_api_host,
                         progress_callback=ig_cb
                     )
