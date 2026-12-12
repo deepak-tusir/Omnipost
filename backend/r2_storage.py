@@ -43,28 +43,40 @@ class R2StorageManager:
 
     @property
     def access_key_id(self) -> str:
-        return self._clean(os.getenv("R2_ACCESS_KEY_ID"))
+        return self._clean(os.getenv("R2_ACCESS_KEY_ID") or os.getenv("S3_ACCESS_KEY_ID"))
 
     @property
     def secret_access_key(self) -> str:
-        return self._clean(os.getenv("R2_SECRET_ACCESS_KEY"))
+        return self._clean(os.getenv("R2_SECRET_ACCESS_KEY") or os.getenv("S3_SECRET_ACCESS_KEY"))
 
     @property
     def bucket_name(self) -> str:
-        return self._clean(os.getenv("R2_BUCKET_NAME"))
+        return self._clean(os.getenv("R2_BUCKET_NAME") or os.getenv("S3_BUCKET_NAME"))
 
     @property
     def endpoint_url(self) -> str:
-        explicit = self._clean(os.getenv("R2_ENDPOINT_URL")).rstrip("/")
+        explicit = self._clean(os.getenv("R2_ENDPOINT_URL") or os.getenv("S3_ENDPOINT_URL")).rstrip("/")
         if explicit:
+            if not explicit.startswith(("http://", "https://")):
+                explicit = f"https://{explicit}"
             return explicit
         if self.account_id:
             return f"https://{self.account_id}.r2.cloudflarestorage.com"
         return ""
 
     @property
+    def region_name(self) -> str:
+        explicit = self._clean(os.getenv("R2_REGION") or os.getenv("S3_REGION"))
+        if explicit:
+            return explicit
+        m = re.search(r"s3\.([a-z0-9-]+)\.backblazeb2\.com", self.endpoint_url, re.IGNORECASE)
+        if m:
+            return m.group(1)
+        return "auto"
+
+    @property
     def public_url(self) -> str:
-        url = self._clean(os.getenv("R2_PUBLIC_URL")).rstrip("/")
+        url = self._clean(os.getenv("R2_PUBLIC_URL") or os.getenv("S3_PUBLIC_URL")).rstrip("/")
         if url and not url.startswith(("http://", "https://")):
             url = f"https://{url}"
         return url
@@ -80,8 +92,8 @@ class R2StorageManager:
 
     def _get_client(self):
         if not self.is_enabled():
-            raise RuntimeError("Cloudflare R2 storage is not configured.")
-        sig = (self.endpoint_url, self.access_key_id, self.secret_access_key)
+            raise RuntimeError("Object storage is not configured.")
+        sig = (self.endpoint_url, self.region_name, self.access_key_id, self.secret_access_key)
         if self._client is None or self._client_sig != sig:
             cfg = BotoConfig(signature_version="s3v4", retries={"max_attempts": 3, "mode": "standard"})
             self._client = boto3.client(
@@ -89,7 +101,7 @@ class R2StorageManager:
                 endpoint_url=self.endpoint_url,
                 aws_access_key_id=self.access_key_id,
                 aws_secret_access_key=self.secret_access_key,
-                region_name="auto",
+                region_name=self.region_name,
                 config=cfg,
             )
             self._client_sig = sig
