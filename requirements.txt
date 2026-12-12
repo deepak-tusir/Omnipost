@@ -27,6 +27,7 @@ google-auth-httplib2>=0.2.0        # Transport adapter for Google Auth requests
 
 # Background Job Scheduling
 apscheduler>=3.10.4         # Persistent scheduler for delayed/scheduled social posts
+tzdata>=2024.1              # IANA timezone database for reliable Asia/Kolkata ZoneInfo
 
 # Security, Authentication & User Management
 bcrypt>=4.1.0               # Strong password hashing for user authentication

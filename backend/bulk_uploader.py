@@ -13,7 +13,7 @@ from backend.database import (
     update_bulk_item,
     get_connection
 )
-from backend.scheduler import schedule_post
+from backend.scheduler import schedule_post, get_timezone, parse_iso_datetime
 
 
 def calculate_schedule_times(
@@ -23,23 +23,25 @@ def calculate_schedule_times(
     interval_hours: float = 2.0
 ) -> List[str]:
     """
-    Computes ISO 8601 timestamps for 'count' items based on the chosen mode.
-    - 'queue': Distributes videos into daily auto-post slots (e.g. 09:00, 14:00, 19:00).
+    Computes timezone-aware ISO 8601 timestamps for 'count' items based on the chosen mode.
+    - 'queue': Distributes videos into daily auto-post slots (e.g. 09:00, 14:00, 19:00) in configured timezone.
     - 'interval': Spaces videos evenly every N hours.
     - 'custom': Defaults to spaced times, editable per-video.
     """
-    now = datetime.now()
+    settings = get_queue_settings()
+    tz_name = settings.get("timezone", "Asia/Kolkata")
+    tz = get_timezone(tz_name)
+    now = datetime.now(tz)
     scheduled_times = []
 
     if mode == "interval":
-        base_time = datetime.fromisoformat(start_time_iso) if start_time_iso else (now + timedelta(hours=1))
+        base_time = parse_iso_datetime(start_time_iso, tz_name) if start_time_iso else (now + timedelta(hours=1))
         for i in range(count):
             target_dt = base_time + timedelta(hours=i * interval_hours)
             scheduled_times.append(target_dt.isoformat())
         return scheduled_times
 
     elif mode == "queue":
-        settings = get_queue_settings()
         raw_slots = settings.get("slots", ["09:00", "14:00", "19:00"])
         # Sort slots ascending (e.g. 09:00, 14:00, 19:00)
         parsed_slots = []
@@ -58,7 +60,7 @@ def calculate_schedule_times(
         
         # Advance slot_idx past already elapsed slots today
         for idx, (sh, sm) in enumerate(parsed_slots):
-            slot_dt = datetime.combine(current_date, datetime.min.time()).replace(hour=sh, minute=sm)
+            slot_dt = datetime.combine(current_date, datetime.min.time(), tzinfo=tz).replace(hour=sh, minute=sm)
             if slot_dt > (now + timedelta(minutes=20)):
                 slot_idx = idx
                 break
@@ -69,7 +71,7 @@ def calculate_schedule_times(
 
         for _ in range(count):
             sh, sm = parsed_slots[slot_idx]
-            slot_dt = datetime.combine(current_date, datetime.min.time()).replace(hour=sh, minute=sm)
+            slot_dt = datetime.combine(current_date, datetime.min.time(), tzinfo=tz).replace(hour=sh, minute=sm)
             scheduled_times.append(slot_dt.isoformat())
             slot_idx += 1
             if slot_idx >= len(parsed_slots):
@@ -79,7 +81,7 @@ def calculate_schedule_times(
         return scheduled_times
 
     else: # custom fallback
-        base_time = datetime.fromisoformat(start_time_iso) if start_time_iso else (now + timedelta(hours=1))
+        base_time = parse_iso_datetime(start_time_iso, tz_name) if start_time_iso else (now + timedelta(hours=1))
         for i in range(count):
             scheduled_times.append((base_time + timedelta(days=i)).isoformat())
         return scheduled_times
@@ -111,7 +113,8 @@ def execute_bulk_scheduling(
             target_time = item.get("scheduled_time")
             if not target_time:
                 # Default to next hour if unset
-                target_time = (datetime.now() + timedelta(hours=1)).isoformat()
+                tz = get_timezone(get_queue_settings().get("timezone", "Asia/Kolkata"))
+                target_time = (datetime.now(tz) + timedelta(hours=1)).isoformat()
 
             tag_list = [t.strip() for t in (item.get("tags") or "").split(",") if t.strip()]
 

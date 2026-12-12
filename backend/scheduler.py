@@ -1,20 +1,107 @@
+import os
 import json
 import time
 import uuid
-from datetime import datetime
+import threading
+from datetime import datetime, timedelta, timezone, tzinfo
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.date import DateTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 
-from backend.config import BASE_DIR
-from backend.database import create_post, update_post, delete_post
+from backend.config import BASE_DIR, UPLOAD_DIR
+from backend.database import create_post, update_post, delete_post, list_posts, get_post
 
 CONFIG_DIR = BASE_DIR / "config"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 SCHEDULE_FILE = CONFIG_DIR / "scheduled_jobs.json"
 
+DEFAULT_TIMEZONE = (os.getenv("APP_TIMEZONE") or "Asia/Kolkata").strip()
+OVERDUE_GRACE_SECONDS = 12 * 3600
+_SWEEPER_JOB_ID = "__due_job_sweeper__"
+_SWEEP_THROTTLE_SECONDS = 45.0
+
 _scheduler: Optional[BackgroundScheduler] = None
+_jobs_lock = threading.RLock()
+_last_sweep_ts: float = 0.0
+
+
+def get_timezone(tz_name: Optional[str] = None) -> tzinfo:
+    """Returns a tzinfo object for tz_name, falling back cleanly if OS tzdata is absent."""
+    name = (tz_name or DEFAULT_TIMEZONE or "Asia/Kolkata").strip()
+    try:
+        return ZoneInfo(name)
+    except Exception:
+        if name in ("Asia/Kolkata", "Asia/Calcutta", "IST"):
+            return timezone(timedelta(hours=5, minutes=30), name="Asia/Kolkata")
+        return timezone.utc
+
+
+def parse_iso_datetime(iso_str: str, default_tz_name: Optional[str] = None) -> datetime:
+    """Parses an ISO-8601 string (with Z, offset, or naive) into a timezone-aware datetime."""
+    raw = (iso_str or "").strip()
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    dt = datetime.fromisoformat(raw)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=get_timezone(default_tz_name))
+    return dt
+
+
+def _resolve_existing_video_path(video_path: str) -> Optional[str]:
+    raw = (video_path or "").strip()
+    if not raw:
+        return None
+    p = Path(raw)
+    if p.is_file():
+        return str(p)
+    fallback = UPLOAD_DIR / p.name
+    if fallback.is_file():
+        return str(fallback)
+    return None
+
+
+def _post_row_to_job(row: Dict[str, Any]) -> Dict[str, Any]:
+    tags_val = row.get("tags") or []
+    if isinstance(tags_val, str):
+        tags_list = [t.strip() for t in tags_val.split(",") if t.strip()]
+    elif isinstance(tags_val, list):
+        tags_list = tags_val
+    else:
+        tags_list = []
+
+    vpath = row.get("video_path") or ""
+    return {
+        "id": row["id"],
+        "user_id": row.get("user_id") or "",
+        "status": "PENDING",
+        "video_path": vpath,
+        "video_name": Path(vpath).name if vpath else "",
+        "title": row.get("title") or "Untitled Scheduled Post",
+        "caption": row.get("caption") or "",
+        "tags": tags_list,
+        "targets": row.get("targets") or [],
+        "platform_metadata": row.get("platform_metadata") or {},
+        "scheduled_time": row.get("scheduled_time") or "",
+        "privacy": row.get("privacy") or "public",
+        "relative_web_url": row.get("relative_video_url") or "",
+        "created_at": row.get("created_at") or datetime.now(timezone.utc).isoformat()
+    }
+
+
+def _register_scheduler_job(scheduler: BackgroundScheduler, job: Dict[str, Any], run_date: datetime):
+    scheduler.add_job(
+        func=_execute_scheduled_task,
+        trigger=DateTrigger(run_date=run_date),
+        args=[job["id"]],
+        id=job["id"],
+        name=f"Publish: {(job.get('title') or 'Untitled')[:30]}",
+        misfire_grace_time=OVERDUE_GRACE_SECONDS,
+        coalesce=True,
+        replace_existing=True
+    )
 
 
 def get_scheduler() -> BackgroundScheduler:
@@ -22,23 +109,36 @@ def get_scheduler() -> BackgroundScheduler:
     if _scheduler is None:
         _scheduler = BackgroundScheduler(daemon=True)
         _scheduler.start()
+        _scheduler.add_job(
+            func=run_due_scheduled_jobs,
+            trigger=IntervalTrigger(seconds=60),
+            id=_SWEEPER_JOB_ID,
+            name="OmniPost Due Scheduled Job Sweeper",
+            max_instances=1,
+            coalesce=True,
+            replace_existing=True
+        )
+    elif not _scheduler.running:
+        _scheduler.start()
     return _scheduler
 
 
 def _load_jobs() -> List[Dict[str, Any]]:
-    if not SCHEDULE_FILE.exists():
-        return []
-    try:
-        with open(SCHEDULE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception as e:
-        print(f"[Scheduler] Error loading {SCHEDULE_FILE}: {e}")
-        return []
+    with _jobs_lock:
+        if not SCHEDULE_FILE.exists():
+            return []
+        try:
+            with open(SCHEDULE_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"[Scheduler] Error loading {SCHEDULE_FILE}: {e}")
+            return []
 
 
 def _save_jobs(jobs: List[Dict[str, Any]]):
-    with open(SCHEDULE_FILE, "w", encoding="utf-8") as f:
-        json.dump(jobs, f, indent=2, ensure_ascii=False)
+    with _jobs_lock:
+        with open(SCHEDULE_FILE, "w", encoding="utf-8") as f:
+            json.dump(jobs, f, indent=2, ensure_ascii=False)
 
 
 def schedule_post(
@@ -57,7 +157,7 @@ def schedule_post(
     Schedules a post to be published at a future ISO timestamp.
     Persists to disk and database so it survives server restarts.
     """
-    run_date = datetime.fromisoformat(scheduled_time_iso)
+    run_date = parse_iso_datetime(scheduled_time_iso)
     if run_date.timestamp() <= time.time():
         raise ValueError("Scheduled time must be in the future.")
 
@@ -76,13 +176,14 @@ def schedule_post(
         "scheduled_time": scheduled_time_iso,
         "privacy": privacy_status,
         "relative_web_url": relative_web_url,
-        "created_at": datetime.now().isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat()
     }
 
     # Save to disk
-    jobs = _load_jobs()
-    jobs.append(job_record)
-    _save_jobs(jobs)
+    with _jobs_lock:
+        jobs = _load_jobs()
+        jobs.append(job_record)
+        _save_jobs(jobs)
 
     # Save to Database
     try:
@@ -105,14 +206,7 @@ def schedule_post(
 
     # Register in APScheduler
     scheduler = get_scheduler()
-    scheduler.add_job(
-        func=_execute_scheduled_task,
-        trigger=DateTrigger(run_date=run_date),
-        args=[job_id],
-        id=job_id,
-        name=f"Publish: {title[:30]}",
-        replace_existing=True
-    )
+    _register_scheduler_job(scheduler, job_record, run_date)
 
     # Dispatch in-app notification (Module 05)
     try:
@@ -124,38 +218,77 @@ def schedule_post(
     return job_record
 
 
+def _mark_job_state(job_id: str, status: str, extra: Optional[Dict[str, Any]] = None):
+    with _jobs_lock:
+        jobs = _load_jobs()
+        for j in jobs:
+            if j.get("id") == job_id:
+                j["status"] = status
+                if extra:
+                    j.update(extra)
+                break
+        _save_jobs(jobs)
+
+
 def _execute_scheduled_task(job_id: str):
     """
-    Called by APScheduler when target time arrives.
+    Called by APScheduler or the periodic/keep-alive sweeper when target time arrives.
+    Guarded by _jobs_lock so overlapping triggers never double-publish the same job.
     """
-    jobs = _load_jobs()
-    job = next((j for j in jobs if j.get("id") == job_id), None)
-    if not job:
-        print(f"[Scheduler] Job {job_id} not found.")
+    with _jobs_lock:
+        jobs = _load_jobs()
+        job = next((j for j in jobs if j.get("id") == job_id), None)
+        if not job:
+            db_post = get_post(job_id)
+            if not db_post or (db_post.get("status") or "").upper() != "SCHEDULED":
+                print(f"[Scheduler] Job {job_id} not found.")
+                return
+            job = _post_row_to_job(db_post)
+            jobs.append(job)
+
+        if job.get("status") in ("RUNNING", "COMPLETED", "CANCELLED"):
+            return
+
+        uid_scope = job.get("user_id") or ""
+        job["status"] = "RUNNING"
+        _save_jobs(jobs)
+
+    resolved_video = _resolve_existing_video_path(job.get("video_path", ""))
+    if not resolved_video:
+        err_msg = "Video file missing on disk (ephemeral Render storage may have restarted before publish)."
+        print(f"[Scheduler] Job {job_id} aborted: {err_msg}")
+        _mark_job_state(job_id, "FAILED", {"error": err_msg})
+        try:
+            update_post(job_id, {"status": "FAILED", "errors": {"scheduler": err_msg}}, user_id=uid_scope or None)
+        except Exception:
+            pass
         return
+
+    try:
+        update_post(job_id, {"status": "PUBLISHING"}, user_id=uid_scope or None)
+    except Exception:
+        pass
 
     from backend.orchestrator import Orchestrator
     orchestrator = Orchestrator()
-    uid_scope = job.get("user_id") or ""
-
-    job["status"] = "RUNNING"
-    _save_jobs(jobs)
 
     # Create run job in orchestrator
     run_job_id = orchestrator.create_job(
-        video_path=job["video_path"],
+        video_path=resolved_video,
         title=job["title"],
         caption=job["caption"],
         tags=job["tags"],
         targets=job["targets"],
         platform_metadata=job.get("platform_metadata"),
+        relative_video_url=job.get("relative_web_url"),
+        privacy=job.get("privacy", "public"),
         user_id=uid_scope
     )
 
     try:
         orchestrator.execute_publish_pipeline(
             job_id=run_job_id,
-            video_path=job["video_path"],
+            video_path=resolved_video,
             title=job["title"],
             caption=job["caption"],
             tags=job["tags"],
@@ -165,13 +298,21 @@ def _execute_scheduled_task(job_id: str):
             platform_metadata=job.get("platform_metadata"),
             user_id=uid_scope or None
         )
-        job["status"] = "COMPLETED"
-        job["execution_job_id"] = run_job_id
+        _mark_job_state(job_id, "COMPLETED", {"execution_job_id": run_job_id})
+        try:
+            update_post(
+                job_id,
+                {"status": "PUBLISHED", "published_time": datetime.now(timezone.utc).isoformat()},
+                user_id=uid_scope or None
+            )
+        except Exception:
+            pass
     except Exception as e:
-        job["status"] = "FAILED"
-        job["error"] = str(e)
-
-    _save_jobs(jobs)
+        _mark_job_state(job_id, "FAILED", {"error": str(e)})
+        try:
+            update_post(job_id, {"status": "FAILED", "errors": {"scheduler": str(e)}}, user_id=uid_scope or None)
+        except Exception:
+            pass
 
 
 def list_scheduled_jobs(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -205,38 +346,26 @@ def cancel_scheduled_job(job_id: str, user_id: Optional[str] = None) -> bool:
 
 
 def reschedule_job(job_id: str, new_scheduled_time_iso: str, user_id: Optional[str] = None) -> bool:
-    run_date = datetime.fromisoformat(new_scheduled_time_iso)
+    run_date = parse_iso_datetime(new_scheduled_time_iso)
     if run_date.timestamp() <= time.time():
         raise ValueError("New scheduled time must be in the future.")
 
-    jobs = _load_jobs()
-    job = next((j for j in jobs if j.get("id") == job_id), None)
-    if job and user_id and job.get("user_id") != user_id:
-        return False
-    if not job:
-        # Check if exists in DB scoped to user_id
-        from backend.database import get_post
-        db_post = get_post(job_id, user_id=user_id)
-        if not db_post:
+    with _jobs_lock:
+        jobs = _load_jobs()
+        job = next((j for j in jobs if j.get("id") == job_id), None)
+        if job and user_id and job.get("user_id") != user_id:
             return False
-        job = {
-            "id": db_post["id"],
-            "user_id": db_post.get("user_id", user_id or ""),
-            "video_path": db_post["video_path"],
-            "title": db_post["title"],
-            "caption": db_post["caption"],
-            "tags": db_post["tags"].split(",") if isinstance(db_post["tags"], str) else db_post["tags"],
-            "targets": db_post["targets"],
-            "privacy": db_post["privacy"],
-            "relative_web_url": db_post["relative_video_url"],
-            "scheduled_time": new_scheduled_time_iso,
-            "status": "PENDING"
-        }
-        jobs.append(job)
+        if not job:
+            db_post = get_post(job_id, user_id=user_id)
+            if not db_post:
+                return False
+            job = _post_row_to_job(db_post)
+            jobs.append(job)
 
-    job["scheduled_time"] = new_scheduled_time_iso
-    job["status"] = "PENDING"
-    _save_jobs(jobs)
+        job["scheduled_time"] = new_scheduled_time_iso
+        job["status"] = "PENDING"
+        job.pop("error", None)
+        _save_jobs(jobs)
 
     # Update in Database
     try:
@@ -249,45 +378,126 @@ def reschedule_job(job_id: str, new_scheduled_time_iso: str, user_id: Optional[s
 
     # Re-register in APScheduler
     scheduler = get_scheduler()
-    scheduler.add_job(
-        func=_execute_scheduled_task,
-        trigger=DateTrigger(run_date=run_date),
-        args=[job_id],
-        id=job_id,
-        name=f"Publish: {job['title'][:30]}",
-        replace_existing=True
-    )
+    _register_scheduler_job(scheduler, job, run_date)
     return True
+
+
+def _dispatch_job_async(job_id: str):
+    threading.Thread(
+        target=_execute_scheduled_task,
+        args=(job_id,),
+        name=f"sched-exec-{job_id[:8]}",
+        daemon=True
+    ).start()
+
+
+def run_due_scheduled_jobs() -> int:
+    """
+    Sweeps scheduled jobs and launches any PENDING job whose scheduled_time <= now
+    within the overdue grace window; marks older stale jobs as MISSED.
+    """
+    global _last_sweep_ts
+    _last_sweep_ts = time.time()
+    now_ts = _last_sweep_ts
+    to_dispatch: List[str] = []
+    dirty = False
+
+    with _jobs_lock:
+        jobs = _load_jobs()
+        for job in jobs:
+            if job.get("status") != "PENDING":
+                continue
+            try:
+                run_date = parse_iso_datetime(job.get("scheduled_time") or "")
+                due_ts = run_date.timestamp()
+            except Exception:
+                continue
+
+            if due_ts <= now_ts:
+                if (now_ts - due_ts) <= OVERDUE_GRACE_SECONDS:
+                    to_dispatch.append(job["id"])
+                else:
+                    job["status"] = "MISSED"
+                    dirty = True
+                    try:
+                        update_post(
+                            job["id"],
+                            {"status": "MISSED"},
+                            user_id=(job.get("user_id") or None)
+                        )
+                    except Exception:
+                        pass
+        if dirty:
+            _save_jobs(jobs)
+
+    for jid in to_dispatch:
+        _dispatch_job_async(jid)
+    return len(to_dispatch)
+
+
+def trigger_due_sweep_if_needed() -> int:
+    """Throttled due-job sweep intended for external /health keep-alive pings."""
+    if (time.time() - _last_sweep_ts) < _SWEEP_THROTTLE_SECONDS:
+        return 0
+    return run_due_scheduled_jobs()
 
 
 def restore_scheduled_jobs_on_startup():
     """
-    Restores any future scheduled jobs from scheduled_jobs.json when the server starts.
+    Restores pending scheduled jobs from both scheduled_jobs.json and the persistent
+    database posts table (status='SCHEDULED'), scheduling future jobs and executing
+    recently overdue jobs within OVERDUE_GRACE_SECONDS.
     """
     scheduler = get_scheduler()
-    jobs = _load_jobs()
     now_ts = time.time()
     active_count = 0
+    overdue_to_run: List[str] = []
 
-    for job in jobs:
-        if job.get("status") == "PENDING":
+    with _jobs_lock:
+        jobs = _load_jobs()
+        known_ids = {j.get("id") for j in jobs if j.get("id")}
+
+        # Recover any SCHEDULED posts stored in PostgreSQL/SQLite when local JSON was wiped
+        try:
+            db_scheduled = list_posts(status_filter="SCHEDULED", limit=500)
+            for row in db_scheduled:
+                if row.get("id") and row["id"] not in known_ids and row.get("scheduled_time"):
+                    jobs.append(_post_row_to_job(row))
+                    known_ids.add(row["id"])
+        except Exception as de:
+            print(f"[Scheduler] Warning restoring DB scheduled posts: {de}")
+
+        for job in jobs:
+            if job.get("status") != "PENDING":
+                continue
             try:
-                run_date = datetime.fromisoformat(job["scheduled_time"])
-                if run_date.timestamp() > now_ts:
-                    scheduler.add_job(
-                        func=_execute_scheduled_task,
-                        trigger=DateTrigger(run_date=run_date),
-                        args=[job["id"]],
-                        id=job["id"],
-                        name=f"Publish: {job['title'][:30]}",
-                        replace_existing=True
-                    )
+                run_date = parse_iso_datetime(job.get("scheduled_time") or "")
+                due_ts = run_date.timestamp()
+                if due_ts > now_ts:
+                    _register_scheduler_job(scheduler, job, run_date)
                     active_count += 1
+                elif (now_ts - due_ts) <= OVERDUE_GRACE_SECONDS:
+                    overdue_to_run.append(job["id"])
                 else:
                     job["status"] = "MISSED"
+                    try:
+                        update_post(
+                            job["id"],
+                            {"status": "MISSED"},
+                            user_id=(job.get("user_id") or None)
+                        )
+                    except Exception:
+                        pass
             except Exception as e:
                 print(f"[Scheduler] Error restoring job {job.get('id')}: {e}")
 
-    _save_jobs(jobs)
-    if active_count > 0:
-        print(f"[Scheduler] Restored {active_count} pending scheduled jobs into scheduler.")
+        _save_jobs(jobs)
+
+    for jid in overdue_to_run:
+        _dispatch_job_async(jid)
+
+    if active_count > 0 or overdue_to_run:
+        print(
+            f"[Scheduler] Restored {active_count} future scheduled job(s) and dispatched "
+            f"{len(overdue_to_run)} overdue job(s) within grace window."
+        )

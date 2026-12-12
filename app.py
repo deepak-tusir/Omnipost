@@ -4,6 +4,7 @@ import json
 import shutil
 import uuid
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
@@ -36,7 +37,8 @@ from backend.scheduler import (
     list_scheduled_jobs,
     cancel_scheduled_job,
     reschedule_job,
-    restore_scheduled_jobs_on_startup
+    restore_scheduled_jobs_on_startup,
+    trigger_due_sweep_if_needed
 )
 from backend.database import (
     get_dashboard_stats,
@@ -143,6 +145,8 @@ accounts_mgr = AccountsManager()
 # =============================================================================
 PUBLIC_EXACT_PATHS = {
     "/",
+    "/health",
+    "/api/health",
     "/login",
     "/signup",
     "/logout",
@@ -1629,4 +1633,29 @@ async def api_meta_webhook_verify(
 async def api_meta_webhook_receive(request: Request):
     """Receives Meta Webhook event notifications."""
     return JSONResponse(content={"status": "received"})
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
+@app.api_route("/api/health", methods=["GET", "HEAD"])
+async def health_check():
+    """
+    Lightweight public keep-alive & scheduler health endpoint.
+    External monitors (cron-job.org, UptimeRobot, GitHub Actions) ping this every
+    8-10 minutes to keep the Render instance awake and trigger overdue scheduled posts.
+    """
+    dispatched = 0
+    try:
+        get_scheduler()
+        dispatched = trigger_due_sweep_if_needed()
+    except Exception as e:
+        print(f"[Health] Due job sweep warning: {e}")
+
+    return JSONResponse(
+        content={
+            "status": "ok",
+            "service": "OmniPost",
+            "due_dispatched": dispatched,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+    )
 
