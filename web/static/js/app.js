@@ -56,7 +56,38 @@ document.addEventListener('DOMContentLoaded', () => {
         const hash = window.location.hash.replace('#', '').split('?')[0];
         if (hash && hash !== currentView) switchView(hash, false);
     });
+
+    // Close mobile sidebar on Escape
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeMobileSidebar();
+    });
 });
+
+function openMobileSidebar() {
+    const sidebar = document.getElementById('appSidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    if (sidebar) sidebar.classList.remove('-translate-x-full');
+    if (backdrop) backdrop.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden', 'md:overflow-auto');
+}
+
+function closeMobileSidebar() {
+    const sidebar = document.getElementById('appSidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    if (sidebar) sidebar.classList.add('-translate-x-full');
+    if (backdrop) backdrop.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden', 'md:overflow-auto');
+}
+
+function toggleMobileSidebar() {
+    const sidebar = document.getElementById('appSidebar');
+    if (!sidebar) return;
+    if (sidebar.classList.contains('-translate-x-full')) {
+        openMobileSidebar();
+    } else {
+        closeMobileSidebar();
+    }
+}
 
 function initViewRouter(overrideView = null) {
     const hash = window.location.hash.replace('#', '').split('?')[0];
@@ -69,6 +100,7 @@ function initViewRouter(overrideView = null) {
 
 function switchView(viewName, updateHash = true) {
     currentView = viewName;
+    closeMobileSidebar();
     if (updateHash) {
         window.location.hash = viewName;
     }
@@ -88,13 +120,17 @@ function switchView(viewName, updateHash = true) {
     const targetEl = document.getElementById(`view${capitalize(viewName)}`);
     if (targetEl) targetEl.classList.remove('hidden');
 
-    // 3. Update sidebar active state
+    // 3. Update sidebar active state (preserve justify-between and badge layout)
+    const activeClasses = ['text-purple-400', 'bg-purple-600/10', 'border', 'border-purple-500/20'];
+    const inactiveClasses = ['text-gray-400', 'hover:text-gray-200', 'hover:bg-gray-800/50'];
     document.querySelectorAll('.nav-item').forEach(item => {
-        item.className = 'nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer';
+        item.classList.remove(...activeClasses);
+        item.classList.add(...inactiveClasses);
     });
     const activeNav = document.getElementById(`nav-${viewName}`);
     if (activeNav) {
-        activeNav.className = 'nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-purple-400 bg-purple-600/10 border border-purple-500/20 transition cursor-pointer';
+        activeNav.classList.remove(...inactiveClasses);
+        activeNav.classList.add(...activeClasses);
     }
 
     // 4. Update Header Title & Subtitle
@@ -1299,21 +1335,21 @@ function renderFilteredHistory(search = '') {
 
         return `
             <div class="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div class="flex items-start space-x-3">
+                <div class="flex items-start space-x-3 min-w-0 w-full">
                     <div class="w-10 h-10 rounded-lg bg-black/80 border border-gray-800 flex items-center justify-center shrink-0 text-purple-400">
                         <i data-lucide="video" class="w-5 h-5"></i>
                     </div>
-                    <div class="space-y-1">
-                        <div class="flex items-center space-x-2">
-                            <span class="text-sm font-semibold text-white">${escapeHtml(p.title || 'Untitled')}</span>
+                    <div class="space-y-1 min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-semibold text-white break-words">${escapeHtml(p.title || 'Untitled')}</span>
                             <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${badgeColor}">${p.status}</span>
                         </div>
                         <p class="text-xs text-gray-400 line-clamp-1">${escapeHtml(p.caption || '')}</p>
-                        <div class="text-[10px] text-gray-500 font-mono">${dateFormatted} • Destinations: ${escapeHtml(targetsList || 'None')}</div>
+                        <div class="text-[10px] text-gray-500 font-mono break-words">${dateFormatted} • Destinations: ${escapeHtml(targetsList || 'None')}</div>
                     </div>
                 </div>
 
-                <div class="flex items-center space-x-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
                     ${canRetry ? `
                         <button type="button" onclick="retryPostTargets('${p.id}')" class="py-1.5 px-3 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 text-xs font-semibold flex items-center space-x-1 cursor-pointer">
                             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>

@@ -30,25 +30,33 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="bg-darkbg text-gray-100 min-h-screen antialiased flex font-sans selection:bg-purple-600 selection:text-white">
+<body class="bg-darkbg text-gray-100 min-h-screen antialiased flex font-sans selection:bg-purple-600 selection:text-white overflow-x-hidden">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs md:hidden"></div>
 
     <!-- ========================================================================= -->
-    <!-- LEFT SIDEBAR NAVIGATION (Modern SaaS layout as per Blueprint) -->
+    <!-- LEFT SIDEBAR NAVIGATION (Responsive Drawer on Mobile, Fixed Sticky on md+) -->
     <!-- ========================================================================= -->
-    <aside class="w-64 bg-sidebarbg border-r border-borderbg flex flex-col justify-between shrink-0 min-h-screen sticky top-0 z-40">
+    <aside id="appSidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-sidebarbg border-r border-borderbg flex flex-col justify-between shrink-0 overflow-y-auto transform -translate-x-full md:translate-x-0 md:sticky md:top-0 md:h-screen transition-transform duration-200 ease-out">
         <div>
             <!-- App Logo & Brand -->
-            <div class="h-16 flex items-center px-6 border-b border-borderbg space-x-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
-                    <i data-lucide="layers" class="w-5 h-5 text-white"></i>
-                </div>
-                <div>
-                    <div class="flex items-center space-x-1.5">
-                        <span class="text-lg font-bold tracking-tight bg-gradient-to-r from-white via-gray-200 to-purple-300 bg-clip-text text-transparent">OmniPost</span>
-                        <span class="text-[10px] font-mono text-purple-400 bg-purple-500/10 border border-purple-500/30 px-1.5 py-0.2 rounded">PRO</span>
+            <div class="h-14 sm:h-16 flex items-center justify-between px-4 sm:px-6 border-b border-borderbg">
+                <div class="flex items-center space-x-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                        <i data-lucide="layers" class="w-5 h-5 text-white"></i>
                     </div>
-                    <span class="text-[10px] text-gray-500 font-mono">Cross-Poster Hub</span>
+                    <div>
+                        <div class="flex items-center space-x-1.5">
+                            <span class="text-lg font-bold tracking-tight bg-gradient-to-r from-white via-gray-200 to-purple-300 bg-clip-text text-transparent">OmniPost</span>
+                            <span class="text-[10px] font-mono text-purple-400 bg-purple-500/10 border border-purple-500/30 px-1.5 py-0.2 rounded">PRO</span>
+                        </div>
+                        <span class="text-[10px] text-gray-500 font-mono">Cross-Poster Hub</span>
+                    </div>
                 </div>
+                <button type="button" onclick="closeMobileSidebar()" class="md:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition cursor-pointer" aria-label="Close Menu">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
             </div>
 
             <!-- Primary Action: Create Post Button -->
@@ -165,30 +173,33 @@
     <div class="flex-1 flex flex-col min-w-0 min-h-screen overflow-x-hidden">
         
         <!-- Top Workspace Bar -->
-        <header class="h-16 border-b border-borderbg bg-darkbg/90 backdrop-blur-md sticky top-0 z-30 px-6 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <h1 id="viewTitle" class="text-base font-semibold text-white">Dashboard Overview</h1>
-                <span class="text-xs text-gray-500 font-mono">/</span>
-                <span id="viewSubtitle" class="text-xs text-gray-400 font-mono">System Metrics & Activity</span>
+        <header class="h-14 sm:h-16 border-b border-borderbg bg-darkbg/90 backdrop-blur-md sticky top-0 z-30 px-3 sm:px-6 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                <button type="button" id="mobileMenuBtn" onclick="toggleMobileSidebar()" class="md:hidden p-2 rounded-xl bg-gray-900 border border-gray-700 hover:border-purple-500/50 text-gray-200 hover:text-white transition shrink-0 cursor-pointer" aria-label="Open Navigation">
+                    <i data-lucide="menu" class="w-4 h-4"></i>
+                </button>
+                <h1 id="viewTitle" class="text-sm sm:text-base font-semibold text-white truncate">Dashboard Overview</h1>
+                <span class="hidden md:inline text-xs text-gray-500 font-mono">/</span>
+                <span id="viewSubtitle" class="hidden md:inline text-xs text-gray-400 font-mono truncate">System Metrics & Activity</span>
             </div>
 
             <!-- Top Actions: Status Badges -->
-            <div class="flex items-center space-x-2.5">
-                <div class="flex items-center space-x-1 px-2.5 py-1 rounded-full bg-red-950/30 border border-red-500/30 text-[11px] text-red-300 font-mono">
+            <div class="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
+                <div class="hidden lg:flex items-center space-x-1 px-2.5 py-1 rounded-full bg-red-950/30 border border-red-500/30 text-[11px] text-red-300 font-mono">
                     <i data-lucide="youtube" class="w-3 h-3 text-red-400"></i>
                     <span id="topYtCount">YouTube ({{ accounts.youtube|length }})</span>
                 </div>
-                <div class="flex items-center space-x-1 px-2.5 py-1 rounded-full bg-blue-950/30 border border-blue-500/30 text-[11px] text-blue-300 font-mono">
+                <div class="hidden lg:flex items-center space-x-1 px-2.5 py-1 rounded-full bg-blue-950/30 border border-blue-500/30 text-[11px] text-blue-300 font-mono">
                     <i data-lucide="facebook" class="w-3 h-3 text-blue-400"></i>
                     <span id="topFbCount">Facebook ({{ accounts.facebook|length }})</span>
                 </div>
-                <div class="flex items-center space-x-1 px-2.5 py-1 rounded-full bg-pink-950/30 border border-pink-500/30 text-[11px] text-pink-300 font-mono">
+                <div class="hidden lg:flex items-center space-x-1 px-2.5 py-1 rounded-full bg-pink-950/30 border border-pink-500/30 text-[11px] text-pink-300 font-mono">
                     <i data-lucide="instagram" class="w-3 h-3 text-pink-400"></i>
                     <span id="topIgCount">Instagram ({{ accounts.instagram|length }})</span>
                 </div>
 
                 <!-- Notification Bell (Module 05) -->
-                <div class="relative pl-1">
+                <div class="relative sm:pl-1">
                     <button type="button" id="notifBellBtn" onclick="toggleNotificationDrawer()" class="p-2 rounded-xl bg-gray-900 border border-gray-700 hover:border-gray-500 text-gray-300 hover:text-white transition relative cursor-pointer" title="Notifications">
                         <i data-lucide="bell" class="w-4 h-4"></i>
                         <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white font-mono text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
@@ -196,7 +207,7 @@
                 </div>
 
                 <!-- User Profile & Logout Pill -->
-                <div class="flex items-center pl-2 border-l border-borderbg space-x-2">
+                <div class="flex items-center pl-1.5 sm:pl-2 border-l border-borderbg space-x-1.5 sm:space-x-2">
                     <div class="hidden sm:flex items-center space-x-2 px-2.5 py-1 rounded-xl bg-gray-900 border border-gray-800 text-xs">
                         <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-[10px] font-bold text-white uppercase">
                             {{ current_user.name[:1] if current_user and current_user.name else 'U' }}
@@ -211,7 +222,7 @@
         </header>
 
         <!-- VIEW WRAPPER -->
-        <main class="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+        <main class="flex-1 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
 
             <!-- ================================================================= -->
             <!-- VIEW 1: DASHBOARD -->
@@ -362,13 +373,13 @@
             <!-- ================================================================= -->
             <!-- VIEW 2: CREATE POST (PLATFORM TABS & LIVE MOCKUP PREVIEWS) -->
             <!-- ================================================================= -->
-            <div id="viewCreate" class="hidden space-y-6">
-                <form id="uploadForm" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div id="viewCreate" class="hidden space-y-5 sm:space-y-6">
+                <form id="uploadForm" class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8">
                     
                     <!-- LEFT COLUMN: Video Uploader & Multi-Account Selector (5 Cols) -->
-                    <div class="lg:col-span-5 space-y-6">
+                    <div class="lg:col-span-5 space-y-5 sm:space-y-6">
                         <!-- Video Uploader Card -->
-                        <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl relative overflow-hidden">
+                        <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl relative overflow-hidden">
                             <h2 class="text-base font-semibold text-white mb-4 flex items-center justify-between">
                                 <span class="flex items-center">
                                     <i data-lucide="video" class="w-5 h-5 mr-2 text-purple-400"></i>
@@ -412,7 +423,7 @@
                         </div>
 
                         <!-- MULTI-ACCOUNT TARGET SELECTOR -->
-                        <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+                        <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-300 flex items-center">
                                     <i data-lucide="share-2" class="w-4 h-4 mr-2 text-purple-400"></i>
@@ -433,8 +444,8 @@
                     </div>
 
                     <!-- RIGHT COLUMN: Platform Tabs, Mockup Previews, Publish & Terminal (7 Cols) -->
-                    <div class="lg:col-span-7 space-y-6">
-                        <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
+                    <div class="lg:col-span-7 space-y-5 sm:space-y-6">
+                        <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
                             
                             <!-- Mode Switcher: Immediate vs Schedule -->
                             <div class="bg-gray-900 p-1.5 rounded-xl border border-gray-800 flex items-center space-x-1">
@@ -463,8 +474,8 @@
                             <!-- ========================================================= -->
                             <!-- PLATFORM-SPECIFIC METADATA TABS (Blueprint Feature 2) -->
                             <!-- ========================================================= -->
-                            <div class="border-b border-gray-800 flex items-center justify-between">
-                                <div class="flex space-x-2">
+                            <div class="border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap gap-1 sm:space-x-2 overflow-x-auto">
                                     <button type="button" onclick="switchMetaTab('general')" id="tabBtn-general" class="meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-purple-500 text-purple-300 transition flex items-center space-x-1.5 cursor-pointer">
                                         <i data-lucide="globe" class="w-3.5 h-3.5"></i>
                                         <span>General (All)</span>
@@ -624,13 +635,13 @@
                             </div>
 
                             <!-- Buttons Row: Save Draft + Publish / Schedule Everywhere -->
-                            <div class="pt-2 flex items-center space-x-3">
-                                <button type="button" id="saveDraftBtn" onclick="saveCurrentAsDraft()" class="py-3.5 px-5 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold text-xs flex items-center justify-center space-x-1.5 transition cursor-pointer">
+                            <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                                <button type="button" id="saveDraftBtn" onclick="saveCurrentAsDraft()" class="py-3 sm:py-3.5 px-5 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold text-xs flex items-center justify-center space-x-1.5 transition cursor-pointer">
                                     <i data-lucide="save" class="w-4 h-4 text-purple-400"></i>
                                     <span>Save Draft</span>
                                 </button>
 
-                                <button type="submit" id="publishBtn" class="flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-purple-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+                                <button type="submit" id="publishBtn" class="flex-1 py-3 sm:py-3.5 px-6 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-purple-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
                                     <i data-lucide="rocket" class="w-4 h-4"></i>
                                     <span id="publishBtnText">🚀 Publish Everywhere</span>
                                 </button>
@@ -685,13 +696,13 @@
             <!-- ================================================================= -->
             <div id="viewAi" class="hidden space-y-6">
                 <!-- AI Engine Banner -->
-                <div class="rounded-2xl bg-gradient-to-r from-amber-950/40 via-purple-950/30 to-indigo-950/20 border border-amber-500/30 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="rounded-2xl bg-gradient-to-r from-amber-950/40 via-purple-950/30 to-indigo-950/20 border border-amber-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-                            <h2 class="text-base font-bold text-white flex items-center">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+                            <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>AI Social Content Assistant</span>
-                                <span class="ml-2 text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">Module 01</span>
+                                <span class="text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">Module 01</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Generate viral titles, SEO descriptions, and platform-compliant hashtags for YouTube Shorts & Reels in seconds.</p>
@@ -708,7 +719,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     
                     <!-- LEFT COLUMN: Generator Controls (5 Cols) -->
-                    <div class="lg:col-span-5 bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
+                    <div class="lg:col-span-5 bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
                         <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                             <h3 class="text-sm font-semibold text-white flex items-center">
                                 <i data-lucide="sliders" class="w-4 h-4 mr-2 text-amber-400"></i>
@@ -734,7 +745,7 @@
                         </div>
 
                         <!-- Platform & Language Row -->
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-medium text-gray-400 mb-1">Target Platform</label>
                                 <select id="aiPlatformSelect" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
@@ -755,7 +766,7 @@
                         </div>
 
                         <!-- Tone & Suggestions Count Row -->
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-medium text-gray-400 mb-1">Tone & Vibe</label>
                                 <select id="aiToneSelect" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
@@ -897,13 +908,13 @@
             <!-- ================================================================= -->
             <div id="viewBulk" class="hidden space-y-6">
                 <!-- Header Banner -->
-                <div class="rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-blue-950/20 border border-indigo-500/30 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-blue-950/20 border border-indigo-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse"></span>
-                            <h2 class="text-base font-bold text-white flex items-center">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse shrink-0"></span>
+                            <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>Bulk Upload & Scheduling Studio</span>
-                                <span class="ml-2 text-[10px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full">Module 02</span>
+                                <span class="text-[10px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full">Module 02</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Upload 10, 20+ videos at once, auto-assign schedule slots, and generate titles with AI in bulk.</p>
@@ -917,8 +928,8 @@
                 </div>
 
                 <!-- Drag & Drop Zone for Multiple Videos -->
-                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
-                    <div id="bulkDropZone" class="border-2 border-dashed border-gray-700 hover:border-indigo-500 rounded-2xl p-8 transition-all duration-200 text-center cursor-pointer bg-gray-900/40 group relative">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
+                    <div id="bulkDropZone" class="border-2 border-dashed border-gray-700 hover:border-indigo-500 rounded-2xl p-5 sm:p-8 transition-all duration-200 text-center cursor-pointer bg-gray-900/40 group relative">
                         <input type="file" id="bulkVideoInput" multiple accept="video/mp4,video/quicktime,video/webm" class="hidden">
                         
                         <div id="bulkDropPrompt" class="py-4 flex flex-col items-center">
@@ -947,12 +958,12 @@
                 <div id="bulkBatchWorkspace" class="hidden space-y-5">
                     
                     <!-- Global Scheduling & Action Controls -->
-                    <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+                    <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                         <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-gray-800 pb-4">
-                            <div class="flex items-center space-x-3">
-                                <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Scheduling Strategy:</span>
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 w-full lg:w-auto">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400 shrink-0">Scheduling Strategy:</span>
                                 
-                                <div class="flex space-x-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
+                                <div class="flex flex-wrap gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800 w-full sm:w-auto">
                                     <button type="button" onclick="setBulkMode('queue')" id="bulkModeBtn-queue" class="bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow cursor-pointer">
                                         Queue Slots (Daily 09:00, 14:00, 19:00)
                                     </button>
@@ -982,13 +993,13 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center space-x-2.5 shrink-0 pt-2 md:pt-0">
-                                <button type="button" id="bulkAiTitleBtn" onclick="triggerBulkAiTitles()" class="py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center space-x-1.5 transition cursor-pointer">
+                            <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto shrink-0 pt-2 md:pt-0">
+                                <button type="button" id="bulkAiTitleBtn" onclick="triggerBulkAiTitles()" class="flex-1 sm:flex-none justify-center py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center space-x-1.5 transition cursor-pointer">
                                     <i data-lucide="sparkles" class="w-4 h-4"></i>
                                     <span id="bulkAiTitleBtnText">✨ AI Auto-Title All</span>
                                 </button>
                                 
-                                <button type="button" id="bulkScheduleConfirmBtn" onclick="confirmScheduleBulkBatch()" class="py-2.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-xs shadow-lg shadow-indigo-600/30 flex items-center space-x-2 transition cursor-pointer">
+                                <button type="button" id="bulkScheduleConfirmBtn" onclick="confirmScheduleBulkBatch()" class="flex-1 sm:flex-none justify-center py-2.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-xs shadow-lg shadow-indigo-600/30 flex items-center space-x-2 transition cursor-pointer">
                                     <i data-lucide="calendar" class="w-4 h-4"></i>
                                     <span>🚀 Schedule All Videos</span>
                                 </button>
@@ -997,7 +1008,7 @@
                     </div>
 
                     <!-- Bulk Items Table -->
-                    <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+                    <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                         <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                             <div class="flex items-center space-x-2">
                                 <i data-lucide="table" class="w-4 h-4 text-indigo-400"></i>
@@ -1051,13 +1062,13 @@
             <!-- ================================================================= -->
             <div id="viewAnalytics" class="hidden space-y-6">
                 <!-- Analytics Header Banner -->
-                <div class="rounded-2xl bg-gradient-to-r from-emerald-950/40 via-teal-950/30 to-blue-950/20 border border-emerald-500/30 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="rounded-2xl bg-gradient-to-r from-emerald-950/40 via-teal-950/30 to-blue-950/20 border border-emerald-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <h2 class="text-base font-bold text-white flex items-center">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                            <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>Multi-Channel Analytics & Performance Hub</span>
-                                <span class="ml-2 text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">Module 03</span>
+                                <span class="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">Module 03</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Unified metrics across YouTube Shorts, Facebook Reels, and Instagram Reels with cross-platform comparison.</p>
@@ -1306,13 +1317,13 @@
             <!-- ================================================================= -->
             <div id="viewMedia" class="hidden space-y-6">
                 <!-- Media Library Banner & Storage Quota -->
-                <div class="rounded-2xl bg-gradient-to-r from-cyan-950/40 via-blue-950/30 to-purple-950/20 border border-cyan-500/30 p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                <div class="rounded-2xl bg-gradient-to-r from-cyan-950/40 via-blue-950/30 to-purple-950/20 border border-cyan-500/30 p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
-                            <h2 class="text-base font-bold text-white flex items-center">
+                            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
+                            <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>Creative Media Library & Asset Manager</span>
-                                <span class="ml-2 text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full">Module 04</span>
+                                <span class="text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full">Module 04</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Store reusable videos and creative assets in folders, with 1-click 'Send to Create Post'.</p>
@@ -1335,7 +1346,7 @@
                 </div>
 
                 <!-- Media Action Bar & Folders Navigation -->
-                <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
                     <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-gray-800 pb-4">
                         <!-- Folders Pills -->
                         <div id="mediaFoldersList" class="flex flex-wrap items-center gap-2">
@@ -1346,7 +1357,7 @@
                         </div>
 
                         <!-- Action Buttons -->
-                        <div class="flex items-center space-x-2.5 shrink-0">
+                        <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto shrink-0">
                             <button type="button" onclick="openNewFolderModal()" class="py-2 px-3 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white text-xs font-medium flex items-center space-x-1.5 transition cursor-pointer">
                                 <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-cyan-400"></i>
                                 <span>+ New Folder</span>
@@ -1385,16 +1396,16 @@
             <!-- VIEW 3: CONTENT CALENDAR (Blueprint Step 1 Visual Calendar) -->
             <!-- ================================================================= -->
             <div id="viewCalendar" class="hidden space-y-6">
-                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
                     
                     <!-- Calendar Header Controls -->
                     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
-                        <div class="flex items-center space-x-3">
+                        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                             <h2 id="calCurrentMonthTitle" class="text-lg font-bold text-white">November 2026</h2>
                             <span class="text-xs text-purple-400 font-mono bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full">Interactive Grid</span>
                         </div>
 
-                        <div class="flex items-center space-x-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <button type="button" onclick="navigateCalendar(-1)" class="p-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition cursor-pointer">
                                 <i data-lucide="chevron-left" class="w-4 h-4"></i>
                             </button>
@@ -1411,20 +1422,25 @@
                         </div>
                     </div>
 
-                    <!-- Calendar Day Labels -->
-                    <div class="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-gray-400 py-1 font-mono uppercase tracking-wider">
-                        <div>Sun</div>
-                        <div>Mon</div>
-                        <div>Tue</div>
-                        <div>Wed</div>
-                        <div>Thu</div>
-                        <div>Fri</div>
-                        <div>Sat</div>
-                    </div>
+                    <!-- Scrollable Calendar Container on Mobile -->
+                    <div class="overflow-x-auto pb-2">
+                        <div class="min-w-[640px] space-y-2">
+                            <!-- Calendar Day Labels -->
+                            <div class="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-gray-400 py-1 font-mono uppercase tracking-wider">
+                                <div>Sun</div>
+                                <div>Mon</div>
+                                <div>Tue</div>
+                                <div>Wed</div>
+                                <div>Thu</div>
+                                <div>Fri</div>
+                                <div>Sat</div>
+                            </div>
 
-                    <!-- Calendar Grid -->
-                    <div id="calendarGrid" class="grid grid-cols-7 gap-2 min-h-[500px]">
-                        <!-- Rendered dynamically by app.js -->
+                            <!-- Calendar Grid -->
+                            <div id="calendarGrid" class="grid grid-cols-7 gap-2 min-h-[460px] sm:min-h-[500px]">
+                                <!-- Rendered dynamically by app.js -->
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1434,8 +1450,8 @@
             <!-- ================================================================= -->
             <div id="viewQueue" class="hidden space-y-6">
                 <!-- Queue Auto-Slot Settings -->
-                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
-                    <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3">
                         <div class="flex items-center space-x-2">
                             <i data-lucide="sliders" class="w-4 h-4 text-purple-400"></i>
                             <h3 class="text-sm font-semibold text-white">Auto-Post Queue Settings (Default Schedule Slots)</h3>
@@ -1487,11 +1503,11 @@
             <!-- VIEW 5: DRAFTS & POST HISTORY -->
             <!-- ================================================================= -->
             <div id="viewHistory" class="hidden space-y-6">
-                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
                     
                     <!-- Filter Tabs & Search -->
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
-                        <div class="flex space-x-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
+                        <div class="flex flex-wrap gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
                             <button type="button" onclick="filterHistory('ALL')" id="filterHist-ALL" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-purple-600 text-white shadow cursor-pointer">All Posts</button>
                             <button type="button" onclick="filterHistory('PUBLISHED')" id="filterHist-PUBLISHED" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer">Published</button>
                             <button type="button" onclick="filterHistory('SCHEDULED')" id="filterHist-SCHEDULED" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer">Scheduled</button>
@@ -1515,8 +1531,8 @@
             <!-- VIEW 6: TEMPLATES & SNIPPETS -->
             <!-- ================================================================= -->
             <div id="viewTemplates" class="hidden space-y-6">
-                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
-                    <div class="flex items-center justify-between border-b border-gray-800 pb-4">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-4">
                         <div>
                             <h3 class="text-base font-semibold text-white">Reusable Post Templates & Snippets</h3>
                             <p class="text-xs text-gray-400">Save boilerplate captions, call-to-actions, and hashtags to insert with 1-click.</p>
@@ -1538,13 +1554,13 @@
             <!-- ================================================================= -->
             <div id="viewAccounts" class="hidden space-y-6">
                 <!-- Header Banner -->
-                <div class="rounded-2xl bg-gradient-to-r from-red-950/40 via-purple-950/30 to-blue-950/30 border border-purple-500/30 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="rounded-2xl bg-gradient-to-r from-red-950/40 via-purple-950/30 to-blue-950/30 border border-purple-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <h2 class="text-base font-bold text-white flex items-center">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                            <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>1-Click Social Accounts Hub</span>
-                                <span class="ml-2 text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full">OAuth 2.0</span>
+                                <span class="text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full">OAuth 2.0</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Connect your YouTube channels, Facebook Pages, and Instagram profiles in 1 click without entering complex API keys.</p>
@@ -1713,7 +1729,7 @@
             <!-- ================================================================= -->
             {% if current_user and current_user.role == 'admin' %}
             <div id="viewSettings" class="hidden space-y-6">
-                <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-6">
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-6">
                     <div class="border-b border-gray-800 pb-4">
                         <h3 class="text-base font-semibold text-white">API Keys, Tokens & Server Settings</h3>
                         <p class="text-xs text-gray-400">Configure Meta Graph API credentials, YouTube client secrets, and creator preferences.</p>
@@ -1952,7 +1968,7 @@
                     <textarea id="quickAiTopicInput" rows="3" placeholder="e.g. 3 Hidden Google tricks that will save your time..." class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-400"></textarea>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-medium text-gray-400 mb-1">Language</label>
                         <select id="quickAiLangSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400">
@@ -2058,7 +2074,7 @@
     </div>
 
     <!-- Application Script -->
-    <script src="/static/js/app.js?v=3.7"></script>
+    <script src="/static/js/app.js?v=3.8"></script>
     <script>
         lucide.createIcons();
     </script>
