@@ -6,8 +6,9 @@ using Google Gemini API, OpenAI API, and Smart Fallback Generation.
 import os
 import json
 import re
+import random
 import httpx
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, Tuple
 
 from backend.settings_manager import get_current_settings
 from backend.database import save_ai_generation, log_ai_usage
@@ -17,13 +18,54 @@ class AIAssistant:
     def __init__(self):
         pass
 
+    @staticmethod
+    def _clean_api_key(value: Optional[str]) -> str:
+        return (value or "").strip().strip('"').strip("'").strip()
+
+    @staticmethod
+    def _smart_title_case(topic: str) -> str:
+        """Capitalizes words cleanly while preserving uppercase acronyms like HTML, CSS, AI, API."""
+        words = (topic or "").strip().split()
+        formatted = []
+        for w in words:
+            if w.isupper() and len(w) >= 2:
+                formatted.append(w)
+            elif any(c.isupper() for c in w[1:]):
+                formatted.append(w)
+            else:
+                formatted.append(w[:1].upper() + w[1:])
+        return " ".join(formatted)
+
+    @staticmethod
+    def _parse_ai_json(raw_text: str) -> Dict[str, Any]:
+        cleaned = (raw_text or "").strip()
+        if cleaned.startswith("```"):
+            cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+            cleaned = re.sub(r"\s*```$", "", cleaned)
+        parsed = json.loads(cleaned)
+        if not isinstance(parsed, dict) or not parsed.get("titles"):
+            raise ValueError("AI JSON missing required 'titles' field")
+        return parsed
+
+    @staticmethod
+    def _summarize_api_error(provider: str, err: Exception) -> str:
+        msg = str(err)
+        if "429" in msg or "insufficient_quota" in msg:
+            return f"{provider} quota/billing limit (HTTP 429) — check billing/credits on {provider}"
+        if "401" in msg or "invalid_api_key" in msg or "API_KEY_INVALID" in msg:
+            return f"{provider} rejected the API key (HTTP 401/403) — verify key value"
+        if "404" in msg:
+            return f"{provider} model endpoint unavailable (HTTP 404)"
+        short = msg.splitlines()[0][:140]
+        return f"{provider} error: {short}"
+
     def get_api_credentials(self) -> Dict[str, str]:
         settings = get_current_settings()
-        gemini_key = os.getenv("GEMINI_API_KEY") or settings.get("GEMINI_API_KEY") or ""
-        openai_key = os.getenv("OPENAI_API_KEY") or settings.get("OPENAI_API_KEY") or ""
+        gemini_key = self._clean_api_key(os.getenv("GEMINI_API_KEY") or settings.get("GEMINI_API_KEY"))
+        openai_key = self._clean_api_key(os.getenv("OPENAI_API_KEY") or settings.get("OPENAI_API_KEY"))
         return {
-            "gemini_api_key": gemini_key.strip(),
-            "openai_api_key": openai_key.strip()
+            "gemini_api_key": gemini_key,
+            "openai_api_key": openai_key
         }
 
     def generate_social_content(
@@ -47,6 +89,7 @@ class AIAssistant:
         results = None
         model_used = "smart-viral-engine"
         tokens_est = 0
+        warnings: List[str] = []
 
         # 1. Try Gemini API if key is available
         if creds["gemini_api_key"]:
@@ -60,7 +103,9 @@ class AIAssistant:
                     num_suggestions=num_suggestions
                 )
             except Exception as ge:
-                print(f"[AIAssistant] Gemini API error: {ge}, falling back to OpenAI/heuristic...")
+                warn_msg = self._summarize_api_error("Gemini", ge)
+                warnings.append(warn_msg)
+                print(f"[AIAssistant] {warn_msg}")
 
         # 2. Try OpenAI API if Gemini failed or no key, but OpenAI key exists
         if not results and creds["openai_api_key"]:
@@ -73,11 +118,16 @@ class AIAssistant:
                     language=language,
                     num_suggestions=num_suggestions
                 )
+                warnings.clear()
             except Exception as oe:
-                print(f"[AIAssistant] OpenAI API error: {oe}, falling back to heuristic...")
+                warn_msg = self._summarize_api_error("OpenAI", oe)
+                warnings.append(warn_msg)
+                print(f"[AIAssistant] {warn_msg}")
 
-        # 3. Built-in Smart Viral Engine (Guaranteed zero-failure offline fallback)
+        # 3. Built-in Smart Engine (Guaranteed zero-failure offline fallback)
         if not results:
+            if not creds["gemini_api_key"] and not creds["openai_api_key"]:
+                warnings.append("No GEMINI_API_KEY or OPENAI_API_KEY configured — using built-in template engine")
             results, model_used, tokens_est = self._generate_with_viral_heuristics(
                 topic=topic_clean,
                 platform=platform,
@@ -86,7 +136,7 @@ class AIAssistant:
                 num_suggestions=num_suggestions
             )
 
-        # Persist to SQLite Database
+        # Persist to SQLite/PostgreSQL Database
         saved_record = save_ai_generation(
             topic=topic_clean,
             platform=platform,
@@ -105,6 +155,7 @@ class AIAssistant:
         return {
             "id": saved_record["id"],
             "model": model_used,
+            "warning": " | ".join(warnings) if warnings else None,
             "topic": topic_clean,
             "platform": platform,
             "tone": tone,
@@ -157,10 +208,10 @@ Return strictly JSON matching this structure:
         tone: str,
         language: str,
         num_suggestions: int
-    ) -> tuple[Dict[str, Any], str, int]:
+    ) -> Tuple[Dict[str, Any], str, int]:
         prompt = self._build_prompt(topic, platform, tone, language, num_suggestions)
-        models = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]
-        
+        models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"]
+
         last_err = None
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
@@ -172,16 +223,17 @@ Return strictly JSON matching this structure:
                 }
             }
             try:
-                with httpx.Client(timeout=20.0) as client:
+                with httpx.Client(timeout=25.0) as client:
                     resp = client.post(url, json=payload)
                 if resp.status_code == 200:
                     data = resp.json()
                     candidates = data.get("candidates", [])
                     if candidates:
                         raw_text = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                        parsed = json.loads(raw_text)
+                        parsed = self._parse_ai_json(raw_text)
                         tokens_est = data.get("usageMetadata", {}).get("totalTokenCount", 400)
                         return parsed, model, tokens_est
+                    last_err = "Empty candidates returned by Gemini"
                 else:
                     last_err = f"HTTP {resp.status_code}: {resp.text}"
             except Exception as e:
@@ -196,31 +248,39 @@ Return strictly JSON matching this structure:
         tone: str,
         language: str,
         num_suggestions: int
-    ) -> tuple[Dict[str, Any], str, int]:
+    ) -> Tuple[Dict[str, Any], str, int]:
         prompt = self._build_prompt(topic, platform, tone, language, num_suggestions)
         url = "https://api.openai.com/v1/chat/completions"
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json"
         }
-        payload = {
-            "model": "gpt-4o-mini",
-            "messages": [
-                {"role": "system", "content": "You are a professional social media content generator. Output only valid JSON."},
-                {"role": "user", "content": prompt}
-            ],
-            "response_format": {"type": "json_object"},
-            "temperature": 0.7
-        }
-        with httpx.Client(timeout=20.0) as client:
-            resp = client.post(url, headers=headers, json=payload)
-        if resp.status_code == 200:
-            data = resp.json()
-            raw_content = data["choices"][0]["message"]["content"]
-            parsed = json.loads(raw_content)
-            tokens = data.get("usage", {}).get("total_tokens", 350)
-            return parsed, "gpt-4o-mini", tokens
-        raise RuntimeError(f"OpenAI error {resp.status_code}: {resp.text}")
+        last_err = None
+        for model in ("gpt-4o-mini", "gpt-4.1-mini"):
+            payload = {
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": "You are a professional social media content generator. Output only valid JSON."},
+                    {"role": "user", "content": prompt}
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": 0.75
+            }
+            try:
+                with httpx.Client(timeout=30.0) as client:
+                    resp = client.post(url, headers=headers, json=payload)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    raw_content = data["choices"][0]["message"]["content"]
+                    parsed = self._parse_ai_json(raw_content)
+                    tokens = data.get("usage", {}).get("total_tokens", 350)
+                    return parsed, model, tokens
+                last_err = f"OpenAI error {resp.status_code}: {resp.text}"
+                if resp.status_code in (401, 403, 429):
+                    break
+            except Exception as e:
+                last_err = str(e)
+        raise RuntimeError(last_err or "OpenAI request failed")
 
     def _generate_with_viral_heuristics(
         self,
@@ -229,11 +289,11 @@ Return strictly JSON matching this structure:
         tone: str,
         language: str,
         num_suggestions: int
-    ) -> tuple[Dict[str, Any], str, int]:
+    ) -> Tuple[Dict[str, Any], str, int]:
         """
         Smart offline heuristic template generator.
-        Produces highly realistic, click-worthy titles and tailored descriptions
-        in English, Hindi, or Hinglish.
+        Produces varied, tone-aware titles (without repeating one fixed hook) and
+        tailored descriptions in English, Hindi, or Hinglish.
         """
         raw_words = re.findall(r"\w+", topic)
         clean_words = [w.lower() for w in raw_words if len(w) > 2]
@@ -241,16 +301,104 @@ Return strictly JSON matching this structure:
         fb_tags = [f"#{w}" for w in yt_keywords[:5]] + ["#reels", "#viral"]
         ig_tags = [f"#{w}" for w in yt_keywords[:5]] + ["#explorepage", "#reelsinstagram"]
 
-        topic_cap = topic.strip().capitalize()
+        topic_cap = self._smart_title_case(topic)
+        lang_key = (language or "hinglish").strip().lower()
+        tone_key = (tone or "viral").strip().lower()
 
-        if language == "hinglish":
-            titles = [
-                f"{topic_cap}: Ye Galti Mat Karna! 😱 #Shorts",
-                f"99% Log Ye Nahi Jante: {topic_cap} 🔥 #Shorts",
-                f"{topic_cap} Ka Sabse Asan Tarika 🚀 #Shorts",
-                f"Top Secret Tips for {topic_cap} 🤯 #Shorts",
-                f"{topic_cap} Explained in 30 Seconds! ⚡ #Shorts"
-            ][:num_suggestions]
+        templates: Dict[str, Dict[str, List[str]]] = {
+            "hinglish": {
+                "viral": [
+                    f"{topic_cap} Seekhne Ka Sabse Fast Tarika 🚀 #Shorts",
+                    f"{topic_cap}: 5 Pro Tips Jo Kaam Aayengi 🔥 #Shorts",
+                    f"{topic_cap} Explained in 30 Seconds ⚡ #Shorts",
+                    f"Beginners ke liye {topic_cap} Smart Guide 💡 #Shorts",
+                    f"{topic_cap} Master Karne ka Asan Formula 🎯 #Shorts",
+                    f"Real-World {topic_cap} Demo & Workflow 💻 #Shorts",
+                ],
+                "educational": [
+                    f"{topic_cap} Step-by-Step Guide (Beginners) 📚 #Shorts",
+                    f"How {topic_cap} Actually Works in 30s 🧠 #Shorts",
+                    f"{topic_cap} Core Concepts Made Simple ✨ #Shorts",
+                    f"Complete {topic_cap} Roadmap & Tips 🎯 #Shorts",
+                    f"Learn {topic_cap} Smarter, Not Harder 💡 #Shorts",
+                ],
+                "casual": [
+                    f"Chalo {topic_cap} Samajhte Hain Easily! 😄 #Shorts",
+                    f"{topic_cap} ka Quick Mini Tutorial ⚡ #Shorts",
+                    f"Aaj Dekho {topic_cap} Kaise Kaam Karta Hai 👀 #Shorts",
+                    f"{topic_cap} Easy Tricks for Daily Use ✨ #Shorts",
+                    f"Quick {topic_cap} Breakdown in 30 Seconds 🎬 #Shorts",
+                ],
+                "professional": [
+                    f"{topic_cap}: Best Practices & Clean Workflow 💼 #Shorts",
+                    f"Modern {topic_cap} Guide for Creators & Devs ⚡ #Shorts",
+                    f"Production-Ready {topic_cap} Tips You Need 🚀 #Shorts",
+                    f"{topic_cap} Architecture & Key Insights 📊 #Shorts",
+                    f"Level Up Your {topic_cap} Skills Today 🎯 #Shorts",
+                ],
+            },
+            "hindi": {
+                "viral": [
+                    f"{topic_cap} सीखने का सबसे आसान तरीका 🚀 #Shorts",
+                    f"{topic_cap}: 5 कमाल के टिप्स जो तुरंत काम आएंगे 🔥 #Shorts",
+                    f"सिर्फ 30 सेकंड में {topic_cap} समझें ⚡ #Shorts",
+                    f"{topic_cap} को मास्टर करने की स्मार्ट ट्रिक 🎯 #Shorts",
+                    f"शुरुआती लोगों के लिए {topic_cap} गाइड 💡 #Shorts",
+                ],
+                "educational": [
+                    f"{topic_cap} की पूरी जानकारी स्टेप-बाय-स्टेप 📚 #Shorts",
+                    f"{topic_cap} कैसे काम करता है? आसान भाषा में 🧠 #Shorts",
+                    f"{topic_cap} सीखने का सही रोडमैप 🎯 #Shorts",
+                    f"आसान शब्दों में {topic_cap} का पूरा कॉन्सेप्ट ✨ #Shorts",
+                ],
+                "casual": [
+                    f"चलो आसानी से {topic_cap} सीखते हैं! 😄 #Shorts",
+                    f"{topic_cap} का छोटा और मज़ेदार ट्यूटोरियल ⚡ #Shorts",
+                    f"देखिए {topic_cap} कैसे किया जाता है 👀 #Shorts",
+                    f"रोज़ काम आने वाली {topic_cap} ट्रिक्स ✨ #Shorts",
+                ],
+                "professional": [
+                    f"{topic_cap}: प्रोफेशनल बेस्ट प्रैक्टिसेस 💼 #Shorts",
+                    f"आधुनिक {topic_cap} के मुख्य सिद्धांत 📊 #Shorts",
+                    f"{topic_cap} में अपनी स्किल्स को बेहतर बनाएं 🚀 #Shorts",
+                    f"प्रोजेक्ट्स के लिए {topic_cap} की ज़रूरी बातें 🎯 #Shorts",
+                ],
+            },
+            "english": {
+                "viral": [
+                    f"The Fastest Way to Learn {topic_cap} 🚀 #Shorts",
+                    f"5 Game-Changing {topic_cap} Tips 🔥 #Shorts",
+                    f"{topic_cap} Explained in 30 Seconds ⚡ #Shorts",
+                    f"A Smarter Approach to {topic_cap} 💡 #Shorts",
+                    f"Master {topic_cap} With This Simple Trick 🎯 #Shorts",
+                ],
+                "educational": [
+                    f"{topic_cap} Step-by-Step for Beginners 📚 #Shorts",
+                    f"How {topic_cap} Works Under the Hood 🧠 #Shorts",
+                    f"Essential {topic_cap} Concepts Simplified ✨ #Shorts",
+                    f"Your Practical {topic_cap} Roadmap 🎯 #Shorts",
+                ],
+                "casual": [
+                    f"Quick & Easy {topic_cap} Walkthrough ⚡ #Shorts",
+                    f"Let's Build With {topic_cap} in 30 Seconds 🎬 #Shorts",
+                    f"Simple {topic_cap} Tricks You'll Love ✨ #Shorts",
+                    f"Trying {topic_cap} the Smart Way 👀 #Shorts",
+                ],
+                "professional": [
+                    f"{topic_cap}: Production Best Practices 💼 #Shorts",
+                    f"Modern {topic_cap} Workflow & Insights 🚀 #Shorts",
+                    f"Clean {topic_cap} Patterns Every Pro Uses 📊 #Shorts",
+                    f"Level Up Your {topic_cap} Craft Today 🎯 #Shorts",
+                ],
+            },
+        }
+
+        lang_pool = templates.get(lang_key, templates["hinglish"])
+        pool = list(lang_pool.get(tone_key, lang_pool["viral"]))
+        random.shuffle(pool)
+        titles = pool[:max(1, num_suggestions)]
+
+        if lang_key == "hinglish":
 
             desc_general = (
                 f"{topic_cap} ke baare me sabse important jaankari!\n\n"
@@ -274,13 +422,8 @@ Return strictly JSON matching this structure:
                 f"{' '.join(ig_tags)}"
             )
 
-        elif language == "hindi":
-            titles = [
-                f"{topic_cap}: यह गलती कभी मत करना! 😱 #Shorts",
-                f"99% लोग यह नहीं जानते: {topic_cap} 🔥 #Shorts",
-                f"{topic_cap} का सबसे आसान तरीका 🚀 #Shorts",
-                f"{topic_cap} के गुप्त रहस्य! 🤯 #Shorts"
-            ][:num_suggestions]
+        elif lang_key == "hindi":
+            pass  # Titles already generated from tone-aware hindi pool above
 
             desc_general = (
                 f"{topic_cap} के बारे में संपूर्ण जानकारी!\n\n"
@@ -302,14 +445,8 @@ Return strictly JSON matching this structure:
                 f"{topic_cap}\n\n"
                 f"{' '.join(ig_tags)}"
             )
-        else: # english
-            titles = [
-                f"{topic_cap}: Stop Doing This Wrong! 😱 #Shorts",
-                f"99% of People Don't Know This About {topic_cap} 🔥 #Shorts",
-                f"The Smartest Way to Do {topic_cap} 🚀 #Shorts",
-                f"Top 3 Secrets About {topic_cap} 🤯 #Shorts",
-                f"{topic_cap} Explained in Under 30 Seconds! ⚡ #Shorts"
-            ][:num_suggestions]
+        else:  # english
+            pass  # Titles already generated from tone-aware english pool above
 
             desc_general = (
                 f"Here is everything you need to know about {topic_cap}!\n\n"

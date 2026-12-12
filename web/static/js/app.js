@@ -1751,7 +1751,12 @@ function renderAiResults(genResult) {
 
     if (emptyState) emptyState.classList.add('hidden');
     if (resultCont) resultCont.classList.remove('hidden');
-    if (engineLabel) engineLabel.textContent = genResult.model || 'Gemini 1.5 Flash';
+    if (engineLabel) {
+        engineLabel.textContent = genResult.warning
+            ? `${genResult.model || 'smart-viral-engine'} (${genResult.warning})`
+            : (genResult.model || 'Gemini / OpenAI');
+        engineLabel.className = genResult.warning ? 'text-amber-400 font-mono text-[11px]' : '';
+    }
 
     // 1. Render Title Variations
     const titlesList = document.getElementById('aiTitlesList');
