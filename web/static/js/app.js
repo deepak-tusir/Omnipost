@@ -221,7 +221,7 @@ function switchMetaTab(tabName) {
         const content = document.getElementById(`metaTab-${t}`);
         if (btn) {
             btn.className = (t === tabName)
-                ? 'meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-purple-500 text-purple-300 transition flex items-center space-x-1.5 cursor-pointer'
+                ? 'meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-amber-400 text-amber-300 transition flex items-center space-x-1.5 cursor-pointer'
                 : 'meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition flex items-center space-x-1.5 cursor-pointer';
         }
         if (content) {
@@ -384,14 +384,14 @@ function initDropZone() {
     ['dragenter', 'dragover'].forEach(name => {
         dropZone.addEventListener(name, (e) => {
             e.preventDefault();
-            dropZone.classList.add('border-purple-500', 'bg-purple-950/20');
+            dropZone.classList.add('border-amber-400', 'bg-amber-950/20');
         });
     });
 
     ['dragleave', 'drop'].forEach(name => {
         dropZone.addEventListener(name, (e) => {
             e.preventDefault();
-            dropZone.classList.remove('border-purple-500', 'bg-purple-950/20');
+            dropZone.classList.remove('border-amber-400', 'bg-amber-950/20');
         });
     });
 
@@ -451,7 +451,7 @@ function initModeSwitcher() {
 
     modePostNow.addEventListener('click', () => {
         isScheduledMode = false;
-        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow cursor-pointer';
+        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 text-gray-950 font-bold shadow cursor-pointer';
         modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
         scheduleTimeContainer.classList.add('hidden');
         if (publishBtnText) publishBtnText.textContent = '🚀 Publish Everywhere';
@@ -459,7 +459,7 @@ function initModeSwitcher() {
 
     modeSchedule.addEventListener('click', () => {
         isScheduledMode = true;
-        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow cursor-pointer';
+        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 text-gray-950 font-bold shadow cursor-pointer';
         modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
         scheduleTimeContainer.classList.remove('hidden');
         if (publishBtnText) publishBtnText.textContent = '⏰ Schedule Across Accounts';
@@ -524,7 +524,7 @@ function renderAccountsChecklist() {
         container.innerHTML = `
             <div class="text-center py-6 space-y-2">
                 <p class="text-xs text-gray-400">No social accounts connected yet.</p>
-                <button type="button" onclick="switchView('accounts')" class="text-xs text-purple-400 underline font-mono">Connect Facebook or YouTube now →</button>
+                <button type="button" onclick="switchView('accounts')" class="text-xs text-amber-400 underline font-mono">Connect Facebook or YouTube now →</button>
             </div>
         `;
         return;
@@ -545,7 +545,7 @@ function renderAccountsChecklist() {
                                 <span class="w-2 h-2 rounded-full bg-red-500"></span>
                                 <span class="font-medium text-white">${escapeHtml(a.name)}</span>
                             </div>
-                            <input type="checkbox" name="target_account" data-platform="youtube" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-purple-600 focus:ring-purple-500 bg-gray-800">
+                            <input type="checkbox" name="target_account" data-platform="youtube" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-amber-400 focus:ring-amber-400 bg-gray-800">
                         </label>
                     `).join('')}
                 </div>
@@ -566,7 +566,7 @@ function renderAccountsChecklist() {
                                 <span class="w-2 h-2 rounded-full bg-blue-500"></span>
                                 <span class="font-medium text-white">${escapeHtml(a.name)}</span>
                             </div>
-                            <input type="checkbox" name="target_account" data-platform="facebook" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-purple-600 focus:ring-purple-500 bg-gray-800">
+                            <input type="checkbox" name="target_account" data-platform="facebook" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-amber-400 focus:ring-amber-400 bg-gray-800">
                         </label>
                     `).join('')}
                 </div>
@@ -587,7 +587,7 @@ function renderAccountsChecklist() {
                                 <span class="w-2 h-2 rounded-full bg-pink-500"></span>
                                 <span class="font-medium text-white">${escapeHtml(a.name)}</span>
                             </div>
-                            <input type="checkbox" name="target_account" data-platform="instagram" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-purple-600 focus:ring-purple-500 bg-gray-800">
+                            <input type="checkbox" name="target_account" data-platform="instagram" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-amber-400 focus:ring-amber-400 bg-gray-800">
                         </label>
                     `).join('')}
                 </div>
@@ -917,7 +917,7 @@ function startJobTracker(jobId) {
     const resultsLinks = document.getElementById('resultsLinks');
 
     if (jobTrackerCard) jobTrackerCard.classList.remove('hidden');
-    if (logTerminal) logTerminal.innerHTML = '<div class="text-purple-400">Initializing multi-account upload stream...</div>';
+    if (logTerminal) logTerminal.innerHTML = '<div class="text-amber-400">Initializing multi-account upload stream...</div>';
     if (resultsBox) resultsBox.classList.add('hidden');
     if (resultsLinks) resultsLinks.innerHTML = '';
 
@@ -941,7 +941,7 @@ function startJobTracker(jobId) {
             } else if (job.status === 'RUNNING') {
                 if (progressMessage) progressMessage.textContent = 'Uploading to destinations...';
                 if (jobStatusBadge) {
-                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30';
+                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30';
                     jobStatusBadge.textContent = 'Uploading';
                 }
             } else if (job.status === 'SUCCESS') {
@@ -977,7 +977,7 @@ function startJobTracker(jobId) {
                     if (l.includes('✅')) color = 'text-emerald-400 font-medium';
                     else if (l.includes('❌')) color = 'text-red-400 font-medium';
                     else if (l.includes('⚠️')) color = 'text-yellow-400 font-medium';
-                    else if (l.includes('▶')) color = 'text-purple-300';
+                    else if (l.includes('▶')) color = 'text-amber-300';
                     return `<div class="${color}">${escapeHtml(l)}</div>`;
                 }).join('');
                 logTerminal.scrollTop = logTerminal.scrollHeight;
@@ -1019,7 +1019,7 @@ function finishJob(job) {
                 <div class="flex items-center justify-between p-2 rounded-lg bg-black/60 border border-gray-800">
                     <span class="text-white font-medium">${escapeHtml(label)}</span>
                     ${url ? `
-                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:text-purple-300 underline flex items-center space-x-1">
+                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:text-amber-300 underline flex items-center space-x-1">
                         <span>Open Video</span>
                         <i data-lucide="external-link" class="w-3 h-3"></i>
                     </a>` : `<span class="text-emerald-400 text-xs">Published</span>`}
@@ -1136,7 +1136,7 @@ async function loadDashboardStats() {
             } else {
                 const ytDeg = Math.round((ytCnt / platTotal) * 360);
                 const fbDeg = ytDeg + Math.round((fbCnt / platTotal) * 360);
-                donut.style.background = `conic-gradient(#8b5cf6 0deg ${ytDeg}deg, #3b82f6 ${ytDeg}deg ${fbDeg}deg, #2dd4bf ${fbDeg}deg 360deg)`;
+                donut.style.background = `conic-gradient(#f59e0b 0deg ${ytDeg}deg, #3b82f6 ${ytDeg}deg ${fbDeg}deg, #2dd4bf ${fbDeg}deg 360deg)`;
             }
         }
 
@@ -1154,7 +1154,7 @@ async function loadDashboardStats() {
                 return `
                     <div class="flex-1 flex flex-col items-center justify-end h-full space-y-1.5" title="${w.day}: ${val} post(s)">
                         <div class="w-full max-w-[18px] flex-1 flex items-end justify-center">
-                            <div class="w-full rounded-t-md bg-gradient-to-t from-violet-700 via-violet-500 to-indigo-400 transition-all duration-300 ${val === 0 ? 'opacity-25' : ''}" style="height: ${pct}%"></div>
+                            <div class="w-full rounded-t-md bg-gradient-to-t from-amber-600 via-amber-400 to-yellow-300 transition-all duration-300 ${val === 0 ? 'opacity-25' : ''}" style="height: ${pct}%"></div>
                         </div>
                         <span class="text-[10px] text-gray-400 font-mono">${w.day}</span>
                     </div>
@@ -1176,7 +1176,7 @@ async function loadDashboardStats() {
                     return `
                         <button type="button" onclick="switchView('queue')" class="w-full text-left p-2.5 rounded-xl bg-gray-900/70 hover:bg-gray-900 border border-white/[0.06] flex items-center justify-between gap-3 transition cursor-pointer">
                             <div class="flex items-center space-x-3 min-w-0">
-                                <div class="w-11 h-9 rounded-lg bg-gradient-to-br from-violet-600/35 to-indigo-700/35 border border-white/10 flex items-center justify-center shrink-0 relative">
+                                <div class="w-11 h-9 rounded-lg bg-gradient-to-br from-amber-500/25 to-orange-600/25 border border-white/10 flex items-center justify-center shrink-0 relative">
                                     <i data-lucide="play" class="w-3.5 h-3.5 text-white"></i>
                                     <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-cardbg border border-white/15 flex items-center justify-center">
                                         <i data-lucide="${platIcon}" class="w-2.5 h-2.5 ${platColor}"></i>
@@ -1190,7 +1190,7 @@ async function loadDashboardStats() {
                                     </div>
                                 </div>
                             </div>
-                            <span class="text-[10px] font-medium px-2.5 py-1 rounded-lg bg-violet-600/25 text-violet-200 border border-violet-500/30 shrink-0">Scheduled</span>
+                            <span class="text-[10px] font-medium px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30 shrink-0">Scheduled</span>
                         </button>
                     `;
                 }).join('');
@@ -1248,9 +1248,9 @@ async function renderCalendar() {
         const dayEvents = events.filter(ev => ev.start && ev.start.startsWith(dateStr));
 
         html += `
-            <div onclick="calendarDayClicked('${dateStr}')" class="bg-gray-900/60 border ${isToday ? 'border-purple-500 ring-1 ring-purple-500' : 'border-gray-800'} hover:border-purple-500/60 rounded-xl p-2 min-h-[95px] flex flex-col justify-between transition cursor-pointer group">
+            <div onclick="calendarDayClicked('${dateStr}')" class="bg-gray-900/60 border ${isToday ? 'border-amber-500 ring-1 ring-amber-500' : 'border-gray-800'} hover:border-amber-500/60 rounded-xl p-2 min-h-[95px] flex flex-col justify-between transition cursor-pointer group">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-mono font-semibold ${isToday ? 'text-purple-400 font-bold' : 'text-gray-400'}">${day}</span>
+                    <span class="text-xs font-mono font-semibold ${isToday ? 'text-amber-400 font-bold' : 'text-gray-400'}">${day}</span>
                     <span class="text-[9px] text-gray-600 opacity-0 group-hover:opacity-100 transition font-mono">+ Add</span>
                 </div>
                 <div class="space-y-1 mt-1 overflow-y-auto max-h-16">
@@ -1360,7 +1360,7 @@ async function loadQueueItems() {
                 <div class="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div class="space-y-1">
                         <div class="text-sm font-semibold text-white">${escapeHtml(p.title)}</div>
-                        <div class="text-xs text-gray-400 font-mono">Scheduled: <span class="text-purple-300">${dateFormatted}</span> • Targets: ${escapeHtml(targetsStr)}</div>
+                        <div class="text-xs text-gray-400 font-mono">Scheduled: <span class="text-amber-300">${dateFormatted}</span> • Targets: ${escapeHtml(targetsStr)}</div>
                     </div>
                     <div class="flex items-center space-x-2">
                         <button type="button" onclick="openRescheduleModal('${p.id}', '${p.scheduled_time}')" class="py-1.5 px-3 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-mono transition cursor-pointer">
@@ -1449,7 +1449,7 @@ function filterHistory(filterStatus) {
     });
     const activeBtn = document.getElementById(`filterHist-${filterStatus}`);
     if (activeBtn) {
-        activeBtn.className = 'hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-purple-600 text-white shadow cursor-pointer';
+        activeBtn.className = 'hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-500 text-gray-950 font-bold shadow cursor-pointer';
     }
     renderFilteredHistory();
 }
@@ -1501,7 +1501,7 @@ function renderFilteredHistory(search = '') {
         return `
             <div class="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div class="flex items-start space-x-3 min-w-0 w-full">
-                    <div class="w-10 h-10 rounded-lg bg-black/80 border border-gray-800 flex items-center justify-center shrink-0 text-purple-400">
+                    <div class="w-10 h-10 rounded-lg bg-black/80 border border-gray-800 flex items-center justify-center shrink-0 text-amber-400">
                         <i data-lucide="video" class="w-5 h-5"></i>
                     </div>
                     <div class="space-y-1 min-w-0 flex-1">
@@ -1627,16 +1627,16 @@ async function openPostDetailModal(postId) {
             contentEl.innerHTML = `
                 <div class="space-y-3 font-mono">
                     <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 space-y-1">
-                        <div><strong class="text-purple-400">Status:</strong> ${p.status}</div>
-                        <div><strong class="text-purple-400">Created:</strong> ${p.created_at || 'N/A'}</div>
-                        <div><strong class="text-purple-400">Scheduled:</strong> ${p.scheduled_time || 'None'}</div>
-                        <div><strong class="text-purple-400">Published:</strong> ${p.published_time || 'None'}</div>
+                        <div><strong class="text-amber-400">Status:</strong> ${p.status}</div>
+                        <div><strong class="text-amber-400">Created:</strong> ${p.created_at || 'N/A'}</div>
+                        <div><strong class="text-amber-400">Scheduled:</strong> ${p.scheduled_time || 'None'}</div>
+                        <div><strong class="text-amber-400">Published:</strong> ${p.published_time || 'None'}</div>
                     </div>
 
                     ${p.relative_video_url ? `
                         <div>
                             <strong class="text-gray-300 block mb-1">Attached Media:</strong>
-                            <a href="${escapeHtml(resolveMediaHref(p.relative_video_url))}" target="_blank" class="text-purple-400 underline">${escapeHtml(p.relative_video_url)}</a>
+                            <a href="${escapeHtml(resolveMediaHref(p.relative_video_url))}" target="_blank" class="text-amber-400 underline">${escapeHtml(p.relative_video_url)}</a>
                         </div>
                     ` : ''}
 
@@ -1652,7 +1652,7 @@ async function openPostDetailModal(postId) {
                                 ${Object.entries(p.results).map(([target, rawVal]) => {
                                     const { label, url } = extractResultDisplay(target, rawVal);
                                     return url
-                                        ? `<div>${escapeHtml(label)}: <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline">${escapeHtml(url)}</a></div>`
+                                        ? `<div>${escapeHtml(label)}: <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-amber-400 underline">${escapeHtml(url)}</a></div>`
                                         : `<div>${escapeHtml(label)}: <span class="text-emerald-400">Published</span></div>`;
                                 }).join('')}
                             </div>
@@ -1713,14 +1713,14 @@ async function loadTemplates() {
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-semibold text-white">${escapeHtml(t.name)}</span>
-                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-600/20 text-purple-300 border border-purple-500/30">${t.platform}</span>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-600/20 text-amber-300 border border-amber-500/30">${t.platform}</span>
                     </div>
                     ${t.title ? `<div class="text-xs text-gray-300 font-medium">${escapeHtml(t.title)}</div>` : ''}
                     <p class="text-xs text-gray-400 line-clamp-3">${escapeHtml(t.caption || '')}</p>
-                    ${t.tags ? `<div class="text-[10px] text-purple-400 font-mono truncate">#${escapeHtml(t.tags)}</div>` : ''}
+                    ${t.tags ? `<div class="text-[10px] text-amber-400 font-mono truncate">#${escapeHtml(t.tags)}</div>` : ''}
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-gray-800">
-                    <button type="button" onclick="applyTemplate('${escapeHtml(t.title || '')}', '${escapeHtml(t.caption || '')}', '${escapeHtml(t.tags || '')}')" class="text-xs text-purple-400 hover:text-purple-300 font-medium cursor-pointer">
+                    <button type="button" onclick="applyTemplate('${escapeHtml(t.title || '')}', '${escapeHtml(t.caption || '')}', '${escapeHtml(t.tags || '')}')" class="text-xs text-amber-400 hover:text-amber-300 font-medium cursor-pointer">
                         Apply to Post →
                     </button>
                     <button type="button" onclick="deleteTemplate('${t.id}')" class="text-xs text-red-400 hover:text-red-300 font-mono cursor-pointer">
@@ -2042,7 +2042,7 @@ function renderAiResults(genResult) {
     if (metaCont && (lastAiData.tags?.facebook || lastAiData.tags?.instagram)) {
         const metaTags = lastAiData.tags.facebook || lastAiData.tags.instagram || [];
         metaCont.innerHTML = metaTags.map(tg => `
-            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-purple-950/40 text-purple-300 border border-purple-500/30 text-[10px]">${escapeHtml(tg)}</span>
+            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-amber-950/40 text-amber-300 border border-amber-500/30 text-[10px]">${escapeHtml(tg)}</span>
         `).join('');
     }
 
@@ -2056,7 +2056,7 @@ function switchAiDescTab(tabName) {
         const btn = document.getElementById(`aiDescTabBtn-${t}`);
         if (btn) {
             btn.className = (t === tabName)
-                ? 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-purple-500 text-purple-300 cursor-pointer'
+                ? 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-amber-400 text-amber-300 cursor-pointer'
                 : 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-gray-400 hover:text-white cursor-pointer';
         }
     });
@@ -2298,7 +2298,7 @@ function initBulkDropZone() {
         dropZone.addEventListener(eventName, (e) => {
             e.preventDefault();
             e.stopPropagation();
-            dropZone.classList.add('border-indigo-500', 'bg-indigo-950/20');
+            dropZone.classList.add('border-amber-500', 'bg-amber-950/20');
         }, false);
     });
 
@@ -2306,7 +2306,7 @@ function initBulkDropZone() {
         dropZone.addEventListener(eventName, (e) => {
             e.preventDefault();
             e.stopPropagation();
-            dropZone.classList.remove('border-indigo-500', 'bg-indigo-950/20');
+            dropZone.classList.remove('border-amber-500', 'bg-amber-950/20');
         }, false);
     });
 
@@ -2336,7 +2336,7 @@ function setBulkMode(mode) {
         const btn = document.getElementById(`bulkModeBtn-${m}`);
         if (!btn) return;
         if (m === mode) {
-            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow cursor-pointer';
+            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-500 text-gray-950 font-bold shadow cursor-pointer';
         } else {
             btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer';
         }
@@ -2502,7 +2502,7 @@ function renderBulkBatchItems(items) {
                 <td class="py-3 px-3 text-gray-400 font-mono text-[11px]">${idx + 1}</td>
                 <td class="py-3 px-3">
                     <div class="flex items-center space-x-2">
-                        <i data-lucide="video" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+                        <i data-lucide="video" class="w-4 h-4 text-amber-400 shrink-0"></i>
                         <div class="truncate max-w-[150px]">
                             <div class="font-medium text-gray-200 truncate text-xs" title="${escapeHtml(item.file_name)}">${escapeHtml(item.file_name)}</div>
                             <div class="text-[10px] text-gray-500 font-mono">${sizeMb} MB</div>
@@ -2512,13 +2512,13 @@ function renderBulkBatchItems(items) {
                 <td class="py-3 px-3">
                     <input type="text" value="${escapeHtml(item.title || '')}" 
                         onchange="updateBulkItemField('${item.id}', 'title', this.value)"
-                        class="w-full bg-gray-900 border border-gray-800 focus:border-indigo-500 rounded-lg px-2.5 py-1 text-xs text-white" 
+                        class="w-full bg-gray-900 border border-gray-800 focus:border-amber-500 rounded-lg px-2.5 py-1 text-xs text-white" 
                         placeholder="Video Title...">
                 </td>
                 <td class="py-3 px-3">
                     <input type="datetime-local" value="${isoTime}" 
                         onchange="updateBulkItemField('${item.id}', 'scheduled_time', this.value)"
-                        class="bg-gray-900 border border-gray-800 focus:border-indigo-500 rounded-lg px-2 py-1 text-xs text-indigo-300 font-mono">
+                        class="bg-gray-900 border border-gray-800 focus:border-amber-500 rounded-lg px-2 py-1 text-xs text-amber-300 font-mono">
                 </td>
                 <td class="py-3 px-3">
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-mono border ${statusClass}">${item.status || 'STAGED'}</span>
@@ -2682,7 +2682,7 @@ async function loadBulkBatches() {
                         <div class="text-[10px] text-gray-500 font-mono">Created: ${dateStr} • Mode: ${b.mode}</div>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button type="button" onclick="viewBulkBatch('${b.id}')" class="py-1 px-3 rounded-lg bg-indigo-600/10 hover:bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 text-xs font-medium transition cursor-pointer">
+                        <button type="button" onclick="viewBulkBatch('${b.id}')" class="py-1 px-3 rounded-lg bg-amber-600/10 hover:bg-amber-600/20 border border-amber-500/30 text-amber-300 text-xs font-medium transition cursor-pointer">
                             Open
                         </button>
                         <button type="button" onclick="removeBulkBatch('${b.id}')" class="p-1.5 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer" title="Delete Batch">
@@ -2954,7 +2954,7 @@ async function loadMediaFolders() {
         const folders = await res.json();
 
         let html = `
-            <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold ${currentMediaFolderId === null ? 'bg-cyan-600 text-white shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} cursor-pointer">
+            <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold ${currentMediaFolderId === null ? 'bg-amber-500 text-gray-950 font-bold shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} cursor-pointer">
                 📁 All Assets
             </button>
         `;
@@ -2962,7 +2962,7 @@ async function loadMediaFolders() {
         folders.forEach(f => {
             const isActive = currentMediaFolderId === f.id;
             html += `
-                <div class="flex items-center space-x-1 py-1 px-2 rounded-xl text-xs font-medium ${isActive ? 'bg-cyan-600 text-white shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} transition">
+                <div class="flex items-center space-x-1 py-1 px-2 rounded-xl text-xs font-medium ${isActive ? 'bg-amber-500 text-gray-950 font-bold shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} transition">
                     <button type="button" onclick="selectMediaFolder('${f.id}')" class="cursor-pointer">
                         📂 ${escapeHtml(f.name)}
                     </button>
@@ -3066,12 +3066,12 @@ async function loadMediaAssets() {
                 : '';
 
             html += `
-                <div class="bg-cardbg border border-borderbg rounded-2xl overflow-hidden shadow-lg group hover:border-cyan-500/40 transition flex flex-col justify-between">
+                <div class="bg-cardbg border border-borderbg rounded-2xl overflow-hidden shadow-lg group hover:border-amber-500/40 transition flex flex-col justify-between">
                     <div class="relative bg-gray-900/90 aspect-video flex items-center justify-center overflow-hidden">
                         ${isVideo 
                             ? `<video src="${escapeHtml(resolveMediaHref(a.relative_url))}" class="w-full h-full object-cover" muted onmouseover="this.play()" onmouseout="this.pause()"></video>
                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition">
-                                   <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center text-cyan-400">
+                                   <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center text-amber-400">
                                        <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
                                    </div>
                                </div>`
@@ -3088,7 +3088,7 @@ async function loadMediaAssets() {
 
                         <div class="flex items-center space-x-2 pt-1 border-t border-gray-800">
                             ${isVideo ? `
-                                <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-cyan-600/10 hover:bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
+                                <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
                                     <i data-lucide="send" class="w-3.5 h-3.5"></i>
                                     <span>Use in Post</span>
                                 </button>

@@ -11,37 +11,57 @@
             theme: {
                 extend: {
                     colors: {
-                        brand: { 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9' },
-                        darkbg: '#0B0F19',
-                        cardbg: '#111827',
-                        borderbg: '#1F2937'
+                        brand: { 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706', 700: '#b45309' },
+                        darkbg: '#090806',
+                        cardbg: '#14120d',
+                        borderbg: '#2b261b',
+                        gray: {
+                            100: '#fcfaf5',
+                            200: '#f4efe2',
+                            300: '#dbd3be',
+                            400: '#a89e85',
+                            500: '#78705b',
+                            600: '#544e3f',
+                            700: '#353025',
+                            800: '#211e16',
+                            900: '#17150f',
+                            950: '#0d0b08',
+                        }
                     }
                 }
             }
         }
     </script>
+    <style>
+        body {
+            background-color: #090806;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.14), transparent 36%),
+                radial-gradient(circle at 88% 85%, rgba(234, 179, 8, 0.09), transparent 34%);
+        }
+    </style>
 </head>
-<body class="bg-darkbg text-gray-200 min-h-screen antialiased font-sans selection:bg-purple-600 selection:text-white">
+<body class="bg-darkbg text-gray-200 min-h-screen antialiased font-sans selection:bg-amber-400 selection:text-gray-950">
     <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div class="absolute -top-32 -left-32 w-80 h-80 bg-purple-600/10 rounded-full blur-3xl"></div>
-        <div class="absolute -bottom-32 -right-32 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl"></div>
+        <div class="absolute -top-32 -left-32 w-80 h-80 bg-amber-500/15 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-32 -right-32 w-80 h-80 bg-yellow-400/10 rounded-full blur-3xl"></div>
     </div>
 
     <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-10">
-        <header class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-gray-800">
+        <header class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-amber-400/15">
             <a href="/" class="flex items-center gap-3 text-white font-bold text-xl tracking-tight">
-                <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white text-base">O</span>
-                <span>OmniPost</span>
+                <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-500 text-gray-950 font-extrabold text-base shadow-lg shadow-amber-500/25">O</span>
+                <span>Omni<span class="bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 bg-clip-text text-transparent">Post</span></span>
             </a>
             <nav class="flex flex-wrap items-center gap-2 text-sm">
-                <a href="/privacy" class="px-3 py-1.5 rounded-lg transition {{ 'bg-purple-600/20 text-purple-300 border border-purple-500/40' if section == 'privacy' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Privacy Policy</a>
-                <a href="/terms" class="px-3 py-1.5 rounded-lg transition {{ 'bg-purple-600/20 text-purple-300 border border-purple-500/40' if section == 'terms' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Terms of Service</a>
-                <a href="/data-deletion" class="px-3 py-1.5 rounded-lg transition {{ 'bg-purple-600/20 text-purple-300 border border-purple-500/40' if section == 'data_deletion' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Data Deletion</a>
-                <a href="/login" class="ml-2 px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 transition">Sign In</a>
+                <a href="/privacy" class="px-3 py-1.5 rounded-lg transition {{ 'bg-amber-500/20 text-amber-300 border border-amber-400/40' if section == 'privacy' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Privacy Policy</a>
+                <a href="/terms" class="px-3 py-1.5 rounded-lg transition {{ 'bg-amber-500/20 text-amber-300 border border-amber-400/40' if section == 'terms' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Terms of Service</a>
+                <a href="/data-deletion" class="px-3 py-1.5 rounded-lg transition {{ 'bg-amber-500/20 text-amber-300 border border-amber-400/40' if section == 'data_deletion' else 'text-gray-400 hover:text-white hover:bg-gray-800' }}">Data Deletion</a>
+                <a href="/login" class="ml-2 px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-amber-400/15 text-gray-200 transition">Sign In</a>
             </nav>
         </header>
 
-        <main class="bg-cardbg/90 border border-borderbg rounded-2xl p-6 sm:p-10 shadow-2xl space-y-6 leading-relaxed text-sm sm:text-base text-gray-300">
+        <main class="bg-cardbg/90 border border-amber-400/15 rounded-2xl p-6 sm:p-10 shadow-2xl space-y-6 leading-relaxed text-sm sm:text-base text-gray-300">
             {% if section == 'privacy' %}
             <div>
                 <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">OmniPost Privacy Policy</h1>
@@ -88,7 +108,7 @@
 
             <section class="space-y-2">
                 <h2 class="text-lg font-semibold text-white">5. Google API Services User Data Policy (Limited Use Disclosure)</h2>
-                <p>OmniPost's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+                <p>OmniPost's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline hover:text-yellow-200">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
             </section>
 
             <section class="space-y-2">
@@ -106,15 +126,15 @@
                 <p>You can revoke OmniPost's access and delete your data at any time by:</p>
                 <ul class="list-disc pl-5 space-y-1.5">
                     <li>Disconnecting any channel inside OmniPost's <strong>Accounts</strong> section (which immediately deletes stored tokens for that channel).</li>
-                    <li>Revoking Google OAuth access directly at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">Google Account Permissions</a>.</li>
+                    <li>Revoking Google OAuth access directly at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline hover:text-yellow-200">Google Account Permissions</a>.</li>
                     <li>Revoking Meta access in Facebook/Instagram <em>Apps and Websites</em> / <em>Business Integrations</em> settings.</li>
-                    <li>Following our <a href="/data-deletion" class="text-purple-400 underline hover:text-purple-300">User Data Deletion Instructions</a> or emailing <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a> to permanently erase all account records within 7 days.</li>
+                    <li>Following our <a href="/data-deletion" class="text-amber-300 underline hover:text-yellow-200">User Data Deletion Instructions</a> or emailing <a href="mailto:{{ contact_email }}" class="text-amber-300 underline hover:text-yellow-200">{{ contact_email }}</a> to permanently erase all account records within 7 days.</li>
                 </ul>
             </section>
 
             <section class="space-y-2">
                 <h2 class="text-lg font-semibold text-white">8. Contact Information</h2>
-                <p>If you have any questions about this Privacy Policy or how OmniPost handles your data, please contact us at: <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a></p>
+                <p>If you have any questions about this Privacy Policy or how OmniPost handles your data, please contact us at: <a href="mailto:{{ contact_email }}" class="text-amber-300 underline hover:text-yellow-200">{{ contact_email }}</a></p>
             </section>
 
             {% elif section == 'terms' %}
@@ -125,7 +145,7 @@
 
             <section class="space-y-2">
                 <h2 class="text-lg font-semibold text-white">1. Acceptance of Terms</h2>
-                <p>By accessing or using OmniPost (<code>https://omnipost.deepaktusir.in</code>), you agree to these Terms of Service and to abide by all applicable platform rules, including the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">YouTube Terms of Service</a>, Google API Services Terms, Meta Platform Terms, and Instagram Community Guidelines.</p>
+                <p>By accessing or using OmniPost (<code>https://omnipost.deepaktusir.in</code>), you agree to these Terms of Service and to abide by all applicable platform rules, including the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline hover:text-yellow-200">YouTube Terms of Service</a>, Google API Services Terms, Meta Platform Terms, and Instagram Community Guidelines.</p>
             </section>
 
             <section class="space-y-2">
@@ -140,7 +160,7 @@
 
             <section class="space-y-2">
                 <h2 class="text-lg font-semibold text-white">4. Termination &amp; Contact</h2>
-                <p>You may stop using OmniPost and revoke all OAuth access at any time. Questions: <a href="mailto:{{ contact_email }}" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a></p>
+                <p>You may stop using OmniPost and revoke all OAuth access at any time. Questions: <a href="mailto:{{ contact_email }}" class="text-amber-300 underline hover:text-yellow-200">{{ contact_email }}</a></p>
             </section>
 
             {% else %}
@@ -153,9 +173,9 @@
                 <h2 class="text-lg font-semibold text-white">How to Remove Your Data from OmniPost</h2>
                 <ol class="list-decimal pl-5 space-y-2">
                     <li><strong>Inside OmniPost:</strong> Sign in to your dashboard, open the <strong>Accounts &amp; Connections</strong> tab, and click <strong>Disconnect / Remove</strong> on any connected YouTube channel, Facebook Page, or Instagram profile. This deletes its stored access token and profile record from our database.</li>
-                    <li><strong>From Google (YouTube):</strong> Visit <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline hover:text-purple-300">Google Account Third-Party Access</a>, select <strong>OmniPost</strong>, and click <strong>Remove Access</strong>.</li>
+                    <li><strong>From Google (YouTube):</strong> Visit <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline hover:text-yellow-200">Google Account Third-Party Access</a>, select <strong>OmniPost</strong>, and click <strong>Remove Access</strong>.</li>
                     <li><strong>From Meta (Facebook / Instagram):</strong> Go to your Facebook Account Settings &rarr; <em>Security and Login</em> &rarr; <em>Business Integrations</em> (or <em>Apps and Websites</em>), select <strong>OmniPost</strong>, and click <strong>Remove</strong>.</li>
-                    <li><strong>Complete Account &amp; Data Deletion Request:</strong> Email <a href="mailto:{{ contact_email }}?subject=OmniPost%20Data%20Deletion%20Request" class="text-purple-400 underline hover:text-purple-300">{{ contact_email }}</a> from your registered email address with the subject <code>OmniPost Data Deletion Request</code>. We will permanently delete your user record, connected tokens, analytics snapshots, and uploaded media within 7 days.</li>
+                    <li><strong>Complete Account &amp; Data Deletion Request:</strong> Email <a href="mailto:{{ contact_email }}?subject=OmniPost%20Data%20Deletion%20Request" class="text-amber-300 underline hover:text-yellow-200">{{ contact_email }}</a> from your registered email address with the subject <code>OmniPost Data Deletion Request</code>. We will permanently delete your user record, connected tokens, analytics snapshots, and uploaded media within 7 days.</li>
                 </ol>
             </section>
             {% endif %}

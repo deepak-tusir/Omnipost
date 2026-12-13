@@ -16,37 +16,37 @@
                 extend: {
                     colors: {
                         brand: {
-                            400: '#a78bfa',
-                            500: '#8b5cf6',
-                            600: '#7c3aed',
-                            700: '#6d28d9',
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
                         },
-                        darkbg: '#080712',
-                        sidebarbg: '#0d0c1a',
-                        cardbg: '#131224',
-                        borderbg: '#24223c',
+                        darkbg: '#090806',
+                        sidebarbg: '#0e0c09',
+                        cardbg: '#14120d',
+                        borderbg: '#2b261b',
                         gray: {
-                            100: '#f5f4fb',
-                            200: '#e5e3f4',
-                            300: '#c8c5df',
-                            400: '#9490b3',
-                            500: '#6a6689',
-                            600: '#4a4666',
-                            700: '#2d2a45',
-                            800: '#1c1a30',
-                            900: '#141326',
-                            950: '#0a0916',
+                            100: '#fcfaf5',
+                            200: '#f4efe2',
+                            300: '#dbd3be',
+                            400: '#a89e85',
+                            500: '#78705b',
+                            600: '#544e3f',
+                            700: '#353025',
+                            800: '#211e16',
+                            900: '#17150f',
+                            950: '#0d0b08',
                         }
                     }
                 }
             }
         }
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=7.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=8.0">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="bg-darkbg text-gray-100 min-h-screen antialiased flex font-sans selection:bg-violet-600 selection:text-white overflow-x-hidden">
+<body class="bg-darkbg text-gray-100 min-h-screen antialiased flex font-sans selection:bg-amber-400 selection:text-gray-950 overflow-x-hidden">
 
     <!-- Mobile Sidebar Backdrop -->
     <div id="sidebarBackdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-xs md:hidden"></div>
@@ -59,8 +59,8 @@
             <!-- Brand -->
             <div class="h-16 flex items-center justify-between px-5">
                 <button type="button" onclick="switchView('dashboard')" class="flex items-center space-x-3 cursor-pointer">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-violet-600 via-indigo-500 to-sky-400 flex items-center justify-center shadow-lg shadow-violet-600/35">
-                        <i data-lucide="layers" class="w-5 h-5 text-white"></i>
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-yellow-400 via-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/30">
+                        <i data-lucide="layers" class="w-5 h-5 text-gray-950"></i>
                     </div>
                     <span class="text-xl font-extrabold tracking-tight text-white">OmniPost</span>
                 </button>
@@ -96,7 +96,7 @@
                         <i data-lucide="clock" class="w-4 h-4 shrink-0 text-gray-400"></i>
                         <span>Publishing Queue</span>
                     </div>
-                    <span id="sidebarQueueBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">{{ scheduled_count }}</span>
+                    <span id="sidebarQueueBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">{{ scheduled_count }}</span>
                 </button>
 
                 <button type="button" onclick="switchView('media')" id="nav-media" class="nav-item w-full flex items-center space-x-3 px-4 py-2.5 rounded-xl text-[13px] font-medium text-gray-300 hover:text-white hover:bg-white/[0.05] border border-transparent transition cursor-pointer">
@@ -140,9 +140,9 @@
 
         <!-- Bottom Storage Card & Logout (Matches Mockup Card Style) -->
         <div class="p-3.5 space-y-3">
-            <div class="rounded-2xl bg-gradient-to-b from-[#1a1735] to-[#111022] border border-violet-500/20 p-3.5 space-y-3 shadow-lg">
+            <div class="rounded-2xl bg-gradient-to-b from-[#1f1b12] to-[#12100b] border border-amber-500/20 p-3.5 space-y-3 shadow-lg">
                 <div class="flex items-center space-x-2.5">
-                    <div class="w-8 h-8 rounded-xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
+                    <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
                         <i data-lucide="rocket" class="w-4 h-4"></i>
                     </div>
                     <div class="min-w-0">
@@ -157,11 +157,11 @@
                         <span id="sidebarQuotaText" class="text-gray-200 font-mono">0 MB / 2.0 GB</span>
                     </div>
                     <div class="w-full h-1.5 rounded-full bg-black/50 overflow-hidden">
-                        <div id="sidebarQuotaBar" class="h-full rounded-full bg-gradient-to-r from-violet-500 to-sky-400 transition-all duration-300" style="width: 4%"></div>
+                        <div id="sidebarQuotaBar" class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-300" style="width: 4%"></div>
                     </div>
                 </div>
 
-                <button type="button" onclick="switchView('media')" class="w-full py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs font-semibold transition shadow-md shadow-violet-600/25 cursor-pointer">
+                <button type="button" onclick="switchView('media')" class="w-full py-2 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 text-xs font-bold transition shadow-md shadow-amber-500/25 cursor-pointer">
                     Open Media Library
                 </button>
             </div>
@@ -196,19 +196,19 @@
             <div class="hidden md:flex flex-1 max-w-md mx-4">
                 <div class="relative w-full">
                     <i data-lucide="search" class="w-4 h-4 text-gray-500 absolute left-3.5 top-2.5"></i>
-                    <input type="text" id="globalTopSearch" placeholder="Search posts, drafts, accounts..." class="w-full bg-cardbg/90 border border-white/[0.07] focus:border-violet-500/60 rounded-xl pl-10 pr-4 py-2 text-xs text-gray-200 placeholder-gray-500 focus:outline-none transition">
+                    <input type="text" id="globalTopSearch" placeholder="Search posts, drafts, accounts..." class="w-full bg-cardbg/90 border border-white/[0.07] focus:border-amber-500/60 rounded-xl pl-10 pr-4 py-2 text-xs text-gray-200 placeholder-gray-500 focus:outline-none transition">
                 </div>
             </div>
 
             <!-- Right Controls: Notifications & User Pill -->
             <div class="flex items-center space-x-2.5 shrink-0">
-                <button type="button" id="notifBellBtn" onclick="toggleNotificationDrawer()" class="p-2.5 rounded-xl bg-cardbg border border-white/[0.08] hover:border-violet-500/40 text-gray-300 hover:text-white transition relative cursor-pointer" title="Notifications">
+                <button type="button" id="notifBellBtn" onclick="toggleNotificationDrawer()" class="p-2.5 rounded-xl bg-cardbg border border-white/[0.08] hover:border-amber-500/40 text-gray-300 hover:text-white transition relative cursor-pointer" title="Notifications">
                     <i data-lucide="bell" class="w-4 h-4"></i>
                     <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[17px] h-4 px-1 rounded-full bg-rose-500 text-white font-mono text-[9px] font-bold flex items-center justify-center">0</span>
                 </button>
 
-                <button type="button" onclick="switchView('accounts')" class="flex items-center space-x-2.5 pl-1.5 pr-3 py-1.5 rounded-full bg-cardbg border border-white/[0.08] hover:border-violet-500/40 transition cursor-pointer">
-                    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-500 to-violet-600 flex items-center justify-center text-xs font-bold text-white uppercase">
+                <button type="button" onclick="switchView('accounts')" class="flex items-center space-x-2.5 pl-1.5 pr-3 py-1.5 rounded-full bg-cardbg border border-white/[0.08] hover:border-amber-500/40 transition cursor-pointer">
+                    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-yellow-400 via-amber-500 to-orange-500 flex items-center justify-center text-xs font-extrabold text-gray-950 uppercase">
                         {{ current_user.name[:1] if current_user and current_user.name else 'U' }}
                     </div>
                     <span class="hidden sm:inline text-xs font-medium text-gray-200 max-w-[100px] truncate">{{ current_user.name if current_user else creator_handle }}</span>
@@ -225,22 +225,22 @@
             <!-- ================================================================= -->
             <div id="viewDashboard" class="space-y-5">
                 <!-- 1. HERO BANNER (Matches Reference Screenshot Hero + Floating Orbit Icons) -->
-                <div class="relative overflow-hidden rounded-3xl border border-violet-500/25 bg-gradient-to-br from-[#1d1248] via-[#13112b] to-[#0f172a] p-6 sm:p-8 shadow-2xl">
+                <div class="relative overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-br from-[#241b09] via-[#15120b] to-[#0d0b08] p-6 sm:p-8 shadow-2xl">
                     <!-- Soft glow aura -->
-                    <div class="pointer-events-none absolute -top-24 -right-16 w-80 h-80 rounded-full bg-violet-600/25 blur-3xl"></div>
-                    <div class="pointer-events-none absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-sky-500/15 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -top-24 -right-16 w-80 h-80 rounded-full bg-amber-500/20 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-yellow-500/15 blur-3xl"></div>
 
                     <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                         <!-- Left Hero Copy & CTAs -->
                         <div class="lg:col-span-7 space-y-4">
-                            <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-400/30 text-[11px] font-semibold text-violet-200">
-                                <i data-lucide="sparkles" class="w-3 h-3 text-violet-300"></i>
+                            <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[11px] font-semibold text-amber-200">
+                                <i data-lucide="sparkles" class="w-3 h-3 text-amber-300"></i>
                                 <span>OmniPost</span>
                             </span>
 
                             <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-white">
                                 Create Once.<br>
-                                <span class="bg-gradient-to-r from-violet-400 via-indigo-300 to-sky-400 bg-clip-text text-transparent">Publish Everywhere.</span>
+                                <span class="bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 bg-clip-text text-transparent">Publish Everywhere.</span>
                             </h2>
 
                             <p class="text-xs sm:text-sm text-gray-300/90 max-w-md leading-relaxed">
@@ -248,12 +248,12 @@
                             </p>
 
                             <div class="flex flex-wrap items-center gap-3 pt-1">
-                                <button type="button" onclick="switchView('create')" class="py-2.5 px-5 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-600 to-sky-500 hover:from-violet-500 hover:to-sky-400 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-violet-600/35 transition inline-flex items-center space-x-2 cursor-pointer">
+                                <button type="button" onclick="switchView('create')" class="py-2.5 px-5 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-600/35 transition inline-flex items-center space-x-2 cursor-pointer">
                                     <i data-lucide="plus" class="w-4 h-4"></i>
                                     <span>Create New Post</span>
                                 </button>
                                 <button type="button" onclick="switchView('bulk')" class="py-2.5 px-5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.14] text-gray-100 font-semibold text-xs sm:text-sm backdrop-blur-sm transition inline-flex items-center space-x-2 cursor-pointer">
-                                    <i data-lucide="layers" class="w-4 h-4 text-sky-300"></i>
+                                    <i data-lucide="layers" class="w-4 h-4 text-yellow-300"></i>
                                     <span>Bulk Upload</span>
                                 </button>
                             </div>
@@ -279,26 +279,26 @@
                             </div>
 
                             <!-- Floating Instagram Badge -->
-                            <div class="absolute bottom-3 right-3 w-13 h-13 p-3 rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-500 to-violet-600 shadow-lg shadow-pink-500/35 flex items-center justify-center rotate-6 border border-white/20">
+                            <div class="absolute bottom-3 right-3 w-13 h-13 p-3 rounded-2xl bg-gradient-to-tr from-yellow-400 via-amber-500 to-orange-500 shadow-lg shadow-amber-500/35 flex items-center justify-center rotate-6 border border-white/20">
                                 <i data-lucide="instagram" class="w-6 h-6 text-white"></i>
                             </div>
 
                             <!-- Center Mini Studio Laptop Mockup -->
-                            <div class="relative z-10 w-64 rounded-2xl bg-[#0b0a18] border border-white/15 shadow-2xl p-3 space-y-2.5">
+                            <div class="relative z-10 w-64 rounded-2xl bg-[#0d0b08] border border-white/15 shadow-2xl p-3 space-y-2.5">
                                 <div class="flex items-center justify-between border-b border-white/[0.08] pb-2">
                                     <div class="flex items-center space-x-1.5">
-                                        <span class="w-4 h-4 rounded bg-gradient-to-tr from-violet-500 to-sky-400 flex items-center justify-center">
+                                        <span class="w-4 h-4 rounded bg-gradient-to-tr from-amber-400 to-orange-400 flex items-center justify-center">
                                             <i data-lucide="layers" class="w-2.5 h-2.5 text-white"></i>
                                         </span>
                                         <span class="text-[11px] font-bold text-white">OmniPost</span>
                                     </div>
                                     <div class="flex space-x-1">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                        <span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                                     </div>
                                 </div>
                                 <div class="grid grid-cols-2 gap-2">
-                                    <div class="aspect-[4/3] rounded-xl bg-gradient-to-br from-violet-600/40 to-indigo-700/40 border border-violet-400/30 flex items-center justify-center">
+                                    <div class="aspect-[4/3] rounded-xl bg-gradient-to-br from-amber-500/30 to-orange-600/30 border border-amber-400/30 flex items-center justify-center">
                                         <div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
                                             <i data-lucide="play" class="w-4 h-4 text-white ml-0.5"></i>
                                         </div>
@@ -306,10 +306,10 @@
                                     <div class="space-y-1.5 py-1">
                                         <div class="h-2 rounded-full bg-white/20 w-full"></div>
                                         <div class="h-2 rounded-full bg-white/10 w-4/5"></div>
-                                        <div class="h-2 rounded-full bg-violet-400/35 w-3/5"></div>
+                                        <div class="h-2 rounded-full bg-amber-400/35 w-3/5"></div>
                                         <div class="pt-1 flex space-x-1">
-                                            <span class="px-1.5 py-0.5 rounded bg-violet-500/25 text-[8px] text-violet-200 font-mono">Shorts</span>
-                                            <span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-[8px] text-sky-200 font-mono">Reels</span>
+                                            <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-[8px] text-amber-200 font-mono">Shorts</span>
+                                            <span class="px-1.5 py-0.5 rounded bg-yellow-500/25 text-[8px] text-yellow-200 font-mono">Reels</span>
                                         </div>
                                     </div>
                                 </div>
@@ -320,15 +320,15 @@
 
                 <!-- 2. 4 KPI CARDS ROW (Matches Screenshot) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <button type="button" onclick="switchView('queue')" class="text-left bg-cardbg border border-white/[0.07] hover:border-violet-500/40 rounded-2xl p-4 flex items-center space-x-3.5 transition cursor-pointer">
-                        <div class="w-11 h-11 rounded-2xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-400 shrink-0">
+                    <button type="button" onclick="switchView('queue')" class="text-left bg-cardbg border border-white/[0.07] hover:border-amber-500/40 rounded-2xl p-4 flex items-center space-x-3.5 transition cursor-pointer">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
                             <i data-lucide="calendar" class="w-5 h-5"></i>
                         </div>
                         <div class="min-w-0">
                             <div class="text-xs text-gray-400">Scheduled Posts</div>
                             <div class="flex items-baseline space-x-2 mt-0.5">
                                 <span id="statScheduled" class="text-2xl font-extrabold text-white">{{ stats.scheduled }}</span>
-                                <span class="text-[11px] text-violet-300 font-medium">Queued</span>
+                                <span class="text-[11px] text-amber-300 font-medium">Queued</span>
                             </div>
                         </div>
                     </button>
@@ -346,21 +346,21 @@
                         </div>
                     </button>
 
-                    <button type="button" onclick="switchView('history')" class="text-left bg-cardbg border border-white/[0.07] hover:border-sky-500/40 rounded-2xl p-4 flex items-center space-x-3.5 transition cursor-pointer">
-                        <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400 shrink-0">
+                    <button type="button" onclick="switchView('history')" class="text-left bg-cardbg border border-white/[0.07] hover:border-yellow-500/40 rounded-2xl p-4 flex items-center space-x-3.5 transition cursor-pointer">
+                        <div class="w-11 h-11 rounded-2xl bg-yellow-500/15 border border-yellow-500/25 flex items-center justify-center text-yellow-400 shrink-0">
                             <i data-lucide="folder" class="w-5 h-5"></i>
                         </div>
                         <div class="min-w-0">
                             <div class="text-xs text-gray-400">Drafts</div>
                             <div class="flex items-baseline space-x-2 mt-0.5">
                                 <span id="statDrafts" class="text-2xl font-extrabold text-white">{{ stats.drafts }}</span>
-                                <span class="text-[11px] text-sky-300 font-medium">Saved</span>
+                                <span class="text-[11px] text-yellow-300 font-medium">Saved</span>
                             </div>
                         </div>
                     </button>
 
-                    <button type="button" onclick="switchView('accounts')" class="text-left bg-cardbg border border-white/[0.07] hover:border-indigo-500/40 rounded-2xl p-4 flex items-center space-x-3.5 transition cursor-pointer">
-                        <div class="w-11 h-11 rounded-2xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-400 shrink-0">
+                    <button type="button" onclick="switchView('accounts')" class="text-left bg-cardbg border border-white/[0.07] hover:border-amber-500/40 rounded-2xl p-4 flex items-center space-x-3.5 transition cursor-pointer">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
                             <i data-lucide="layers" class="w-5 h-5"></i>
                         </div>
                         <div class="min-w-0">
@@ -388,7 +388,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                             <!-- Donut Ring + Platform Legend -->
                             <div class="sm:col-span-6 flex items-center space-x-5">
-                                <div id="overviewDonutRing" class="relative w-28 h-28 rounded-full shrink-0 flex items-center justify-center" style="background: conic-gradient(#8b5cf6 0deg 120deg, #3b82f6 120deg 240deg, #2dd4bf 240deg 360deg);">
+                                <div id="overviewDonutRing" class="relative w-28 h-28 rounded-full shrink-0 flex items-center justify-center" style="background: conic-gradient(#f59e0b 0deg 120deg, #3b82f6 120deg 240deg, #2dd4bf 240deg 360deg);">
                                     <div class="w-[74px] h-[74px] rounded-full bg-cardbg flex flex-col items-center justify-center text-center">
                                         <span id="statTotalPosts" class="text-lg font-extrabold text-white leading-none">{{ stats.total_posts }}</span>
                                         <span class="text-[10px] text-gray-400 mt-0.5">Posts</span>
@@ -397,7 +397,7 @@
 
                                 <div class="space-y-2.5 flex-1 text-xs">
                                     <div class="flex items-center justify-between">
-                                        <span class="flex items-center space-x-2 text-gray-300"><span class="w-2 h-2 rounded-full bg-violet-500"></span><span>YouTube</span></span>
+                                        <span class="flex items-center space-x-2 text-gray-300"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span>YouTube</span></span>
                                         <span id="overviewYtStat" class="font-mono text-gray-200 font-semibold">0</span>
                                     </div>
                                     <div class="flex items-center justify-between">
@@ -424,7 +424,7 @@
                     <div class="lg:col-span-5 bg-cardbg border border-white/[0.07] rounded-2xl p-5 space-y-4">
                         <div class="flex items-center justify-between">
                             <h3 class="text-sm font-bold text-white">Upcoming Posts</h3>
-                            <button type="button" onclick="switchView('queue')" class="text-xs text-violet-400 hover:text-violet-300 font-medium flex items-center space-x-0.5 cursor-pointer">
+                            <button type="button" onclick="switchView('queue')" class="text-xs text-amber-400 hover:text-amber-300 font-medium flex items-center space-x-0.5 cursor-pointer">
                                 <span>View all</span>
                                 <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                             </button>
@@ -438,7 +438,7 @@
                 <!-- 4. BOTTOM PRO TIP BANNER (Matches Mockup Pro Tip Row) -->
                 <div class="bg-cardbg border border-white/[0.07] rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-400 shrink-0">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
                             <i data-lucide="rocket" class="w-4 h-4"></i>
                         </div>
                         <div>
@@ -453,9 +453,9 @@
                 </div>
 
                 <!-- 5. DEVELOPER CONNECTIONS (Custom Build & Social Links) -->
-                <div id="developerConnectionsCard" class="bg-cardbg border border-violet-500/20 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5">
+                <div id="developerConnectionsCard" class="bg-cardbg border border-amber-500/20 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5">
                     <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 shrink-0">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300 shrink-0">
                             <i data-lucide="code-2" class="w-4 h-4"></i>
                         </div>
                         <div>
@@ -472,7 +472,7 @@
                             <i data-lucide="instagram" class="w-3.5 h-3.5"></i>
                             <span>Instagram</span>
                         </a>
-                        <a href="https://www.deepaktusir.in" target="_blank" rel="noopener noreferrer" class="py-1.5 px-3 rounded-xl bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/25 text-violet-200 text-xs font-medium inline-flex items-center space-x-1.5 transition">
+                        <a href="https://www.deepaktusir.in" target="_blank" rel="noopener noreferrer" class="py-1.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-200 text-xs font-medium inline-flex items-center space-x-1.5 transition">
                             <i data-lucide="globe" class="w-3.5 h-3.5"></i>
                             <span>Website</span>
                         </a>
@@ -496,27 +496,27 @@
                         <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl relative overflow-hidden">
                             <h2 class="text-base font-semibold text-white mb-4 flex items-center justify-between">
                                 <span class="flex items-center">
-                                    <i data-lucide="video" class="w-5 h-5 mr-2 text-purple-400"></i>
+                                    <i data-lucide="video" class="w-5 h-5 mr-2 text-amber-400"></i>
                                     Video File (Shorts / Reels)
                                 </span>
                                 <span class="text-xs text-gray-500 font-mono">9:16 Vertical</span>
                             </h2>
 
                             <!-- Drag & Drop Zone -->
-                            <div id="dropZone" class="border-2 border-dashed border-gray-700 hover:border-purple-500 rounded-xl p-6 transition-all duration-200 text-center cursor-pointer bg-gray-900/40 group relative">
+                            <div id="dropZone" class="border-2 border-dashed border-gray-700 hover:border-amber-500 rounded-xl p-6 transition-all duration-200 text-center cursor-pointer bg-gray-900/40 group relative">
                                 <input type="file" id="videoInput" name="video" accept="video/mp4,video/quicktime,video/webm" class="hidden">
                                 
                                 <div id="dropPrompt" class="py-6 flex flex-col items-center">
-                                    <div class="w-14 h-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform mb-3">
+                                    <div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform mb-3">
                                         <i data-lucide="upload-cloud" class="w-7 h-7"></i>
                                     </div>
                                     <p class="text-sm font-medium text-gray-200">Drag & drop video here</p>
                                     <p class="text-xs text-gray-400 mt-1">or click to browse MP4, MOV, WebM</p>
-                                    <span class="mt-3 py-1.5 px-4 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-300 text-xs font-semibold inline-flex items-center space-x-1.5">
+                                    <span class="mt-3 py-1.5 px-4 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center space-x-1.5">
                                         <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
                                         <span>Select Video File</span>
                                     </span>
-                                    <button type="button" onclick="event.stopPropagation(); switchView('media');" class="mt-2.5 text-[11px] text-cyan-400 hover:text-cyan-300 underline cursor-pointer">
+                                    <button type="button" onclick="event.stopPropagation(); switchView('media');" class="mt-2.5 text-[11px] text-yellow-400 hover:text-yellow-300 underline cursor-pointer">
                                         or Pick from Media Library
                                     </button>
                                 </div>
@@ -529,7 +529,7 @@
                                     <div class="w-full mt-3 bg-gray-900 border border-gray-800 rounded-lg p-2.5 text-left space-y-1 text-xs font-mono">
                                         <div class="flex justify-between text-gray-300">
                                             <span>File:</span>
-                                            <span id="metaFileName" class="text-purple-300 truncate max-w-[160px]">video.mp4</span>
+                                            <span id="metaFileName" class="text-amber-300 truncate max-w-[160px]">video.mp4</span>
                                         </div>
                                         <div class="flex justify-between text-gray-300">
                                             <span>Size:</span>
@@ -547,11 +547,11 @@
                         <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-300 flex items-center">
-                                    <i data-lucide="share-2" class="w-4 h-4 mr-2 text-purple-400"></i>
+                                    <i data-lucide="share-2" class="w-4 h-4 mr-2 text-amber-400"></i>
                                     Publish Destinations
                                 </h3>
                                 <div class="space-x-2">
-                                    <button type="button" id="selectAllAccountsBtn" class="text-[11px] text-purple-400 hover:text-purple-300 font-mono cursor-pointer">Select All</button>
+                                    <button type="button" id="selectAllAccountsBtn" class="text-[11px] text-amber-400 hover:text-amber-300 font-mono cursor-pointer">Select All</button>
                                     <span class="text-gray-600">•</span>
                                     <button type="button" id="deselectAllAccountsBtn" class="text-[11px] text-gray-500 hover:text-gray-400 font-mono cursor-pointer">Clear</button>
                                 </div>
@@ -570,7 +570,7 @@
                             
                             <!-- Mode Switcher: Immediate vs Schedule -->
                             <div class="bg-gray-900 p-1.5 rounded-xl border border-gray-800 flex items-center space-x-1">
-                                <button type="button" id="modePostNow" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow cursor-pointer">
+                                <button type="button" id="modePostNow" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 text-gray-950 font-bold shadow cursor-pointer">
                                     <i data-lucide="zap" class="w-3.5 h-3.5"></i>
                                     <span>Post Immediately</span>
                                 </button>
@@ -581,15 +581,15 @@
                             </div>
 
                             <!-- Schedule DateTime Picker -->
-                            <div id="scheduleTimeContainer" class="hidden p-4 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-2">
+                            <div id="scheduleTimeContainer" class="hidden p-4 rounded-xl bg-amber-950/20 border border-amber-500/30 space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <label for="scheduleTime" class="text-xs font-medium text-purple-300 flex items-center">
+                                    <label for="scheduleTime" class="text-xs font-medium text-amber-300 flex items-center">
                                         <i data-lucide="calendar" class="w-4 h-4 mr-1.5"></i>
                                         Select Target Date & Time (Local Time)
                                     </label>
-                                    <span class="text-[10px] text-purple-400 font-mono">Survives server restarts</span>
+                                    <span class="text-[10px] text-amber-400 font-mono">Survives server restarts</span>
                                 </div>
-                                <input type="datetime-local" id="scheduleTime" name="schedule_time" class="w-full bg-gray-900 border border-purple-500/40 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-purple-400">
+                                <input type="datetime-local" id="scheduleTime" name="schedule_time" class="w-full bg-gray-900 border border-amber-500/40 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-400">
                             </div>
 
                             <!-- ========================================================= -->
@@ -597,7 +597,7 @@
                             <!-- ========================================================= -->
                             <div class="border-b border-gray-800 flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-wrap gap-1 sm:space-x-2 overflow-x-auto">
-                                    <button type="button" onclick="switchMetaTab('general')" id="tabBtn-general" class="meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-purple-500 text-purple-300 transition flex items-center space-x-1.5 cursor-pointer">
+                                    <button type="button" onclick="switchMetaTab('general')" id="tabBtn-general" class="meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-amber-500 text-amber-300 transition flex items-center space-x-1.5 cursor-pointer">
                                         <i data-lucide="globe" class="w-3.5 h-3.5"></i>
                                         <span>General (All)</span>
                                     </button>
@@ -614,7 +614,7 @@
                                         <span>Instagram</span>
                                     </button>
                                 </div>
-                                <button type="button" onclick="copyGeneralToCurrentTab()" id="copyFromGenBtn" class="hidden text-[11px] text-purple-400 hover:text-purple-300 font-mono pb-1 flex items-center space-x-1 cursor-pointer">
+                                <button type="button" onclick="copyGeneralToCurrentTab()" id="copyFromGenBtn" class="hidden text-[11px] text-amber-400 hover:text-amber-300 font-mono pb-1 flex items-center space-x-1 cursor-pointer">
                                     <i data-lucide="copy" class="w-3 h-3"></i>
                                     <span>Copy from General</span>
                                 </button>
@@ -633,23 +633,23 @@
                                             <span id="titleCounter" class="text-xs text-gray-500 font-mono">0 / 100</span>
                                         </div>
                                     </div>
-                                    <input type="text" id="title" name="title" required maxlength="100" placeholder="e.g. 3 Coding Mistakes You Must Avoid #Shorts" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 text-sm">
+                                    <input type="text" id="title" name="title" required maxlength="100" placeholder="e.g. 3 Coding Mistakes You Must Avoid #Shorts" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 text-sm">
                                 </div>
 
                                 <div>
                                     <label for="caption" class="block text-sm font-medium text-gray-300 mb-1.5">Base Caption & Description</label>
-                                    <textarea id="caption" name="caption" rows="3" placeholder="Write your hook, context, or call to action here..." class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 text-sm"></textarea>
+                                    <textarea id="caption" name="caption" rows="3" placeholder="Write your hook, context, or call to action here..." class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 text-sm"></textarea>
                                 </div>
 
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
                                         <label for="tags" class="block text-sm font-medium text-gray-300 mb-1.5">Tags / Hashtags</label>
-                                        <input type="text" id="tags" name="tags" placeholder="python, coding, tech, ai" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 text-sm">
+                                        <input type="text" id="tags" name="tags" placeholder="python, coding, tech, ai" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 text-sm">
                                         <span class="text-[11px] text-gray-500 mt-1 block">Comma-separated</span>
                                     </div>
                                     <div>
                                         <label for="privacy" class="block text-sm font-medium text-gray-300 mb-1.5">YouTube Visibility</label>
-                                        <select id="privacy" name="privacy" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-purple-500 text-sm">
+                                        <select id="privacy" name="privacy" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-amber-500 text-sm">
                                             <option value="public">Public (Immediate)</option>
                                             <option value="unlisted">Unlisted (Review first)</option>
                                             <option value="private">Private</option>
@@ -710,7 +710,7 @@
                             <div class="border border-gray-800 rounded-xl overflow-hidden">
                                 <button type="button" onclick="toggleMockupPreview()" class="w-full p-3 bg-gray-900/60 hover:bg-gray-900 flex items-center justify-between text-xs text-gray-300 transition cursor-pointer">
                                     <span class="flex items-center space-x-2">
-                                        <i data-lucide="smartphone" class="w-4 h-4 text-purple-400"></i>
+                                        <i data-lucide="smartphone" class="w-4 h-4 text-amber-400"></i>
                                         <span class="font-medium">Live Feed Mockup Preview (Phone Screen)</span>
                                     </span>
                                     <i id="mockupChevron" data-lucide="chevron-down" class="w-4 h-4 text-gray-500 transition-transform"></i>
@@ -758,11 +758,11 @@
                             <!-- Buttons Row: Save Draft + Publish / Schedule Everywhere -->
                             <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                                 <button type="button" id="saveDraftBtn" onclick="saveCurrentAsDraft()" class="py-3 sm:py-3.5 px-5 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 font-semibold text-xs flex items-center justify-center space-x-1.5 transition cursor-pointer">
-                                    <i data-lucide="save" class="w-4 h-4 text-purple-400"></i>
+                                    <i data-lucide="save" class="w-4 h-4 text-amber-400"></i>
                                     <span>Save Draft</span>
                                 </button>
 
-                                <button type="submit" id="publishBtn" class="flex-1 py-3 sm:py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-600 to-sky-500 hover:from-violet-500 hover:to-sky-400 text-white font-semibold text-sm shadow-lg shadow-violet-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+                                <button type="submit" id="publishBtn" class="flex-1 py-3 sm:py-3.5 px-6 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 font-bold text-sm shadow-lg shadow-amber-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
                                     <i data-lucide="rocket" class="w-4 h-4"></i>
                                     <span id="publishBtnText">🚀 Publish Everywhere</span>
                                 </button>
@@ -773,7 +773,7 @@
                         <div id="jobTrackerCard" class="hidden bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-300 flex items-center">
-                                    <i data-lucide="activity" class="w-4 h-4 mr-2 text-purple-400"></i>
+                                    <i data-lucide="activity" class="w-4 h-4 mr-2 text-amber-400"></i>
                                     Multi-Account Pipeline
                                 </h3>
                                 <span id="jobStatusBadge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
@@ -788,13 +788,13 @@
                                     <span id="progressPercent">0%</span>
                                 </div>
                                 <div class="w-full h-2.5 bg-gray-900 rounded-full overflow-hidden border border-gray-800">
-                                    <div id="progressBar" class="h-full bg-gradient-to-r from-purple-600 to-pink-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+                                    <div id="progressBar" class="h-full bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
                                 </div>
                             </div>
 
                             <!-- Results Links Box -->
                             <div id="resultsBox" class="hidden p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-2">
-                                <h4 class="text-xs font-semibold uppercase tracking-wider text-purple-300">Published Content URLs:</h4>
+                                <h4 class="text-xs font-semibold uppercase tracking-wider text-amber-300">Published Content URLs:</h4>
                                 <div id="resultsLinks" class="space-y-1.5 text-xs font-mono"></div>
                             </div>
 
@@ -804,7 +804,7 @@
                                     <span>Execution Log:</span>
                                     <span class="font-mono text-[10px]">auto-scrolling</span>
                                 </div>
-                                <div id="logTerminal" class="h-44 bg-black/90 border border-gray-800 rounded-xl p-3 font-mono text-xs text-gray-300 overflow-y-auto space-y-1 leading-relaxed selection:bg-purple-900"></div>
+                                <div id="logTerminal" class="h-44 bg-black/90 border border-gray-800 rounded-xl p-3 font-mono text-xs text-gray-300 overflow-y-auto space-y-1 leading-relaxed selection:bg-amber-500/40"></div>
                             </div>
                         </div>
 
@@ -817,7 +817,7 @@
             <!-- ================================================================= -->
             <div id="viewAi" class="hidden space-y-6">
                 <!-- AI Engine Banner -->
-                <div class="rounded-2xl bg-gradient-to-r from-amber-950/40 via-purple-950/30 to-indigo-950/20 border border-amber-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="rounded-2xl bg-gradient-to-r from-amber-950/50 via-yellow-950/25 to-orange-950/20 border border-amber-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
@@ -909,7 +909,7 @@
 
                         <!-- Generate Button -->
                         <div class="pt-2">
-                            <button type="button" id="aiGenerateBtn" onclick="triggerAiGeneration()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-purple-600 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-semibold text-xs shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 cursor-pointer">
+                            <button type="button" id="aiGenerateBtn" onclick="triggerAiGeneration()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 font-bold text-xs shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 cursor-pointer">
                                 <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
                                 <span id="aiGenerateBtnText">Generate Complete Social Pack</span>
                             </button>
@@ -949,11 +949,11 @@
                             <div class="space-y-2">
                                 <div class="flex items-center justify-between border-b border-gray-800 pb-1">
                                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-300 flex items-center">
-                                        <i data-lucide="file-text" class="w-3.5 h-3.5 mr-1.5 text-purple-400"></i>
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5 mr-1.5 text-amber-400"></i>
                                         Platform Descriptions
                                     </span>
                                     <div class="flex space-x-1">
-                                        <button type="button" onclick="switchAiDescTab('general')" id="aiDescTabBtn-general" class="ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-purple-500 text-purple-300">General</button>
+                                        <button type="button" onclick="switchAiDescTab('general')" id="aiDescTabBtn-general" class="ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-amber-500 text-amber-300">General</button>
                                         <button type="button" onclick="switchAiDescTab('youtube')" id="aiDescTabBtn-youtube" class="ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-gray-400">YouTube</button>
                                         <button type="button" onclick="switchAiDescTab('facebook')" id="aiDescTabBtn-facebook" class="ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-gray-400">Facebook</button>
                                         <button type="button" onclick="switchAiDescTab('instagram')" id="aiDescTabBtn-instagram" class="ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-gray-400">Instagram</button>
@@ -961,7 +961,7 @@
                                 </div>
 
                                 <div class="relative">
-                                    <textarea id="aiSelectedDesc" rows="4" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 font-sans leading-relaxed"></textarea>
+                                    <textarea id="aiSelectedDesc" rows="4" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 font-sans leading-relaxed"></textarea>
                                     <button type="button" onclick="copyAiCurrentDesc()" class="absolute top-2.5 right-2.5 text-[10px] text-gray-400 hover:text-white bg-black/60 px-2 py-1 rounded border border-gray-800 font-mono flex items-center space-x-1">
                                         <i data-lucide="copy" class="w-3 h-3"></i>
                                         <span>Copy</span>
@@ -982,7 +982,7 @@
                                     </div>
                                     <div class="p-2.5 rounded-xl bg-gray-900 border border-gray-800">
                                         <div class="text-[10px] font-mono text-blue-400 mb-1">Facebook / IG Hashtags:</div>
-                                        <div id="aiMetaTagsBadges" class="text-xs text-purple-300 font-mono"></div>
+                                        <div id="aiMetaTagsBadges" class="text-xs text-amber-300 font-mono"></div>
                                     </div>
                                 </div>
                             </div>
@@ -994,7 +994,7 @@
                                     <span>Regenerate</span>
                                 </button>
 
-                                <button type="button" onclick="sendAiOutputToCreatePost()" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs shadow-lg shadow-purple-600/30 inline-flex items-center justify-center space-x-2 transition cursor-pointer">
+                                <button type="button" onclick="sendAiOutputToCreatePost()" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 font-bold text-xs shadow-lg shadow-amber-600/30 inline-flex items-center justify-center space-x-2 transition cursor-pointer">
                                     <i data-lucide="send" class="w-4 h-4"></i>
                                     <span>🚀 Send to Create Post Form</span>
                                 </button>
@@ -1029,13 +1029,13 @@
             <!-- ================================================================= -->
             <div id="viewBulk" class="hidden space-y-6">
                 <!-- Header Banner -->
-                <div class="rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-blue-950/20 border border-indigo-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="rounded-2xl bg-gradient-to-r from-amber-950/45 via-yellow-950/25 to-stone-950/20 border border-amber-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse shrink-0"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
                             <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>Bulk Upload & Scheduling Studio</span>
-                                <span class="text-[10px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full">Module 02</span>
+                                <span class="text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">Module 02</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Upload 10, 20+ videos at once, auto-assign schedule slots, and generate titles with AI in bulk.</p>
@@ -1050,15 +1050,15 @@
 
                 <!-- Drag & Drop Zone for Multiple Videos -->
                 <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
-                    <div id="bulkDropZone" class="border-2 border-dashed border-gray-700 hover:border-indigo-500 rounded-2xl p-5 sm:p-8 transition-all duration-200 text-center cursor-pointer bg-gray-900/40 group relative">
+                    <div id="bulkDropZone" class="border-2 border-dashed border-gray-700 hover:border-amber-500 rounded-2xl p-5 sm:p-8 transition-all duration-200 text-center cursor-pointer bg-gray-900/40 group relative">
                         <input type="file" id="bulkVideoInput" multiple accept="video/mp4,video/quicktime,video/webm" class="hidden">
                         
                         <div id="bulkDropPrompt" class="py-4 flex flex-col items-center">
-                            <div class="w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition-transform mb-3">
+                            <div class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform mb-3">
                                 <i data-lucide="folder-up" class="w-8 h-8"></i>
                             </div>
                             <h3 class="text-sm font-semibold text-gray-200">Drag & drop multiple videos here (10, 20+)</h3>
-                            <p class="text-xs text-gray-400 mt-1">or <span class="text-indigo-400 underline">browse files</span> • Supports MP4, MOV, WebM</p>
+                            <p class="text-xs text-gray-400 mt-1">or <span class="text-amber-400 underline">browse files</span> • Supports MP4, MOV, WebM</p>
                             <span class="text-[10px] text-gray-500 font-mono mt-2 bg-gray-900/80 px-2 py-0.5 rounded border border-gray-800">Auto-cleans filenames & assigns schedule queue</span>
                         </div>
 
@@ -1069,7 +1069,7 @@
                                 <span id="bulkProgressPercent">0%</span>
                             </div>
                             <div class="w-full h-3 bg-gray-900 rounded-full overflow-hidden border border-gray-800">
-                                <div id="bulkProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full transition-all duration-200" style="width: 0%"></div>
+                                <div id="bulkProgressBar" class="h-full bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full transition-all duration-200" style="width: 0%"></div>
                             </div>
                         </div>
                     </div>
@@ -1082,10 +1082,10 @@
                     <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                         <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-gray-800 pb-4">
                             <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 w-full lg:w-auto">
-                                <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400 shrink-0">Scheduling Strategy:</span>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-amber-400 shrink-0">Scheduling Strategy:</span>
                                 
                                 <div class="flex flex-wrap gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800 w-full sm:w-auto">
-                                    <button type="button" onclick="setBulkMode('queue')" id="bulkModeBtn-queue" class="bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow cursor-pointer">
+                                    <button type="button" onclick="setBulkMode('queue')" id="bulkModeBtn-queue" class="bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-500 text-gray-950 font-bold shadow cursor-pointer">
                                         Queue Slots (Daily 09:00, 14:00, 19:00)
                                     </button>
                                     <button type="button" onclick="setBulkMode('interval')" id="bulkModeBtn-interval" class="bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer">
@@ -1120,7 +1120,7 @@
                                     <span id="bulkAiTitleBtnText">✨ AI Auto-Title All</span>
                                 </button>
                                 
-                                <button type="button" id="bulkScheduleConfirmBtn" onclick="confirmScheduleBulkBatch()" class="flex-1 sm:flex-none justify-center py-2.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-xs shadow-lg shadow-indigo-600/30 flex items-center space-x-2 transition cursor-pointer">
+                                <button type="button" id="bulkScheduleConfirmBtn" onclick="confirmScheduleBulkBatch()" class="flex-1 sm:flex-none justify-center py-2.5 px-5 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 font-bold text-xs shadow-lg shadow-amber-600/30 flex items-center space-x-2 transition cursor-pointer">
                                     <i data-lucide="calendar" class="w-4 h-4"></i>
                                     <span>🚀 Schedule All Videos</span>
                                 </button>
@@ -1132,10 +1132,10 @@
                     <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                         <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                             <div class="flex items-center space-x-2">
-                                <i data-lucide="table" class="w-4 h-4 text-indigo-400"></i>
+                                <i data-lucide="table" class="w-4 h-4 text-amber-400"></i>
                                 <h3 class="text-sm font-semibold text-white">Staged Videos in Batch</h3>
                             </div>
-                            <span id="bulkItemsCountBadge" class="text-xs font-mono text-indigo-300 bg-indigo-500/10 border border-indigo-500/30 px-2.5 py-0.5 rounded-full">0 Videos</span>
+                            <span id="bulkItemsCountBadge" class="text-xs font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">0 Videos</span>
                         </div>
 
                         <!-- Table -->
@@ -1163,10 +1163,10 @@
                 <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
                     <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                         <div class="flex items-center space-x-2">
-                            <i data-lucide="archive" class="w-4 h-4 text-indigo-400"></i>
+                            <i data-lucide="archive" class="w-4 h-4 text-amber-400"></i>
                             <h3 class="text-sm font-semibold text-white">Previous Bulk Upload Batches</h3>
                         </div>
-                        <button type="button" onclick="loadBulkBatches()" class="text-xs text-indigo-400 hover:text-indigo-300 font-mono flex items-center space-x-1 cursor-pointer">
+                        <button type="button" onclick="loadBulkBatches()" class="text-xs text-amber-400 hover:text-amber-300 font-mono flex items-center space-x-1 cursor-pointer">
                             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                             <span>Refresh</span>
                         </button>
@@ -1262,13 +1262,13 @@
                     <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Total Social Audience</span>
-                            <div class="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                                 <i data-lucide="users" class="w-4 h-4"></i>
                             </div>
                         </div>
                         <div class="mt-4 flex items-baseline space-x-2">
                             <span id="anTotalAudience" class="text-2xl font-bold font-mono text-white">0</span>
-                            <span class="text-[10px] text-purple-400 font-mono">subscribers/followers</span>
+                            <span class="text-[10px] text-amber-400 font-mono">subscribers/followers</span>
                         </div>
                     </div>
                 </div>
@@ -1438,13 +1438,13 @@
             <!-- ================================================================= -->
             <div id="viewMedia" class="hidden space-y-6">
                 <!-- Media Library Banner & Storage Quota -->
-                <div class="rounded-2xl bg-gradient-to-r from-cyan-950/40 via-blue-950/30 to-purple-950/20 border border-cyan-500/30 p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
+                <div class="rounded-2xl bg-gradient-to-r from-amber-950/45 via-yellow-950/25 to-orange-950/20 border border-yellow-500/30 p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0"></span>
                             <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>Creative Media Library & Asset Manager</span>
-                                <span class="text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full">Module 04</span>
+                                <span class="text-[10px] font-mono bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 px-2 py-0.5 rounded-full">Module 04</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Store reusable videos and creative assets in folders, with 1-click 'Send to Create Post'.</p>
@@ -1454,10 +1454,10 @@
                     <div class="w-full lg:w-72 bg-gray-900/80 border border-gray-800 rounded-xl p-3.5 space-y-2">
                         <div class="flex justify-between text-xs font-mono">
                             <span class="text-gray-400">Storage Used:</span>
-                            <span id="mediaQuotaText" class="text-cyan-300 font-bold">0 MB / 2.0 GB</span>
+                            <span id="mediaQuotaText" class="text-yellow-300 font-bold">0 MB / 2.0 GB</span>
                         </div>
                         <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
-                            <div id="mediaQuotaBar" class="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                            <div id="mediaQuotaBar" class="h-full bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
                         </div>
                         <div class="flex justify-between text-[10px] text-gray-500 font-mono">
                             <span id="mediaTotalFilesCount">0 files</span>
@@ -1471,7 +1471,7 @@
                     <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-gray-800 pb-4">
                         <!-- Folders Pills -->
                         <div id="mediaFoldersList" class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold bg-cyan-600 text-white shadow cursor-pointer">
+                            <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold bg-amber-500 text-gray-950 font-bold shadow cursor-pointer">
                                 📁 All Assets
                             </button>
                             <!-- Folder pills injected via JS -->
@@ -1480,11 +1480,11 @@
                         <!-- Action Buttons -->
                         <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto shrink-0">
                             <button type="button" onclick="openNewFolderModal()" class="py-2 px-3 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white text-xs font-medium flex items-center space-x-1.5 transition cursor-pointer">
-                                <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-cyan-400"></i>
+                                <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-yellow-400"></i>
                                 <span>+ New Folder</span>
                             </button>
 
-                            <label class="py-2 px-3.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold flex items-center space-x-1.5 shadow-lg shadow-cyan-600/20 transition cursor-pointer">
+                            <label class="py-2 px-3.5 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 text-xs font-bold flex items-center space-x-1.5 shadow-lg shadow-yellow-600/20 transition cursor-pointer">
                                 <i data-lucide="upload" class="w-3.5 h-3.5"></i>
                                 <span>Upload Media</span>
                                 <input type="file" id="mediaUploadInput" accept="video/mp4,video/quicktime,video/webm,image/*" onchange="uploadMediaFile(this)" class="hidden">
@@ -1493,21 +1493,21 @@
                     </div>
 
                     <!-- Media Upload Progress Bar with Cancel -->
-                    <div id="mediaUploadProgressCard" class="hidden rounded-xl bg-gray-900/90 border border-cyan-500/30 p-3.5 space-y-2">
+                    <div id="mediaUploadProgressCard" class="hidden rounded-xl bg-gray-900/90 border border-yellow-500/30 p-3.5 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex items-center space-x-2 min-w-0">
-                                <i data-lucide="loader-2" class="w-4 h-4 text-cyan-400 animate-spin shrink-0"></i>
+                                <i data-lucide="loader-2" class="w-4 h-4 text-yellow-400 animate-spin shrink-0"></i>
                                 <span id="mediaUploadFileName" class="font-medium text-gray-200 truncate">Uploading...</span>
                             </div>
                             <div class="flex items-center space-x-3 shrink-0">
-                                <span id="mediaUploadPercentText" class="font-mono text-cyan-300 font-bold">0%</span>
+                                <span id="mediaUploadPercentText" class="font-mono text-yellow-300 font-bold">0%</span>
                                 <button type="button" onclick="cancelMediaUpload()" class="py-1 px-2.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 text-[11px] font-semibold transition cursor-pointer">
                                     Cancel
                                 </button>
                             </div>
                         </div>
                         <div class="w-full h-2.5 bg-gray-950 rounded-full overflow-hidden border border-gray-800">
-                            <div id="mediaUploadProgressBar" class="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full transition-all duration-150" style="width: 0%"></div>
+                            <div id="mediaUploadProgressBar" class="h-full bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full transition-all duration-150" style="width: 0%"></div>
                         </div>
                     </div>
 
@@ -1515,7 +1515,7 @@
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
                         <div class="relative flex-1 max-w-sm">
                             <i data-lucide="search" class="w-3.5 h-3.5 text-gray-500 absolute left-3 top-3"></i>
-                            <input type="text" id="mediaSearchInput" oninput="filterMediaAssets()" placeholder="Search assets by filename..." class="w-full bg-gray-900 border border-gray-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500">
+                            <input type="text" id="mediaSearchInput" oninput="filterMediaAssets()" placeholder="Search assets by filename..." class="w-full bg-gray-900 border border-gray-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-yellow-500">
                         </div>
 
                         <div class="flex space-x-1 bg-gray-900 p-1 rounded-xl border border-gray-800 text-xs self-start sm:self-auto">
@@ -1542,7 +1542,7 @@
                     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
                         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                             <h2 id="calCurrentMonthTitle" class="text-lg font-bold text-white">November 2026</h2>
-                            <span class="text-xs text-purple-400 font-mono bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full">Interactive Grid</span>
+                            <span class="text-xs text-amber-400 font-mono bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full">Interactive Grid</span>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
@@ -1555,7 +1555,7 @@
                             <button type="button" onclick="navigateCalendar(1)" class="p-2 rounded-xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition cursor-pointer">
                                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
                             </button>
-                            <button type="button" onclick="switchView('create')" class="py-1.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition inline-flex items-center space-x-1 cursor-pointer">
+                            <button type="button" onclick="switchView('create')" class="py-1.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs font-semibold transition inline-flex items-center space-x-1 cursor-pointer">
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                                 <span>Schedule Post</span>
                             </button>
@@ -1593,10 +1593,10 @@
                 <div class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3">
                         <div class="flex items-center space-x-2">
-                            <i data-lucide="sliders" class="w-4 h-4 text-purple-400"></i>
+                            <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
                             <h3 class="text-sm font-semibold text-white">Auto-Post Queue Settings (Default Schedule Slots)</h3>
                         </div>
-                        <button type="button" onclick="saveQueueSettings()" class="py-1.5 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium transition cursor-pointer">
+                        <button type="button" onclick="saveQueueSettings()" class="py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs font-medium transition cursor-pointer">
                             Save Slots
                         </button>
                     </div>
@@ -1604,16 +1604,16 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-xs font-medium text-gray-400 mb-1">Queue Posting Slots (Daily Times)</label>
-                            <input type="text" id="queueSlotsInput" value="09:00, 14:00, 19:00" placeholder="09:00, 14:00, 19:00" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-purple-500">
+                            <input type="text" id="queueSlotsInput" value="09:00, 14:00, 19:00" placeholder="09:00, 14:00, 19:00" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-500">
                             <span class="text-[10px] text-gray-500 mt-1 block">Comma separated 24hr format</span>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-400 mb-1">Timezone</label>
-                            <input type="text" id="queueTimezoneInput" value="Asia/Kolkata" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-purple-500">
+                            <input type="text" id="queueTimezoneInput" value="Asia/Kolkata" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-500">
                         </div>
                         <div class="flex items-end pb-1">
                             <label class="flex items-center space-x-2 text-xs text-gray-300 cursor-pointer">
-                                <input type="checkbox" id="queueActiveToggle" checked class="rounded border-gray-700 text-purple-600 focus:ring-purple-500 bg-gray-900">
+                                <input type="checkbox" id="queueActiveToggle" checked class="rounded border-gray-700 text-amber-600 focus:ring-amber-500 bg-gray-900">
                                 <span>Enable Automated Slots</span>
                             </label>
                         </div>
@@ -1624,10 +1624,10 @@
                 <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
                     <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                         <div class="flex items-center space-x-2">
-                            <i data-lucide="clock" class="w-4 h-4 text-purple-400"></i>
+                            <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
                             <h3 class="text-sm font-semibold text-white">Pending Posts in Queue</h3>
                         </div>
-                        <button type="button" onclick="loadQueueItems()" class="text-xs text-purple-400 hover:text-purple-300 font-mono flex items-center space-x-1 cursor-pointer">
+                        <button type="button" onclick="loadQueueItems()" class="text-xs text-amber-400 hover:text-amber-300 font-mono flex items-center space-x-1 cursor-pointer">
                             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                             <span>Refresh</span>
                         </button>
@@ -1648,7 +1648,7 @@
                     <!-- Filter Tabs & Search -->
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
                         <div class="flex flex-wrap gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800">
-                            <button type="button" onclick="filterHistory('ALL')" id="filterHist-ALL" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-purple-600 text-white shadow cursor-pointer">All Posts</button>
+                            <button type="button" onclick="filterHistory('ALL')" id="filterHist-ALL" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-500 text-gray-950 font-bold shadow cursor-pointer">All Posts</button>
                             <button type="button" onclick="filterHistory('PUBLISHED')" id="filterHist-PUBLISHED" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer">Published</button>
                             <button type="button" onclick="filterHistory('SCHEDULED')" id="filterHist-SCHEDULED" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer">Scheduled</button>
                             <button type="button" onclick="filterHistory('DRAFT')" id="filterHist-DRAFT" class="hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer">Drafts</button>
@@ -1656,7 +1656,7 @@
                         </div>
 
                         <div class="w-full sm:w-64">
-                            <input type="text" id="histSearchInput" oninput="searchHistory(this.value)" placeholder="Search title or tags..." class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500">
+                            <input type="text" id="histSearchInput" oninput="searchHistory(this.value)" placeholder="Search title or tags..." class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-amber-500">
                         </div>
                     </div>
 
@@ -1677,7 +1677,7 @@
                             <h3 class="text-base font-semibold text-white">Reusable Post Templates & Snippets</h3>
                             <p class="text-xs text-gray-400">Save boilerplate captions, call-to-actions, and hashtags to insert with 1-click.</p>
                         </div>
-                        <button type="button" onclick="openNewTemplateModal()" class="py-2 px-3.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition inline-flex items-center space-x-1.5 cursor-pointer">
+                        <button type="button" onclick="openNewTemplateModal()" class="py-2 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs font-semibold transition inline-flex items-center space-x-1.5 cursor-pointer">
                             <i data-lucide="plus" class="w-4 h-4"></i>
                             <span>New Template</span>
                         </button>
@@ -1694,13 +1694,13 @@
             <!-- ================================================================= -->
             <div id="viewAccounts" class="hidden space-y-6">
                 <!-- Header Banner -->
-                <div class="rounded-2xl bg-gradient-to-r from-red-950/40 via-purple-950/30 to-blue-950/30 border border-purple-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="rounded-2xl bg-gradient-to-r from-amber-950/45 via-yellow-950/25 to-orange-950/20 border border-amber-500/30 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                             <h2 class="text-base font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>1-Click Social Accounts Hub</span>
-                                <span class="text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full">OAuth 2.0</span>
+                                <span class="text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">OAuth 2.0</span>
                             </h2>
                         </div>
                         <p class="text-xs text-gray-300">Connect your YouTube channels, Facebook Pages, and Instagram profiles in 1 click without entering complex API keys.</p>
@@ -1766,7 +1766,7 @@
                             </p>
                         </div>
                         <div class="pt-2">
-                            <button type="button" onclick="start1ClickFacebookAuth()" id="btnConnectFb1Click" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md shadow-blue-600/20 transition cursor-pointer">
+                            <button type="button" onclick="start1ClickFacebookAuth()" id="btnConnectFb1Click" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md shadow-blue-600/20 transition cursor-pointer">
                                 <i data-lucide="facebook" class="w-3.5 h-3.5"></i>
                                 <span>Connect Facebook Page</span>
                             </button>
@@ -1793,7 +1793,7 @@
                             </p>
                         </div>
                         <div class="pt-2">
-                            <button type="button" onclick="start1ClickInstagramAuth()" id="btnConnectIg1Click" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 via-purple-600 to-amber-600 hover:from-pink-500 hover:to-amber-500 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md shadow-pink-600/20 transition cursor-pointer">
+                            <button type="button" onclick="start1ClickInstagramAuth()" id="btnConnectIg1Click" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 via-rose-500 to-amber-500 hover:from-pink-500 hover:to-amber-400 text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md shadow-pink-600/20 transition cursor-pointer">
                                 <i data-lucide="instagram" class="w-3.5 h-3.5"></i>
                                 <span>Connect Instagram</span>
                             </button>
@@ -1805,7 +1805,7 @@
                 <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-6">
                     <div class="flex items-center justify-between border-b border-gray-800 pb-4">
                         <div class="flex items-center space-x-2">
-                            <i data-lucide="users" class="w-4 h-4 text-purple-400"></i>
+                            <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
                             <h3 class="text-sm font-bold text-white">Active Connected Channels & Pages</h3>
                         </div>
                         <button type="button" id="syncMetaBtnMain" onclick="syncMetaAccounts()" class="text-xs text-blue-400 hover:text-blue-300 font-mono flex items-center space-x-1 cursor-pointer" title="Re-sync Pages">
@@ -1891,18 +1891,18 @@
                             <label for="mainMetaUserTokenInput" class="block text-xs font-medium text-gray-300 mb-1">
                                 Meta User Access Token
                             </label>
-                            <textarea id="mainMetaUserTokenInput" rows="2" placeholder="Paste your Access Token (EAA...)" class="w-full bg-black/60 border border-gray-700 rounded-lg p-2.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500"></textarea>
+                            <textarea id="mainMetaUserTokenInput" rows="2" placeholder="Paste your Access Token (EAA...)" class="w-full bg-black/60 border border-gray-700 rounded-lg p-2.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-amber-500"></textarea>
                             <span id="mainMetaTokenHint" class="text-[10px] text-gray-500 font-mono mt-0.5 block">No token loaded</span>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label for="mainMetaAppIdInput" class="block text-[11px] font-medium text-gray-400 mb-0.5">Meta App ID</label>
-                                <input type="text" id="mainMetaAppIdInput" placeholder="Enter Meta App ID" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
+                                <input type="text" id="mainMetaAppIdInput" placeholder="Enter Meta App ID" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-amber-500">
                             </div>
                             <div>
                                 <label for="mainMetaAppSecretInput" class="block text-[11px] font-medium text-gray-400 mb-0.5">Meta App Secret (Enables Permanent Token)</label>
-                                <input type="password" id="mainMetaAppSecretInput" placeholder="App Secret from Basic Settings" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
+                                <input type="password" id="mainMetaAppSecretInput" placeholder="App Secret from Basic Settings" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-amber-500">
                             </div>
                         </div>
 
@@ -1936,19 +1936,19 @@
 
                     <!-- SECTION 3: Creator & Publishing Preferences -->
                     <div class="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-purple-400 block">Creator Preferences</span>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-amber-400 block">Creator Preferences</span>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label for="mainPrefCreatorHandle" class="block text-[11px] font-medium text-gray-400 mb-1">Creator Handle</label>
-                                <input type="text" id="mainPrefCreatorHandle" placeholder="@dot.deepax" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
+                                <input type="text" id="mainPrefCreatorHandle" placeholder="@dot.deepax" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-amber-500">
                             </div>
                             <div>
                                 <label for="mainPrefPublicBaseUrl" class="block text-[11px] font-medium text-gray-400 mb-1">Public Base URL (for ngrok / Instagram)</label>
-                                <input type="text" id="mainPrefPublicBaseUrl" placeholder="https://your-ngrok.app" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500">
+                                <input type="text" id="mainPrefPublicBaseUrl" placeholder="https://your-ngrok.app" class="w-full bg-black/60 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-amber-500">
                             </div>
                         </div>
                         <div class="text-right pt-1">
-                            <button type="button" onclick="savePreferencesFromView()" class="py-2 px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow cursor-pointer">
+                            <button type="button" onclick="savePreferencesFromView()" class="py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow cursor-pointer">
                                 <i data-lucide="check" class="w-3.5 h-3.5"></i>
                                 <span>Save Preferences</span>
                             </button>
@@ -1984,7 +1984,7 @@
                         </div>
 
                         <div class="text-right pt-1">
-                            <button type="button" onclick="saveAiKeysFromView()" class="py-2 px-4 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold inline-flex items-center space-x-1.5 transition shadow cursor-pointer">
+                            <button type="button" onclick="saveAiKeysFromView()" class="py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 text-xs font-bold inline-flex items-center space-x-1.5 transition shadow cursor-pointer">
                                 <i data-lucide="save" class="w-3.5 h-3.5"></i>
                                 <span>Save AI Keys</span>
                             </button>
@@ -2004,7 +2004,7 @@
         <div class="bg-cardbg border border-gray-700 w-full max-w-2xl rounded-2xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                 <div class="flex items-center space-x-2">
-                    <i data-lucide="file-text" class="w-5 h-5 text-purple-400"></i>
+                    <i data-lucide="file-text" class="w-5 h-5 text-amber-400"></i>
                     <h3 id="modalPostTitle" class="text-base font-semibold text-white">Post Details</h3>
                 </div>
                 <button type="button" onclick="closePostDetailModal()" class="text-gray-400 hover:text-white cursor-pointer">
@@ -2025,7 +2025,7 @@
         <div class="bg-cardbg border border-gray-700 w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
             <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                 <div class="flex items-center space-x-2">
-                    <i data-lucide="calendar" class="w-5 h-5 text-purple-400"></i>
+                    <i data-lucide="calendar" class="w-5 h-5 text-amber-400"></i>
                     <h3 class="text-base font-semibold text-white">Reschedule Post</h3>
                 </div>
                 <button type="button" onclick="closeRescheduleModal()" class="text-gray-400 hover:text-white cursor-pointer">
@@ -2036,11 +2036,11 @@
             <div class="space-y-3">
                 <input type="hidden" id="reschedulePostId">
                 <label class="block text-xs font-medium text-gray-300">Select New Date & Time</label>
-                <input type="datetime-local" id="rescheduleTimeInput" class="w-full bg-gray-900 border border-purple-500/40 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-purple-400">
+                <input type="datetime-local" id="rescheduleTimeInput" class="w-full bg-gray-900 border border-amber-500/40 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-amber-400">
                 
                 <div class="flex justify-end space-x-2 pt-2">
                     <button type="button" onclick="closeRescheduleModal()" class="py-2 px-3 rounded-lg bg-gray-800 text-gray-300 hover:text-white text-xs cursor-pointer">Cancel</button>
-                    <button type="button" onclick="confirmReschedule()" class="py-2 px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold cursor-pointer">Confirm Reschedule</button>
+                    <button type="button" onclick="confirmReschedule()" class="py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs font-semibold cursor-pointer">Confirm Reschedule</button>
                 </div>
             </div>
         </div>
@@ -2053,7 +2053,7 @@
         <div class="bg-cardbg border border-gray-700 w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-4">
             <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                 <div class="flex items-center space-x-2">
-                    <i data-lucide="layout-template" class="w-5 h-5 text-purple-400"></i>
+                    <i data-lucide="layout-template" class="w-5 h-5 text-amber-400"></i>
                     <h3 class="text-base font-semibold text-white">Create New Template</h3>
                 </div>
                 <button type="button" onclick="closeNewTemplateModal()" class="text-gray-400 hover:text-white cursor-pointer">
@@ -2064,24 +2064,24 @@
             <div class="space-y-3">
                 <div>
                     <label class="block text-xs font-medium text-gray-300 mb-1">Template Name</label>
-                    <input type="text" id="tplNameInput" placeholder="e.g. Daily Movie Reel Hook" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+                    <input type="text" id="tplNameInput" placeholder="e.g. Daily Movie Reel Hook" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-300 mb-1">Default Title</label>
-                    <input type="text" id="tplTitleInput" placeholder="Title template..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+                    <input type="text" id="tplTitleInput" placeholder="Title template..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-300 mb-1">Caption / Snippet Body</label>
-                    <textarea id="tplCaptionInput" rows="3" placeholder="Template description, links, calls to action..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500"></textarea>
+                    <textarea id="tplCaptionInput" rows="3" placeholder="Template description, links, calls to action..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"></textarea>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-300 mb-1">Default Tags</label>
-                    <input type="text" id="tplTagsInput" placeholder="reels, movies, viral" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+                    <input type="text" id="tplTagsInput" placeholder="reels, movies, viral" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                 </div>
                 
                 <div class="flex justify-end space-x-2 pt-2">
                     <button type="button" onclick="closeNewTemplateModal()" class="py-2 px-3 rounded-lg bg-gray-800 text-gray-300 hover:text-white text-xs cursor-pointer">Cancel</button>
-                    <button type="button" onclick="submitCreateTemplate()" class="py-2 px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold cursor-pointer">Save Template</button>
+                    <button type="button" onclick="submitCreateTemplate()" class="py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs font-semibold cursor-pointer">Save Template</button>
                 </div>
             </div>
         </div>
@@ -2129,7 +2129,7 @@
 
                 <div class="flex justify-end space-x-2 pt-2">
                     <button type="button" onclick="closeAiAssistModal()" class="py-2 px-3 rounded-lg bg-gray-800 text-gray-300 hover:text-white text-xs cursor-pointer">Cancel</button>
-                    <button type="button" id="quickAiSubmitBtn" onclick="submitQuickAiGenerate()" class="py-2 px-4 rounded-lg bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white text-xs font-semibold cursor-pointer flex items-center space-x-1.5">
+                    <button type="button" id="quickAiSubmitBtn" onclick="submitQuickAiGenerate()" class="py-2 px-4 rounded-lg bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 text-xs font-bold cursor-pointer flex items-center space-x-1.5">
                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                         <span>Generate & Auto-Fill</span>
                     </button>
@@ -2146,12 +2146,12 @@
         <!-- Drawer Header -->
         <div class="p-4 border-b border-gray-800 flex items-center justify-between">
             <div class="flex items-center space-x-2">
-                <i data-lucide="bell" class="w-4 h-4 text-purple-400"></i>
+                <i data-lucide="bell" class="w-4 h-4 text-amber-400"></i>
                 <h3 class="text-sm font-bold text-white">Notifications & Alerts</h3>
-                <span id="drawerNotifCount" class="text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full">0 new</span>
+                <span id="drawerNotifCount" class="text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">0 new</span>
             </div>
             <div class="flex items-center space-x-2">
-                <button type="button" onclick="markAllNotificationsAsRead()" class="text-[11px] text-gray-400 hover:text-purple-400 font-mono transition cursor-pointer" title="Mark all read">
+                <button type="button" onclick="markAllNotificationsAsRead()" class="text-[11px] text-gray-400 hover:text-amber-400 font-mono transition cursor-pointer" title="Mark all read">
                     Mark Read
                 </button>
                 <button type="button" onclick="closeNotificationDrawer()" class="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition cursor-pointer">
@@ -2170,11 +2170,11 @@
             <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Alert Preferences</div>
             <div class="flex items-center justify-between">
                 <span class="text-gray-300">In-App Live Alerts</span>
-                <input type="checkbox" id="notifPrefInApp" checked onchange="saveNotificationPreferences()" class="rounded bg-gray-800 border-gray-700 text-purple-500 focus:ring-0">
+                <input type="checkbox" id="notifPrefInApp" checked onchange="saveNotificationPreferences()" class="rounded bg-gray-800 border-gray-700 text-amber-500 focus:ring-0">
             </div>
             <div class="flex items-center justify-between">
                 <span class="text-gray-300">Email Alerts on Failures</span>
-                <input type="checkbox" id="notifPrefEmail" onchange="saveNotificationPreferences()" class="rounded bg-gray-800 border-gray-700 text-purple-500 focus:ring-0">
+                <input type="checkbox" id="notifPrefEmail" onchange="saveNotificationPreferences()" class="rounded bg-gray-800 border-gray-700 text-amber-500 focus:ring-0">
             </div>
         </div>
     </div>
@@ -2183,10 +2183,10 @@
     <!-- MODAL: CREATE MEDIA FOLDER (MODULE 04) -->
     <!-- ========================================================================= -->
     <div id="newFolderModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-cardbg border border-cyan-500/40 w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4">
+        <div class="bg-cardbg border border-yellow-500/40 w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4">
             <div class="flex items-center justify-between border-b border-gray-800 pb-3">
                 <div class="flex items-center space-x-2">
-                    <i data-lucide="folder-plus" class="w-5 h-5 text-cyan-400"></i>
+                    <i data-lucide="folder-plus" class="w-5 h-5 text-yellow-400"></i>
                     <h3 class="text-sm font-semibold text-white">Create New Media Folder</h3>
                 </div>
                 <button type="button" onclick="closeNewFolderModal()" class="text-gray-400 hover:text-white cursor-pointer">
@@ -2197,12 +2197,12 @@
             <div class="space-y-3">
                 <div>
                     <label class="block text-xs font-medium text-gray-300 mb-1">Folder Name</label>
-                    <input type="text" id="newFolderNameInput" placeholder="e.g. Promo Reels, Tech Shorts..." class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-cyan-400">
+                    <input type="text" id="newFolderNameInput" placeholder="e.g. Promo Reels, Tech Shorts..." class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-yellow-400">
                 </div>
 
                 <div class="flex justify-end space-x-2 pt-2">
                     <button type="button" onclick="closeNewFolderModal()" class="py-2 px-3 rounded-lg bg-gray-800 text-gray-300 hover:text-white text-xs cursor-pointer">Cancel</button>
-                    <button type="button" onclick="submitCreateFolder()" class="py-2 px-4 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold cursor-pointer">
+                    <button type="button" onclick="submitCreateFolder()" class="py-2 px-4 rounded-lg bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 text-xs font-bold cursor-pointer">
                         Create Folder
                     </button>
                 </div>
