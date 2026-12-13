@@ -60,81 +60,78 @@
             </div>
 
             <!-- Primary Action: Create Post Button -->
-            <div class="p-4 pb-2">
+            <div class="p-4 pb-3">
                 <button type="button" onclick="switchView('create')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs shadow-lg shadow-purple-600/25 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 cursor-pointer">
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>Create New Post</span>
+                    <span>Post a Video</span>
                 </button>
             </div>
 
-            <!-- Categorized Navigation Links -->
-            <nav class="px-3 pb-4 space-y-4">
-                <!-- Category: Main -->
-                <div class="space-y-1">
-                    <button type="button" onclick="switchView('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-purple-400 bg-purple-600/10 border border-purple-500/20 transition cursor-pointer">
-                        <i data-lucide="home" class="w-4 h-4 text-purple-400"></i>
-                        <span>Home Hub</span>
-                    </button>
-                </div>
+            <!-- Minimal Everyday Navigation + Expandable More Tools -->
+            <nav class="px-3 pb-4 space-y-1.5">
+                <button type="button" onclick="switchView('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-purple-400 bg-purple-600/10 border border-purple-500/20 transition cursor-pointer">
+                    <i data-lucide="home" class="w-4 h-4 text-purple-400"></i>
+                    <span>Home</span>
+                </button>
 
-                <!-- Category 1: Publish & Schedule -->
-                <div class="space-y-1">
-                    <div class="px-3 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Publish & Schedule</div>
-                    <button type="button" onclick="switchView('bulk')" id="nav-bulk" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i>
-                        <span>Bulk Upload</span>
-                    </button>
-                    <button type="button" onclick="switchView('calendar')" id="nav-calendar" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="calendar" class="w-4 h-4 text-purple-400"></i>
-                        <span>Content Calendar</span>
-                    </button>
-                    <button type="button" onclick="switchView('queue')" id="nav-queue" class="nav-item w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <div class="flex items-center space-x-3">
-                            <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
-                            <span>Publishing Queue</span>
-                        </div>
-                        <span id="sidebarQueueBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-900/60 text-purple-300 border border-purple-700/50">{{ scheduled_count }}</span>
-                    </button>
-                </div>
+                <button type="button" onclick="switchView('bulk')" id="nav-bulk" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                    <i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i>
+                    <span>Bulk Upload</span>
+                </button>
 
-                <!-- Category 2: Content & Media -->
-                <div class="space-y-1">
-                    <div class="px-3 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Content & Assets</div>
-                    <button type="button" onclick="switchView('media')" id="nav-media" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="folder-kanban" class="w-4 h-4 text-cyan-400"></i>
-                        <span>Media Library</span>
-                    </button>
-                    <button type="button" onclick="switchView('ai')" id="nav-ai" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
-                        <span>AI Assistant</span>
-                    </button>
-                    <button type="button" onclick="switchView('history')" id="nav-history" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="archive" class="w-4 h-4 text-gray-400"></i>
-                        <span>Drafts & History</span>
-                    </button>
-                    <button type="button" onclick="switchView('templates')" id="nav-templates" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="layout-template" class="w-4 h-4 text-gray-400"></i>
-                        <span>Templates & Tags</span>
-                    </button>
-                </div>
+                <button type="button" onclick="switchView('media')" id="nav-media" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                    <i data-lucide="folder-kanban" class="w-4 h-4 text-cyan-400"></i>
+                    <span>Media Library</span>
+                </button>
 
-                <!-- Category 3: Accounts & Insights -->
-                <div class="space-y-1">
-                    <div class="px-3 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Accounts & Stats</div>
-                    <button type="button" onclick="switchView('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400"></i>
-                        <span>Analytics</span>
+                <button type="button" onclick="switchView('history')" id="nav-history" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                    <i data-lucide="archive" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Posts & Drafts</span>
+                </button>
+
+                <button type="button" onclick="switchView('accounts')" id="nav-accounts" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                    <i data-lucide="users" class="w-4 h-4 text-pink-400"></i>
+                    <span>Social Accounts</span>
+                </button>
+
+                <!-- Collapsible More Tools Section (Keeps Sidebar Clean!) -->
+                <div class="pt-2 mt-2 border-t border-borderbg/80">
+                    <button type="button" onclick="toggleSidebarMore()" id="sidebarMoreToggleBtn" class="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider text-gray-500 hover:text-gray-300 hover:bg-gray-800/40 transition cursor-pointer">
+                        <span>More Tools</span>
+                        <i id="sidebarMoreChevron" data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform"></i>
                     </button>
-                    <button type="button" onclick="switchView('accounts')" id="nav-accounts" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="users" class="w-4 h-4 text-pink-400"></i>
-                        <span>Social Accounts</span>
-                    </button>
-                    {% if current_user and current_user.role == 'admin' %}
-                    <button type="button" onclick="switchView('settings')" id="nav-settings" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
-                        <i data-lucide="settings" class="w-4 h-4 text-gray-400"></i>
-                        <span>Settings & Keys</span>
-                    </button>
-                    {% endif %}
+
+                    <div id="sidebarMoreGroup" class="hidden mt-1 space-y-1">
+                        <button type="button" onclick="switchView('calendar')" id="nav-calendar" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                            <i data-lucide="calendar" class="w-4 h-4 text-purple-400"></i>
+                            <span>Calendar</span>
+                        </button>
+                        <button type="button" onclick="switchView('queue')" id="nav-queue" class="nav-item w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                            <div class="flex items-center space-x-3">
+                                <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
+                                <span>Queue Slots</span>
+                            </div>
+                            <span id="sidebarQueueBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-900/60 text-purple-300 border border-purple-700/50">{{ scheduled_count }}</span>
+                        </button>
+                        <button type="button" onclick="switchView('ai')" id="nav-ai" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                            <span>AI Caption Writer</span>
+                        </button>
+                        <button type="button" onclick="switchView('templates')" id="nav-templates" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                            <i data-lucide="layout-template" class="w-4 h-4 text-gray-400"></i>
+                            <span>Templates</span>
+                        </button>
+                        <button type="button" onclick="switchView('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400"></i>
+                            <span>Analytics</span>
+                        </button>
+                        {% if current_user and current_user.role == 'admin' %}
+                        <button type="button" onclick="switchView('settings')" id="nav-settings" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 transition cursor-pointer">
+                            <i data-lucide="settings" class="w-4 h-4 text-gray-400"></i>
+                            <span>Settings & Keys</span>
+                        </button>
+                        {% endif %}
+                    </div>
                 </div>
             </nav>
         </div>
@@ -221,375 +218,251 @@
         <main class="flex-1 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
 
             <!-- ================================================================= -->
-            <!-- VIEW 1: DASHBOARD (CATEGORIZED QUICK-START STUDIO HUB) -->
+            <!-- VIEW 1: DASHBOARD (SIMPLE INTERACTIVE CATEGORY WORKSPACE) -->
             <!-- ================================================================= -->
-            <div id="viewDashboard" class="space-y-6">
-                <!-- Welcome & Fast-Start Hero -->
-                <div class="rounded-2xl bg-gradient-to-r from-purple-900/40 via-indigo-900/30 to-blue-900/20 border border-purple-500/30 p-5 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-                    <div class="space-y-1.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-base sm:text-lg font-bold text-white">Welcome, {{ current_user.name if current_user and current_user.name else creator_handle }} 👋</h2>
-                            <span class="text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full">Quick Start Hub</span>
+            <div id="viewDashboard" class="space-y-5">
+                <!-- 1. Clean Top Action Card + Quick Counters -->
+                <div class="rounded-2xl bg-gradient-to-r from-purple-950/60 via-gray-900 to-indigo-950/50 border border-purple-500/30 p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <h2 class="text-lg sm:text-xl font-bold text-white">Welcome, {{ current_user.name if current_user and current_user.name else creator_handle }} 👋</h2>
+                            <p class="text-xs sm:text-sm text-gray-300">Select a category below to start posting, managing videos, or checking results.</p>
                         </div>
-                        <p class="text-xs sm:text-sm text-gray-300">Everything you need is organized by category below — pick an option to upload, schedule, write captions, or check views.</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                        <button type="button" onclick="switchView('create')" class="py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs shadow-lg shadow-purple-600/30 transition inline-flex items-center space-x-1.5 cursor-pointer">
+                        <button type="button" onclick="switchView('create')" class="py-3 px-5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-purple-600/30 transition inline-flex items-center justify-center space-x-2 cursor-pointer shrink-0">
                             <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                            <span>Create New Post</span>
+                            <span>Post a Video Now</span>
                         </button>
-                        <button type="button" onclick="switchView('accounts')" class="py-2.5 px-4 rounded-xl bg-gray-900/80 hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs font-medium transition inline-flex items-center space-x-1.5 cursor-pointer">
-                            <i data-lucide="link" class="w-4 h-4 text-pink-400"></i>
-                            <span>Connect Accounts</span>
+                    </div>
+
+                    <!-- Sleek Inline Stats Bar (No Bulky Boxes) -->
+                    <div class="pt-3 border-t border-white/10 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+                        <button type="button" onclick="switchView('history')" class="flex items-center space-x-1.5 text-gray-300 hover:text-white transition cursor-pointer">
+                            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                            <span>Total:</span>
+                            <strong id="statTotalPosts" class="text-white font-mono">{{ stats.total_posts }}</strong>
+                        </button>
+                        <button type="button" onclick="switchView('history')" class="flex items-center space-x-1.5 text-gray-300 hover:text-emerald-300 transition cursor-pointer">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                            <span>Published:</span>
+                            <strong id="statPublished" class="text-emerald-400 font-mono">{{ stats.published }}</strong>
+                        </button>
+                        <button type="button" onclick="switchView('queue')" class="flex items-center space-x-1.5 text-gray-300 hover:text-blue-300 transition cursor-pointer">
+                            <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+                            <span>Scheduled:</span>
+                            <strong id="statScheduled" class="text-blue-400 font-mono">{{ stats.scheduled }}</strong>
+                        </button>
+                        <button type="button" onclick="switchView('history')" class="flex items-center space-x-1.5 text-gray-300 hover:text-amber-300 transition cursor-pointer">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <span>Drafts:</span>
+                            <strong id="statDrafts" class="text-amber-400 font-mono">{{ stats.drafts }}</strong>
                         </button>
                     </div>
                 </div>
 
-                <!-- CATEGORIZED MAIN WORKFLOW HUB -->
-                <div id="dashboardCategoryHub" class="space-y-6">
-                    <!-- Category 1: Publish & Schedule -->
-                    <section class="space-y-3">
-                        <div class="flex items-center justify-between">
+                <!-- 2. INTERACTIVE 4-CATEGORY LAUNCHER (Shows only 3-4 clear options at a time!) -->
+                <div id="dashboardCategoryHub" class="bg-cardbg border border-borderbg rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
+                    <!-- Category Tabs -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <button type="button" onclick="selectHomeCategory('post')" id="homeCatBtn-post" class="home-cat-btn text-left p-3.5 rounded-xl border border-purple-500/50 bg-purple-600/15 text-white transition cursor-pointer">
                             <div class="flex items-center space-x-2">
-                                <span class="w-6 h-6 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 text-xs font-bold">1</span>
-                                <div>
-                                    <h3 class="text-sm font-bold text-white">Publish & Schedule Videos</h3>
-                                    <p class="text-[11px] text-gray-400">Upload a single Reel/Short, batch upload multiple videos, or manage your posting calendar.</p>
-                                </div>
+                                <i data-lucide="send" class="w-4 h-4 text-purple-400 shrink-0"></i>
+                                <span class="text-xs sm:text-sm font-bold">1. Post & Schedule</span>
                             </div>
-                        </div>
+                            <p class="text-[11px] text-gray-300 mt-1">Single post, bulk upload & calendar</p>
+                        </button>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                            <button type="button" onclick="switchView('create')" class="text-left p-4 rounded-2xl bg-cardbg border border-purple-500/30 hover:border-purple-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
-                                            <i data-lucide="video" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-purple-300 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-full">Single Post</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-purple-300 transition">Create New Post</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Upload 1 video once, set custom titles & tags for YouTube, Facebook & Instagram, and post or schedule.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-purple-400 flex items-center space-x-1">
-                                    <span>Start Uploading</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="switchView('bulk')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-indigo-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-                                            <i data-lucide="layers" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">Batch</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-indigo-300 transition">Bulk Upload</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Upload many videos together, auto-fill titles with AI, and schedule them across daily time slots.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-indigo-400 flex items-center space-x-1">
-                                    <span>Open Bulk Studio</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="switchView('calendar')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-purple-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-300">
-                                            <i data-lucide="calendar" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full">Monthly</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-purple-300 transition">Content Calendar</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">See every scheduled and published post on a visual month grid; click any date to schedule fast.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-purple-300 flex items-center space-x-1">
-                                    <span>View Calendar</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="switchView('queue')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-blue-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
-                                            <i data-lucide="clock" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-blue-300 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">{{ scheduled_count }} Pending</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-blue-300 transition">Publishing Queue</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Manage upcoming scheduled posts, reschedule date/time, or set default daily auto-post slots.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-blue-400 flex items-center space-x-1">
-                                    <span>Manage Queue</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-                        </div>
-                    </section>
-
-                    <!-- Category 2: Content, AI & Stored Media -->
-                    <section class="space-y-3">
-                        <div class="flex items-center space-x-2">
-                            <span class="w-6 h-6 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-xs font-bold">2</span>
-                            <div>
-                                <h3 class="text-sm font-bold text-white">Content Tools, AI & Saved Media</h3>
-                                <p class="text-[11px] text-gray-400">Store reusable videos, generate viral captions with AI, and open your drafts or history.</p>
+                        <button type="button" onclick="selectHomeCategory('media')" id="homeCatBtn-media" class="home-cat-btn text-left p-3.5 rounded-xl border border-gray-800 bg-gray-900/50 hover:border-gray-700 text-gray-300 transition cursor-pointer">
+                            <div class="flex items-center space-x-2">
+                                <i data-lucide="folder-kanban" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+                                <span class="text-xs sm:text-sm font-bold">2. Media & AI</span>
                             </div>
-                        </div>
+                            <p class="text-[11px] text-gray-400 mt-1">Saved videos (2 GB), AI & templates</p>
+                        </button>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                            <button type="button" onclick="switchView('media')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-cyan-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                                            <i data-lucide="folder-kanban" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">2 GB Storage</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-cyan-300 transition">Media Library</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Save videos & assets in folders with live upload %, and send any video to Create Post in 1 click.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-cyan-400 flex items-center space-x-1">
-                                    <span>Browse Media</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="switchView('ai')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-amber-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                                            <i data-lucide="sparkles" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">AI Writer</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-amber-300 transition">AI Assistant</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Generate catchy Hinglish/Hindi/English titles, captions & hashtags and auto-fill them into your post.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-amber-400 flex items-center space-x-1">
-                                    <span>Write with AI</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="switchView('history')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-emerald-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                                            <i data-lucide="archive" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full">Links & Retry</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-emerald-300 transition">Drafts & History</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Open saved drafts to finish posting, view live published video links, or retry any failed upload.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-emerald-400 flex items-center space-x-1">
-                                    <span>Open History</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-
-                            <button type="button" onclick="switchView('templates')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-purple-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-gray-800 border border-gray-700 flex items-center justify-center text-purple-300">
-                                            <i data-lucide="layout-template" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full">1-Click</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-purple-300 transition">Templates & Tags</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Save your favorite captions, links, and hashtag sets so you can reuse them with 1 click.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-purple-300 flex items-center space-x-1">
-                                    <span>Use Templates</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-                        </div>
-                    </section>
-
-                    <!-- Category 3: Accounts, Analytics & Setup -->
-                    <section class="space-y-3">
-                        <div class="flex items-center space-x-2">
-                            <span class="w-6 h-6 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xs font-bold">3</span>
-                            <div>
-                                <h3 class="text-sm font-bold text-white">Accounts, Analytics & Setup</h3>
-                                <p class="text-[11px] text-gray-400">Connect your channels first, then track views, likes, and top videos in Analytics.</p>
+                        <button type="button" onclick="selectHomeCategory('track')" id="homeCatBtn-track" class="home-cat-btn text-left p-3.5 rounded-xl border border-gray-800 bg-gray-900/50 hover:border-gray-700 text-gray-300 transition cursor-pointer">
+                            <div class="flex items-center space-x-2">
+                                <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                                <span class="text-xs sm:text-sm font-bold">3. History & Stats</span>
                             </div>
-                        </div>
+                            <p class="text-[11px] text-gray-400 mt-1">Drafts, links, retry & analytics</p>
+                        </button>
 
-                        <div class="grid grid-cols-1 md:grid-cols-{% if current_user and current_user.role == 'admin' %}3{% else %}2{% endif %} gap-3.5">
-                            <button type="button" onclick="switchView('accounts')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-pink-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-pink-400">
-                                            <i data-lucide="users" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-pink-300 bg-pink-500/10 border border-pink-500/20 px-2 py-0.5 rounded-full">OAuth Connect</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-pink-300 transition">Social Accounts</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Connect or remove YouTube channels, Facebook Pages, and Instagram accounts in 1 click.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-pink-400 flex items-center space-x-1">
-                                    <span>Manage Channels</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
+                        <button type="button" onclick="selectHomeCategory('setup')" id="homeCatBtn-setup" class="home-cat-btn text-left p-3.5 rounded-xl border border-gray-800 bg-gray-900/50 hover:border-gray-700 text-gray-300 transition cursor-pointer">
+                            <div class="flex items-center space-x-2">
+                                <i data-lucide="users" class="w-4 h-4 text-pink-400 shrink-0"></i>
+                                <span class="text-xs sm:text-sm font-bold">4. Accounts & Setup</span>
+                            </div>
+                            <p class="text-[11px] text-gray-400 mt-1">Connect YT, Facebook & Instagram</p>
+                        </button>
+                    </div>
 
-                            <button type="button" onclick="switchView('analytics')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-emerald-400 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                                            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">Live Sync</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-emerald-300 transition">Channel Analytics</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Check total views, likes, comments, subscribers, and compare top videos across platforms.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-emerald-400 flex items-center space-x-1">
-                                    <span>View Performance</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
+                    <!-- Panel 1: Post & Schedule (Default Visible) -->
+                    <div id="homeCatPanel-post" class="home-cat-panel grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        <button type="button" onclick="switchView('create')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-purple-500/30 hover:border-purple-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center"><i data-lucide="video" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-purple-400 group-hover:translate-x-0.5 transition-transform">Open →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Single Video Post</div>
+                            <p class="text-xs text-gray-400">Upload 1 Reel/Short, edit captions for YT/FB/IG, and publish or schedule.</p>
+                        </button>
 
-                            {% if current_user and current_user.role == 'admin' %}
-                            <button type="button" onclick="switchView('settings')" class="text-left p-4 rounded-2xl bg-cardbg border border-borderbg hover:border-gray-500 hover:bg-gray-900/90 transition group flex flex-col justify-between space-y-3 cursor-pointer shadow-lg">
-                                <div class="space-y-2">
-                                    <div class="flex items-center justify-between">
-                                        <div class="w-9 h-9 rounded-xl bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-300">
-                                            <i data-lucide="settings" class="w-4 h-4"></i>
-                                        </div>
-                                        <span class="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full">Admin</span>
-                                    </div>
-                                    <div class="text-sm font-semibold text-white group-hover:text-gray-200 transition">Settings & API Keys</div>
-                                    <p class="text-xs text-gray-400 leading-relaxed">Update Meta/Google app credentials, Gemini/OpenAI keys, and creator handle preferences.</p>
-                                </div>
-                                <div class="text-[11px] font-mono text-gray-300 flex items-center space-x-1">
-                                    <span>Open Settings</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></i>
-                                </div>
-                            </button>
-                            {% endif %}
-                        </div>
-                    </section>
+                        <button type="button" onclick="switchView('bulk')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-gray-800 hover:border-indigo-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><i data-lucide="layers" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-indigo-400 group-hover:translate-x-0.5 transition-transform">Open →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Bulk Upload</div>
+                            <p class="text-xs text-gray-400">Upload multiple videos together and auto-schedule across daily slots.</p>
+                        </button>
+
+                        <button type="button" onclick="switchView('calendar')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-gray-800 hover:border-purple-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-300 flex items-center justify-center"><i data-lucide="calendar" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-purple-300 group-hover:translate-x-0.5 transition-transform">Open →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Content Calendar</div>
+                            <p class="text-xs text-gray-400">See your whole month at a glance and click any date to schedule.</p>
+                        </button>
+
+                        <button type="button" onclick="switchView('queue')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-gray-800 hover:border-blue-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-blue-400 group-hover:translate-x-0.5 transition-transform">{{ scheduled_count }} Queued →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Publishing Queue</div>
+                            <p class="text-xs text-gray-400">Edit pending schedule times or set your default daily posting hours.</p>
+                        </button>
+                    </div>
+
+                    <!-- Panel 2: Media & AI Tools -->
+                    <div id="homeCatPanel-media" class="home-cat-panel hidden grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                        <button type="button" onclick="switchView('media')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-cyan-500/30 hover:border-cyan-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center"><i data-lucide="folder-kanban" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-cyan-400 group-hover:translate-x-0.5 transition-transform">2 GB Storage →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Media Library</div>
+                            <p class="text-xs text-gray-400">Store reusable videos in folders, see live upload %, and click 'Use in Post'.</p>
+                        </button>
+
+                        <button type="button" onclick="switchView('ai')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-gray-800 hover:border-amber-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-amber-400 group-hover:translate-x-0.5 transition-transform">Open →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">AI Caption & Title Writer</div>
+                            <p class="text-xs text-gray-400">Generate Hinglish, Hindi or English viral titles & hashtags in 1 click.</p>
+                        </button>
+
+                        <button type="button" onclick="switchView('templates')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-gray-800 hover:border-purple-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-gray-800 text-purple-300 flex items-center justify-center"><i data-lucide="layout-template" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-purple-300 group-hover:translate-x-0.5 transition-transform">Open →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Saved Templates & Tags</div>
+                            <p class="text-xs text-gray-400">Keep your regular descriptions and hashtag packs ready to insert fast.</p>
+                        </button>
+                    </div>
+
+                    <!-- Panel 3: History & Stats -->
+                    <div id="homeCatPanel-track" class="home-cat-panel hidden grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <button type="button" onclick="switchView('history')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-purple-500/30 hover:border-purple-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center"><i data-lucide="archive" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-purple-400 group-hover:translate-x-0.5 transition-transform">Open →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Drafts, Published Links & Retry</div>
+                            <p class="text-xs text-gray-400">Resume saved drafts, open live YT/FB/IG video links, or retry any failed target.</p>
+                        </button>
+
+                        <button type="button" onclick="switchView('analytics')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-gray-800 hover:border-emerald-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i data-lucide="bar-chart-3" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-emerald-400 group-hover:translate-x-0.5 transition-transform">Open →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Channel Analytics</div>
+                            <p class="text-xs text-gray-400">Sync real views, likes, comments & subscribers and see your top Reels/Shorts.</p>
+                        </button>
+                    </div>
+
+                    <!-- Panel 4: Accounts & Setup -->
+                    <div id="homeCatPanel-setup" class="home-cat-panel hidden grid grid-cols-1 {% if current_user and current_user.role == 'admin' %}md:grid-cols-2{% endif %} gap-3.5">
+                        <button type="button" onclick="switchView('accounts')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-pink-500/30 hover:border-pink-400 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-pink-500/15 text-pink-400 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-pink-400 group-hover:translate-x-0.5 transition-transform">Connect →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Social Accounts (YouTube, Facebook, Instagram)</div>
+                            <p class="text-xs text-gray-400">Connect your channels in 1 click or remove old accounts anytime.</p>
+                        </button>
+
+                        {% if current_user and current_user.role == 'admin' %}
+                        <button type="button" onclick="switchView('settings')" class="text-left p-4 rounded-xl bg-gray-900/80 border border-gray-800 hover:border-gray-500 transition group space-y-2 cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="w-9 h-9 rounded-xl bg-gray-800 text-gray-300 flex items-center justify-center"><i data-lucide="settings" class="w-4 h-4"></i></span>
+                                <span class="text-[11px] font-mono text-gray-300 group-hover:translate-x-0.5 transition-transform">Admin →</span>
+                            </div>
+                            <div class="text-sm font-semibold text-white">Settings & API Keys</div>
+                            <p class="text-xs text-gray-400">Configure Meta App, Google client secrets, Gemini/OpenAI keys & handle.</p>
+                        </button>
+                        {% endif %}
+                    </div>
                 </div>
 
-                <!-- Quick Summary Stats Strip -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                    <button type="button" onclick="switchView('history')" class="text-left bg-cardbg border border-borderbg hover:border-purple-500/40 rounded-2xl p-4 shadow-lg transition cursor-pointer">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-medium text-gray-400 uppercase tracking-wider">Total Posts</span>
-                            <i data-lucide="send" class="w-4 h-4 text-purple-400"></i>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statTotalPosts" class="text-xl sm:text-2xl font-bold text-white">{{ stats.total_posts }}</span>
-                            <span class="text-[11px] text-gray-500 ml-1 font-mono">all-time</span>
-                        </div>
-                    </button>
-
-                    <button type="button" onclick="switchView('history')" class="text-left bg-cardbg border border-borderbg hover:border-emerald-500/40 rounded-2xl p-4 shadow-lg transition cursor-pointer">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">Published</span>
-                            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statPublished" class="text-xl sm:text-2xl font-bold text-emerald-400">{{ stats.published }}</span>
-                            <span class="text-[11px] text-gray-500 ml-1 font-mono">live</span>
-                        </div>
-                    </button>
-
-                    <button type="button" onclick="switchView('queue')" class="text-left bg-cardbg border border-borderbg hover:border-blue-500/40 rounded-2xl p-4 shadow-lg transition cursor-pointer">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-medium text-blue-400 uppercase tracking-wider">Scheduled</span>
-                            <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statScheduled" class="text-xl sm:text-2xl font-bold text-blue-400">{{ stats.scheduled }}</span>
-                            <span class="text-[11px] text-gray-500 ml-1 font-mono">queued</span>
-                        </div>
-                    </button>
-
-                    <button type="button" onclick="switchView('history')" class="text-left bg-cardbg border border-borderbg hover:border-amber-500/40 rounded-2xl p-4 shadow-lg transition cursor-pointer">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-medium text-amber-400 uppercase tracking-wider">Drafts</span>
-                            <i data-lucide="file-text" class="w-4 h-4 text-amber-400"></i>
-                        </div>
-                        <div class="mt-2">
-                            <span id="statDrafts" class="text-xl sm:text-2xl font-bold text-amber-400">{{ stats.drafts }}</span>
-                            <span class="text-[11px] text-gray-500 ml-1 font-mono">saved</span>
-                        </div>
-                    </button>
-                </div>
-
-                <!-- Upcoming Scheduled Posts & Connected Platforms -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <!-- Left: Upcoming Posts (7 cols) -->
-                    <div class="lg:col-span-7 bg-cardbg border border-borderbg rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
-                        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+                <!-- 3. Compact Bottom Activity & Connected Channels Strip -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Left: Upcoming Scheduled Posts (7 cols) -->
+                    <div class="lg:col-span-7 bg-cardbg border border-borderbg rounded-2xl p-5 shadow-xl space-y-3">
+                        <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
                             <div class="flex items-center space-x-2">
                                 <i data-lucide="calendar-clock" class="w-4 h-4 text-purple-400"></i>
-                                <h3 class="text-sm font-semibold text-white">Upcoming Scheduled Posts</h3>
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Upcoming Scheduled Posts</h3>
                             </div>
-                            <button type="button" onclick="switchView('queue')" class="text-xs text-purple-400 hover:text-purple-300 font-mono cursor-pointer">View Queue →</button>
+                            <button type="button" onclick="switchView('queue')" class="text-xs text-purple-400 hover:text-purple-300 font-mono cursor-pointer">Queue →</button>
                         </div>
-                        <div id="dashUpcomingList" class="space-y-3">
-                            <div class="text-xs text-gray-500 font-mono py-6 text-center">Loading upcoming posts...</div>
+                        <div id="dashUpcomingList" class="space-y-2.5">
+                            <div class="text-xs text-gray-500 font-mono py-4 text-center">Loading upcoming posts...</div>
                         </div>
                     </div>
 
                     <!-- Right: Connected Platforms (5 cols) -->
-                    <div class="lg:col-span-5 bg-cardbg border border-borderbg rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
-                        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+                    <div class="lg:col-span-5 bg-cardbg border border-borderbg rounded-2xl p-5 shadow-xl space-y-3">
+                        <div class="flex items-center justify-between border-b border-gray-800 pb-2.5">
                             <div class="flex items-center space-x-2">
                                 <i data-lucide="share-2" class="w-4 h-4 text-purple-400"></i>
-                                <h3 class="text-sm font-semibold text-white">Connected Platforms</h3>
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-200">Connected Channels</h3>
                             </div>
                             <button type="button" onclick="switchView('accounts')" class="text-xs text-purple-400 hover:text-purple-300 font-mono cursor-pointer">Manage →</button>
                         </div>
-                        <div class="space-y-3">
-                            <div class="p-3 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-8 h-8 rounded-lg bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500">
-                                        <i data-lucide="youtube" class="w-4 h-4"></i>
-                                    </div>
-                                    <div>
-                                        <div class="text-xs font-semibold text-white">YouTube Shorts</div>
-                                        <div id="dashYtCountText" class="text-[10px] text-gray-400 font-mono">{{ accounts.youtube|length }} Channel(s) Connected</div>
-                                    </div>
+                        <div class="space-y-2">
+                            <div class="p-2.5 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center justify-between">
+                                <div class="flex items-center space-x-2.5">
+                                    <i data-lucide="youtube" class="w-4 h-4 text-red-500"></i>
+                                    <span class="text-xs font-medium text-white">YouTube Shorts</span>
+                                    <span id="dashYtCountText" class="text-[10px] text-gray-400 font-mono">({{ accounts.youtube|length }})</span>
                                 </div>
                                 <span id="dashYtStatus" class="text-[10px] font-mono px-2 py-0.5 rounded-full {% if accounts.youtube|length > 0 %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% else %}bg-amber-500/15 text-amber-300 border border-amber-500/30{% endif %}">
                                     {% if accounts.youtube|length > 0 %}Connected{% else %}Not Connected{% endif %}
                                 </span>
                             </div>
 
-                            <div class="p-3 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-8 h-8 rounded-lg bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-500">
-                                        <i data-lucide="facebook" class="w-4 h-4"></i>
-                                    </div>
-                                    <div>
-                                        <div class="text-xs font-semibold text-white">Facebook Reels</div>
-                                        <div id="dashFbCountText" class="text-[10px] text-gray-400 font-mono">{{ accounts.facebook|length }} Page(s) Connected</div>
-                                    </div>
+                            <div class="p-2.5 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center justify-between">
+                                <div class="flex items-center space-x-2.5">
+                                    <i data-lucide="facebook" class="w-4 h-4 text-blue-500"></i>
+                                    <span class="text-xs font-medium text-white">Facebook Reels</span>
+                                    <span id="dashFbCountText" class="text-[10px] text-gray-400 font-mono">({{ accounts.facebook|length }})</span>
                                 </div>
                                 <span id="dashFbStatus" class="text-[10px] font-mono px-2 py-0.5 rounded-full {% if accounts.facebook|length > 0 %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% else %}bg-amber-500/15 text-amber-300 border border-amber-500/30{% endif %}">
                                     {% if accounts.facebook|length > 0 %}Connected{% else %}Not Connected{% endif %}
                                 </span>
                             </div>
 
-                            <div class="p-3 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-8 h-8 rounded-lg bg-pink-600/10 border border-pink-500/20 flex items-center justify-center text-pink-500">
-                                        <i data-lucide="instagram" class="w-4 h-4"></i>
-                                    </div>
-                                    <div>
-                                        <div class="text-xs font-semibold text-white">Instagram Reels</div>
-                                        <div id="dashIgCountText" class="text-[10px] text-gray-400 font-mono">{{ accounts.instagram|length }} Account(s) Connected</div>
-                                    </div>
+                            <div class="p-2.5 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center justify-between">
+                                <div class="flex items-center space-x-2.5">
+                                    <i data-lucide="instagram" class="w-4 h-4 text-pink-500"></i>
+                                    <span class="text-xs font-medium text-white">Instagram Reels</span>
+                                    <span id="dashIgCountText" class="text-[10px] text-gray-400 font-mono">({{ accounts.instagram|length }})</span>
                                 </div>
                                 <span id="dashIgStatus" class="text-[10px] font-mono px-2 py-0.5 rounded-full {% if accounts.instagram|length > 0 %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% else %}bg-amber-500/15 text-amber-300 border border-amber-500/30{% endif %}">
                                     {% if accounts.instagram|length > 0 %}Connected{% else %}Not Connected{% endif %}
@@ -632,6 +505,9 @@
                                         <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
                                         <span>Select Video File</span>
                                     </span>
+                                    <button type="button" onclick="event.stopPropagation(); switchView('media');" class="mt-2.5 text-[11px] text-cyan-400 hover:text-cyan-300 underline cursor-pointer">
+                                        or Pick from Media Library
+                                    </button>
                                 </div>
 
                                 <!-- Video Preview Box -->
@@ -2327,7 +2203,7 @@
     </div>
 
     <!-- Application Script -->
-    <script src="/static/js/app.js?v=4.2"></script>
+    <script src="/static/js/app.js?v=5.0"></script>
     <script>
         lucide.createIcons();
     </script>

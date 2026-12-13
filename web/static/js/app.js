@@ -98,9 +98,44 @@ function initViewRouter(overrideView = null) {
     switchView(initialView, false);
 }
 
+function toggleSidebarMore(forceOpen = null) {
+    const group = document.getElementById('sidebarMoreGroup');
+    const chevron = document.getElementById('sidebarMoreChevron');
+    if (!group) return;
+    const expand = forceOpen !== null ? forceOpen : group.classList.contains('hidden');
+    if (expand) {
+        group.classList.remove('hidden');
+        if (chevron) chevron.classList.add('rotate-180');
+    } else {
+        group.classList.add('hidden');
+        if (chevron) chevron.classList.remove('rotate-180');
+    }
+}
+
+function selectHomeCategory(catKey) {
+    ['post', 'media', 'track', 'setup'].forEach(k => {
+        const btn = document.getElementById(`homeCatBtn-${k}`);
+        const panel = document.getElementById(`homeCatPanel-${k}`);
+        const isActive = (k === catKey);
+        if (btn) {
+            btn.className = isActive
+                ? 'home-cat-btn text-left p-3.5 rounded-xl border border-purple-500/50 bg-purple-600/15 text-white transition cursor-pointer'
+                : 'home-cat-btn text-left p-3.5 rounded-xl border border-gray-800 bg-gray-900/50 hover:border-gray-700 text-gray-300 transition cursor-pointer';
+        }
+        if (panel) {
+            if (isActive) panel.classList.remove('hidden');
+            else panel.classList.add('hidden');
+        }
+    });
+    if (window.lucide) lucide.createIcons();
+}
+
 function switchView(viewName, updateHash = true) {
     currentView = viewName;
     closeMobileSidebar();
+    if (['calendar', 'queue', 'ai', 'templates', 'analytics', 'settings'].includes(viewName)) {
+        toggleSidebarMore(true);
+    }
     if (updateHash) {
         window.location.hash = viewName;
     }
@@ -480,10 +515,10 @@ async function loadAccounts() {
         if (fbBadge) fbBadge.textContent = `Facebook (${fbCount})`;
         if (igBadge) igBadge.textContent = `Instagram (${igCount})`;
 
-        const updateDashPlatform = (countId, statusId, count, singular, plural) => {
+        const updateDashPlatform = (countId, statusId, count) => {
             const cEl = document.getElementById(countId);
             const sEl = document.getElementById(statusId);
-            if (cEl) cEl.textContent = `${count} ${count === 1 ? singular : plural} Connected`;
+            if (cEl) cEl.textContent = `(${count})`;
             if (sEl) {
                 sEl.textContent = count > 0 ? 'Connected' : 'Not Connected';
                 sEl.className = count > 0
@@ -491,9 +526,9 @@ async function loadAccounts() {
                     : 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
             }
         };
-        updateDashPlatform('dashYtCountText', 'dashYtStatus', ytCount, 'Channel', 'Channels');
-        updateDashPlatform('dashFbCountText', 'dashFbStatus', fbCount, 'Page', 'Pages');
-        updateDashPlatform('dashIgCountText', 'dashIgStatus', igCount, 'Account', 'Accounts');
+        updateDashPlatform('dashYtCountText', 'dashYtStatus', ytCount);
+        updateDashPlatform('dashFbCountText', 'dashFbStatus', fbCount);
+        updateDashPlatform('dashIgCountText', 'dashIgStatus', igCount);
     } catch (e) {
         console.error('Failed to load accounts:', e);
     } finally {
