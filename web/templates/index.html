@@ -1691,7 +1691,7 @@
                             <i data-lucide="users" class="w-4 h-4 text-purple-400"></i>
                             <h3 class="text-sm font-bold text-white">Active Connected Channels & Pages</h3>
                         </div>
-                        <button type="button" onclick="syncMetaAccounts()" class="text-xs text-blue-400 hover:text-blue-300 font-mono flex items-center space-x-1 cursor-pointer" title="Re-sync Pages">
+                        <button type="button" id="syncMetaBtnMain" onclick="syncMetaAccounts()" class="text-xs text-blue-400 hover:text-blue-300 font-mono flex items-center space-x-1 cursor-pointer" title="Re-sync Pages">
                             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                             <span>Re-sync Pages</span>
                         </button>
@@ -2097,7 +2097,7 @@
     </div>
 
     <!-- Application Script -->
-    <script src="/static/js/app.js?v=4.0"></script>
+    <script src="/static/js/app.js?v=4.1"></script>
     <script>
         lucide.createIcons();
     </script>

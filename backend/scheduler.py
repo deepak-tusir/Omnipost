@@ -316,13 +316,36 @@ def _execute_scheduled_task(job_id: str):
             platform_metadata=job.get("platform_metadata"),
             user_id=uid_scope or None
         )
-        _mark_job_state(job_id, "COMPLETED", {"execution_job_id": run_job_id})
+        executed = orchestrator.get_job(run_job_id) or {}
+        exec_status = str(executed.get("status") or "SUCCESS").upper()
+        exec_results = executed.get("results") or {}
+        exec_errors = executed.get("errors") or {}
+        exec_logs = executed.get("logs") or []
+
+        if exec_status == "FAILED":
+            _mark_job_state(job_id, "FAILED", {"execution_job_id": run_job_id, "errors": exec_errors})
+            db_updates = {"status": "FAILED", "results": exec_results, "errors": exec_errors, "logs": exec_logs}
+        elif exec_status in ("PARTIAL_SUCCESS", "PARTIAL"):
+            _mark_job_state(job_id, "COMPLETED", {"execution_job_id": run_job_id, "results": exec_results, "errors": exec_errors})
+            db_updates = {
+                "status": "PARTIAL_SUCCESS",
+                "results": exec_results,
+                "errors": exec_errors,
+                "logs": exec_logs,
+                "published_time": datetime.now(timezone.utc).isoformat()
+            }
+        else:
+            _mark_job_state(job_id, "COMPLETED", {"execution_job_id": run_job_id})
+            db_updates = {
+                "status": "PUBLISHED",
+                "results": exec_results,
+                "errors": exec_errors,
+                "logs": exec_logs,
+                "published_time": datetime.now(timezone.utc).isoformat()
+            }
+
         try:
-            update_post(
-                job_id,
-                {"status": "PUBLISHED", "published_time": datetime.now(timezone.utc).isoformat()},
-                user_id=uid_scope or None
-            )
+            update_post(job_id, db_updates, user_id=uid_scope or None)
         except Exception:
             pass
     except Exception as e:

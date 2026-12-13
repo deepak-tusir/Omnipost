@@ -224,9 +224,11 @@ def _validate_targets_ownership(target_list: List[Dict[str, Any]], user_id: str)
     """Verifies every target account in a publish/schedule request belongs to user_id."""
     for t in target_list:
         platform = str(t.get("platform", "")).lower().strip()
-        acc_id = str(t.get("account_id", "")).strip()
+        acc_id = str(t.get("account_id") or t.get("id") or "").strip()
         if not platform or not acc_id:
             raise HTTPException(status_code=400, detail="Invalid target account specification.")
+        if "account_id" not in t:
+            t["account_id"] = acc_id
         owned = accounts_mgr.get_account(platform=platform, account_id=acc_id, user_id=user_id)
         if not owned:
             raise HTTPException(
@@ -893,8 +895,10 @@ async def api_retry_failed_targets(request: Request, post_id: str):
     failed_targets = []
     for t in all_targets:
         name = t.get("name", t.get("platform", ""))
-        platform = t.get("platform", "")
-        if name not in results and platform not in results:
+        platform = str(t.get("platform", "")).lower().strip()
+        acc_id = str(t.get("account_id") or t.get("id") or "default").strip()
+        result_key = f"{platform}_{acc_id}"
+        if result_key not in results and name not in results and platform not in results:
             failed_targets.append(t)
     
     if not failed_targets:

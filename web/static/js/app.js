@@ -963,6 +963,18 @@ function startJobTracker(jobId) {
     }, 1200);
 }
 
+function extractResultDisplay(targetKey, val) {
+    if (typeof val === 'string') {
+        return { label: targetKey, url: val };
+    }
+    if (val && typeof val === 'object') {
+        const label = val.account_name || val.platform || targetKey;
+        const url = val.url || val.watch_url || '';
+        return { label, url };
+    }
+    return { label: targetKey, url: '' };
+}
+
 function finishJob(job) {
     const publishBtn = document.getElementById('publishBtn');
     const publishBtnText = document.getElementById('publishBtnText');
@@ -975,15 +987,19 @@ function finishJob(job) {
     if (job.results && Object.keys(job.results).length > 0) {
         if (resultsBox) resultsBox.classList.remove('hidden');
         if (resultsLinks) {
-            resultsLinks.innerHTML = Object.entries(job.results).map(([target, url]) => `
+            resultsLinks.innerHTML = Object.entries(job.results).map(([target, rawVal]) => {
+                const { label, url } = extractResultDisplay(target, rawVal);
+                return `
                 <div class="flex items-center justify-between p-2 rounded-lg bg-black/60 border border-gray-800">
-                    <span class="text-white font-medium">${escapeHtml(target)}</span>
-                    <a href="${url}" target="_blank" class="text-purple-400 hover:text-purple-300 underline flex items-center space-x-1">
+                    <span class="text-white font-medium">${escapeHtml(label)}</span>
+                    ${url ? `
+                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:text-purple-300 underline flex items-center space-x-1">
                         <span>Open Video</span>
                         <i data-lucide="external-link" class="w-3 h-3"></i>
-                    </a>
+                    </a>` : `<span class="text-emerald-400 text-xs">Published</span>`}
                 </div>
-            `).join('');
+            `;
+            }).join('');
             if (window.lucide) lucide.createIcons();
         }
     }
@@ -1360,7 +1376,13 @@ function renderFilteredHistory(search = '') {
 
     let filtered = allHistoryPosts;
     if (currentHistFilter !== 'ALL') {
-        filtered = filtered.filter(p => (p.status || '').toUpperCase() === currentHistFilter);
+        filtered = filtered.filter(p => {
+            const st = (p.status || '').toUpperCase();
+            if (currentHistFilter === 'FAILED') {
+                return st === 'FAILED' || st === 'PARTIAL' || st === 'PARTIAL_SUCCESS';
+            }
+            return st === currentHistFilter;
+        });
     }
     if (search) {
         filtered = filtered.filter(p => 
@@ -1375,16 +1397,18 @@ function renderFilteredHistory(search = '') {
     }
 
     container.innerHTML = filtered.map(p => {
+        const st = (p.status || '').toUpperCase();
         let badgeColor = 'bg-blue-600/20 text-blue-400 border-blue-500/30';
-        if (p.status === 'PUBLISHED' || p.status === 'SUCCESS') badgeColor = 'bg-emerald-600/20 text-emerald-400 border-emerald-500/30';
-        else if (p.status === 'FAILED') badgeColor = 'bg-red-600/20 text-red-400 border-red-500/30';
-        else if (p.status === 'DRAFT') badgeColor = 'bg-amber-600/20 text-amber-400 border-amber-500/30';
+        if (st === 'PUBLISHED' || st === 'SUCCESS') badgeColor = 'bg-emerald-600/20 text-emerald-400 border-emerald-500/30';
+        else if (st === 'FAILED') badgeColor = 'bg-red-600/20 text-red-400 border-red-500/30';
+        else if (st === 'DRAFT' || st === 'PARTIAL' || st === 'PARTIAL_SUCCESS') badgeColor = 'bg-amber-600/20 text-amber-400 border-amber-500/30';
 
         const targetsList = (p.targets || []).map(t => t.name || t.platform).join(', ');
         const dateFormatted = new Date(p.created_at || Date.now()).toLocaleDateString();
 
         const hasErrors = p.errors && Object.keys(p.errors).length > 0;
-        const canRetry = p.status === 'FAILED' || p.status === 'PARTIAL' || hasErrors;
+        const canRetry = st === 'FAILED' || st === 'PARTIAL' || st === 'PARTIAL_SUCCESS' || hasErrors;
+        const isDraft = st === 'DRAFT';
 
         return `
             <div class="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -1395,7 +1419,7 @@ function renderFilteredHistory(search = '') {
                     <div class="space-y-1 min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="text-sm font-semibold text-white break-words">${escapeHtml(p.title || 'Untitled')}</span>
-                            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${badgeColor}">${p.status}</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${badgeColor}">${escapeHtml(p.status || 'UNKNOWN')}</span>
                         </div>
                         <p class="text-xs text-gray-400 line-clamp-1">${escapeHtml(p.caption || '')}</p>
                         <div class="text-[10px] text-gray-500 font-mono break-words">${dateFormatted} • Destinations: ${escapeHtml(targetsList || 'None')}</div>
@@ -1403,6 +1427,12 @@ function renderFilteredHistory(search = '') {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
+                    ${isDraft ? `
+                        <button type="button" onclick="loadDraftIntoCreate('${p.id}')" class="py-1.5 px-3 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center space-x-1 cursor-pointer">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                            <span>Edit / Publish</span>
+                        </button>
+                    ` : ''}
                     ${canRetry ? `
                         <button type="button" onclick="retryPostTargets('${p.id}')" class="py-1.5 px-3 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 text-xs font-semibold flex items-center space-x-1 cursor-pointer">
                             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -1421,6 +1451,44 @@ function renderFilteredHistory(search = '') {
     }).join('');
 
     if (window.lucide) lucide.createIcons();
+}
+
+async function loadDraftIntoCreate(postId) {
+    try {
+        const res = await fetch(`/api/posts/${postId}`);
+        if (!res.ok) throw new Error('Draft not found');
+        const p = await res.json();
+
+        switchView('create');
+
+        const titleInput = document.getElementById('title');
+        const titleCounter = document.getElementById('titleCounter');
+        const captionInput = document.getElementById('caption');
+        const tagsInput = document.getElementById('tags');
+        const privacyInput = document.getElementById('privacy');
+
+        if (titleInput) titleInput.value = p.title || '';
+        if (titleCounter && titleInput) titleCounter.textContent = `${titleInput.value.length} / 100`;
+        if (captionInput) captionInput.value = p.caption || '';
+        if (tagsInput) tagsInput.value = Array.isArray(p.tags) ? p.tags.join(', ') : (p.tags || '');
+        if (privacyInput && p.privacy) privacyInput.value = p.privacy;
+
+        if (p.video_path) {
+            selectedFile = {
+                name: (p.video_path.split('/').pop() || 'draft_video.mp4').replace(/^[a-f0-9]+_/, ''),
+                size: 0,
+                path: p.video_path,
+                relativeUrl: p.relative_video_url || '',
+                fromDraft: true
+            };
+            showCreateVideoPreview(selectedFile.name, 0, resolveMediaHref(p.relative_video_url || ''));
+        } else {
+            resetCreateVideoDropZone();
+        }
+        updateMockups();
+    } catch (e) {
+        alert(`Error loading draft: ${e.message}`);
+    }
 }
 
 async function retryPostTargets(postId) {
@@ -1493,9 +1561,12 @@ async function openPostDetailModal(postId) {
                         <div>
                             <strong class="text-emerald-400 block mb-1">Published URLs:</strong>
                             <div class="p-2.5 rounded-lg bg-black/60 border border-emerald-500/30 space-y-1">
-                                ${Object.entries(p.results).map(([target, url]) => `
-                                    <div>${escapeHtml(target)}: <a href="${url}" target="_blank" class="text-purple-400 underline">${url}</a></div>
-                                `).join('')}
+                                ${Object.entries(p.results).map(([target, rawVal]) => {
+                                    const { label, url } = extractResultDisplay(target, rawVal);
+                                    return url
+                                        ? `<div>${escapeHtml(label)}: <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-purple-400 underline">${escapeHtml(url)}</a></div>`
+                                        : `<div>${escapeHtml(label)}: <span class="text-emerald-400">Published</span></div>`;
+                                }).join('')}
                             </div>
                         </div>
                     ` : ''}
@@ -2237,7 +2308,7 @@ function renderBulkAccounts() {
     if (window.lucide) lucide.createIcons();
 }
 
-async function handleBulkFiles(files) {
+function handleBulkFiles(files) {
     if (!files || files.length === 0) return;
 
     const promptCont = document.getElementById('bulkDropPrompt');
@@ -2245,6 +2316,7 @@ async function handleBulkFiles(files) {
     const bar = document.getElementById('bulkProgressBar');
     const pct = document.getElementById('bulkProgressPercent');
     const label = document.getElementById('bulkProgressLabel');
+    const bulkInput = document.getElementById('bulkVideoInput');
 
     if (promptCont) promptCont.classList.add('hidden');
     if (progCont) progCont.classList.remove('hidden');
@@ -2257,44 +2329,65 @@ async function handleBulkFiles(files) {
     const intervalHours = parseFloat(document.getElementById('bulkIntervalHours')?.value || '2');
     formData.append('interval_hours', intervalHours);
 
-    try {
-        if (label) label.textContent = `Uploading ${files.length} video(s)...`;
-        if (bar) bar.style.width = '45%';
-        if (pct) pct.textContent = '45%';
+    if (label) label.textContent = `Uploading ${files.length} video(s)...`;
+    if (bar) bar.style.width = '0%';
+    if (pct) pct.textContent = '0%';
 
-        const res = await fetch('/api/bulk/upload', {
-            method: 'POST',
-            body: formData
-        });
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/bulk/upload', true);
 
-        if (bar) bar.style.width = '100%';
-        if (pct) pct.textContent = '100%';
+    xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+            const p = Math.min(99, Math.round((e.loaded / e.total) * 100));
+            if (bar) bar.style.width = `${p}%`;
+            if (pct) pct.textContent = `${p}%`;
+            if (p >= 99 && label) {
+                label.textContent = `Processing ${files.length} video(s) in Cloud Storage...`;
+            }
+        }
+    };
 
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.detail || 'Upload failed');
-
-        currentBulkBatch = json.batch;
-        currentBulkBatchItems = json.items;
-
-        // Reveal Batch Workspace
-        const ws = document.getElementById('bulkBatchWorkspace');
-        if (ws) ws.classList.remove('hidden');
-
-        renderBulkBatchItems(json.items);
-        renderBulkAccounts();
-
-        // Refresh batches drawer
-        loadBulkBatches();
-    } catch (e) {
-        alert(`Bulk Upload Error: ${e.message}`);
-    } finally {
+    const resetBulkUi = () => {
         setTimeout(() => {
             if (promptCont) promptCont.classList.remove('hidden');
             if (progCont) progCont.classList.add('hidden');
             if (bar) bar.style.width = '0%';
             if (pct) pct.textContent = '0%';
-        }, 1200);
-    }
+            if (bulkInput) bulkInput.value = '';
+        }, 700);
+    };
+
+    xhr.onload = () => {
+        let json = {};
+        try { json = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            if (bar) bar.style.width = '100%';
+            if (pct) pct.textContent = '100%';
+            currentBulkBatch = json.batch;
+            currentBulkBatchItems = json.items;
+
+            const ws = document.getElementById('bulkBatchWorkspace');
+            if (ws) ws.classList.remove('hidden');
+
+            renderBulkBatchItems(json.items);
+            renderBulkAccounts();
+            loadBulkBatches();
+        } else if (xhr.status === 401) {
+            window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+            return;
+        } else {
+            alert(`Bulk Upload Error: ${json.detail || 'Upload failed'}`);
+        }
+        resetBulkUi();
+    };
+
+    xhr.onerror = () => {
+        alert('Bulk Upload Error: Network connection interrupted.');
+        resetBulkUi();
+    };
+
+    xhr.send(formData);
 }
 
 function renderBulkBatchItems(items) {
@@ -2426,7 +2519,7 @@ async function confirmScheduleBulkBatch() {
     selectedBoxes.forEach(box => {
         targets.push({
             platform: box.dataset.platform,
-            id: box.dataset.id,
+            account_id: box.dataset.id,
             name: box.dataset.name
         });
     });
@@ -2906,10 +2999,17 @@ async function loadMediaAssets() {
                         </div>
 
                         <div class="flex items-center space-x-2 pt-1 border-t border-gray-800">
-                            <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-cyan-600/10 hover:bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
-                                <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                                <span>Use in Post</span>
-                            </button>
+                            ${isVideo ? `
+                                <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-cyan-600/10 hover:bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
+                                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                    <span>Use in Post</span>
+                                </button>
+                            ` : `
+                                <a href="${escapeHtml(resolveMediaHref(a.relative_url))}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs font-semibold flex items-center justify-center space-x-1 transition">
+                                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                                    <span>View Image</span>
+                                </a>
+                            `}
                             <button type="button" onclick="deleteMediaAsset('${a.id}')" class="p-1.5 rounded-xl text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer" title="Delete Asset">
                                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                             </button>
@@ -3072,6 +3172,10 @@ function reuseMediaInCreatePost(assetId) {
     const asset = (window._mediaAssetsById && window._mediaAssetsById[assetId]) || null;
     if (!asset) {
         alert('Media asset could not be loaded. Please refresh Media Library.');
+        return;
+    }
+    if (asset.file_type && asset.file_type !== 'video') {
+        alert('Only video files can be used in Create Post (Shorts & Reels).');
         return;
     }
 

@@ -159,11 +159,12 @@ class MetaUploader:
                     if v_status == "error":
                         raise RuntimeError(f"Facebook video processing failed: {st_obj}")
 
-                    if v_status in ("ready", "complete") or (
-                        proc_phase == "complete" and pub_phase in ("complete", "not_started")
+                    if pub_phase == "complete" or (
+                        scheduled_publish_time and (v_status in ("ready", "complete") or proc_phase == "complete")
+                    ) or (
+                        v_status in ("ready", "complete") and proc_phase == "complete" and pub_phase != "in_progress"
                     ):
-                        if pub_phase == "complete" or scheduled_publish_time or v_status == "ready":
-                            break
+                        break
 
                     if progress_callback:
                         progress_callback(
@@ -251,14 +252,21 @@ class MetaUploader:
                 headers = {
                     "Authorization": f"OAuth {target_token}",
                     "offset": "0",
-                    "file_size": str(file_size)
+                    "file_size": str(file_size),
+                    "Content-Type": "application/octet-stream",
                 }
                 if progress_callback:
                     progress_callback(30.0, "[Instagram] Uploading video binary chunks...")
                 with open(video_file, "rb") as f:
                     up_res = requests.post(upload_uri, headers=headers, data=f, timeout=300)
                 if up_res.status_code not in (200, 201):
-                    raise RuntimeError(f"Instagram binary upload failed: {up_res.text}")
+                    raise RuntimeError(f"Instagram binary upload failed (HTTP {up_res.status_code}): {up_res.text}")
+                try:
+                    up_json = up_res.json()
+                    if up_json.get("success") is False or "error" in up_json:
+                        raise RuntimeError(f"Instagram binary upload rejected: {up_json}")
+                except ValueError:
+                    pass
 
         if "error" in data:
             error_msg = data["error"].get("message", str(data["error"]))
@@ -285,13 +293,18 @@ class MetaUploader:
         while attempt < max_attempts:
             time.sleep(4)
             attempt += 1
-            check_res = requests.get(
-                status_url,
-                params={"fields": "status_code,status", "access_token": target_token},
-                timeout=30
-            )
-            check_data = check_res.json()
-            status_code = check_data.get("status_code", "").upper()
+            try:
+                check_res = requests.get(
+                    status_url,
+                    params={"fields": "status_code,status", "access_token": target_token},
+                    timeout=30
+                )
+                if not check_res.ok:
+                    continue
+                check_data = check_res.json()
+            except Exception:
+                continue
+            status_code = str(check_data.get("status_code", "")).upper()
 
             if progress_callback:
                 progress_callback(

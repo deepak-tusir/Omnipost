@@ -320,12 +320,13 @@ class Orchestrator:
 
         results = {}
         errors = {}
+        results_lock = threading.Lock()
         total_targets = len(normalized_targets)
         progress_per_target = 80.0 / max(1, total_targets)
 
         def run_target(target: Dict[str, Any], base_prog: float):
             platform = target.get("platform", "").lower()
-            acc_id = str(target.get("account_id", "default"))
+            acc_id = str(target.get("account_id") or target.get("id") or "default")
             acc_name = target.get("name") or acc_id
             result_key = f"{platform}_{acc_id}"
 
@@ -378,7 +379,8 @@ class Orchestrator:
                                 )
                         except Exception:
                             pass
-                    results[result_key] = {**res, "account_name": acc_name}
+                    with results_lock:
+                        results[result_key] = {**res, "account_name": acc_name}
                     self.append_log(job_id, f"✅ YouTube [{acc_name}] Upload Complete: {res['url']}")
 
                 elif platform == "facebook":
@@ -402,7 +404,8 @@ class Orchestrator:
                         page_token=page_token,
                         progress_callback=fb_cb
                     )
-                    results[result_key] = {**res, "account_name": acc_name}
+                    with results_lock:
+                        results[result_key] = {**res, "account_name": acc_name}
                     self.append_log(job_id, f"✅ Facebook [{acc_name}] Reel Upload Complete: {res['url']}")
 
                 elif platform == "instagram":
@@ -431,12 +434,14 @@ class Orchestrator:
                         api_base_url=ig_api_host,
                         progress_callback=ig_cb
                     )
-                    results[result_key] = {**res, "account_name": acc_name}
+                    with results_lock:
+                        results[result_key] = {**res, "account_name": acc_name}
                     self.append_log(job_id, f"✅ Instagram [{acc_name}] Reel Upload Complete: {res['url']}")
 
             except Exception as e:
                 err_text = str(e).strip() or repr(e)
-                errors[result_key] = err_text
+                with results_lock:
+                    errors[result_key] = err_text
                 self.append_log(job_id, f"❌ [{acc_name}] Upload Failed: {err_text}")
 
         # Prioritize YouTube first so its session and initial handshake register cleanly
