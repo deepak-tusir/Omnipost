@@ -85,7 +85,8 @@ class MetaUploader:
         headers = {
             "Authorization": f"OAuth {target_page_token}",
             "offset": "0",
-            "file_size": str(file_size)
+            "file_size": str(file_size),
+            "Content-Type": "application/octet-stream",
         }
         with open(video_file, "rb") as f:
             upload_res = requests.post(upload_url, headers=headers, data=f, timeout=300)
@@ -93,8 +94,15 @@ class MetaUploader:
         if upload_res.status_code not in (200, 201):
             raise RuntimeError(f"Facebook binary upload failed (HTTP {upload_res.status_code}): {upload_res.text}")
 
+        try:
+            up_json = upload_res.json()
+            if up_json.get("success") is False or "error" in up_json:
+                raise RuntimeError(f"Facebook binary upload rejected: {up_json}")
+        except ValueError:
+            pass
+
         if progress_callback:
-            progress_callback(80.0, "[Facebook] Finalizing publication...")
+            progress_callback(75.0, "[Facebook] Finalizing publication...")
 
         # Phase 3: Finish upload & publish / schedule Reel
         finish_payload = {
@@ -113,8 +121,60 @@ class MetaUploader:
         finish_res = requests.post(init_url, data=finish_payload, timeout=30)
         finish_data = finish_res.json()
 
-        if "error" in finish_data:
-            raise RuntimeError(f"Facebook Finish Error: {finish_data['error'].get('message', finish_data['error'])}")
+        if "error" in finish_data or finish_data.get("success") is False:
+            err_detail = finish_data.get("error", {}).get("message") if isinstance(finish_data.get("error"), dict) else finish_data
+            raise RuntimeError(f"Facebook Finish Error: {err_detail}")
+
+        # Phase 4: Poll Meta video status so silent async transcode/processing failures are caught
+        if progress_callback:
+            progress_callback(82.0, f"[Facebook] Verifying Reel processing ({video_id})...")
+
+        status_url = f"{META_BASE_URL}/{video_id}"
+        max_poll_attempts = 20  # up to ~60s
+        for attempt in range(1, max_poll_attempts + 1):
+            try:
+                st_res = requests.get(
+                    status_url,
+                    params={"fields": "status", "access_token": target_page_token},
+                    timeout=15
+                )
+                if st_res.ok:
+                    st_obj = st_res.json().get("status") or {}
+                    v_status = str(st_obj.get("video_status") or "").lower()
+                    up_phase = str((st_obj.get("uploading_phase") or {}).get("status") or "").lower()
+                    proc_phase = str((st_obj.get("processing_phase") or {}).get("status") or "").lower()
+                    pub_phase = str((st_obj.get("publishing_phase") or {}).get("status") or "").lower()
+
+                    for phase_name, phase_dict in (
+                        ("uploading_phase", st_obj.get("uploading_phase")),
+                        ("processing_phase", st_obj.get("processing_phase")),
+                        ("publishing_phase", st_obj.get("publishing_phase")),
+                    ):
+                        if isinstance(phase_dict, dict) and (
+                            str(phase_dict.get("status") or "").lower() == "error" or phase_dict.get("errors")
+                        ):
+                            errs = phase_dict.get("errors") or phase_dict
+                            raise RuntimeError(f"Facebook {phase_name} failed: {errs}")
+
+                    if v_status == "error":
+                        raise RuntimeError(f"Facebook video processing failed: {st_obj}")
+
+                    if v_status in ("ready", "complete") or (
+                        proc_phase == "complete" and pub_phase in ("complete", "not_started")
+                    ):
+                        if pub_phase == "complete" or scheduled_publish_time or v_status == "ready":
+                            break
+
+                    if progress_callback:
+                        progress_callback(
+                            82.0 + min(15.0, attempt * 0.75),
+                            f"[Facebook] Processing Reel ({v_status or proc_phase or 'in_progress'})..."
+                        )
+            except RuntimeError:
+                raise
+            except Exception:
+                pass
+            time.sleep(3)
 
         post_url = f"https://www.facebook.com/watch/?v={video_id}"
 

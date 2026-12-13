@@ -590,7 +590,9 @@ async def delete_schedule_api(request: Request, schedule_id: str):
 @app.post("/api/publish")
 async def api_publish_video(
     request: Request,
-    video: UploadFile = File(...),
+    video: Optional[UploadFile] = File(None),
+    existing_video_path: Optional[str] = Form(None),
+    existing_video_url: Optional[str] = Form(None),
     title: str = Form(...),
     caption: str = Form(""),
     tags: str = Form(""),
@@ -613,15 +615,36 @@ async def api_publish_video(
     # Enforce strict ownership verification BEFORE saving upload or creating job
     _validate_targets_ownership(target_list, user_id)
 
-    saved_path, unique_filename, _, _ = validate_and_save_upload(
-        video, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=12
-    )
-
     tag_list = [t.strip() for t in tags.split(",") if t.strip()]
     scheduled_mode = is_scheduled.lower() in ("true", "1", "yes")
-    stored_video_path, relative_url = r2_storage.persist_uploaded_file(
-        saved_path, unique_filename, cleanup_local=scheduled_mode
-    )
+
+    if video and video.filename:
+        saved_path, unique_filename, _, _ = validate_and_save_upload(
+            video, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=12
+        )
+        stored_video_path, relative_url = r2_storage.persist_uploaded_file(
+            saved_path, unique_filename, cleanup_local=scheduled_mode
+        )
+    elif existing_video_path:
+        raw_existing = existing_video_path.strip()
+        if not is_safe_media_reference(raw_existing):
+            raise HTTPException(status_code=400, detail="Invalid media reference.")
+        confined = resolve_upload_path(raw_existing)
+        has_local = bool(confined and confined.exists())
+        has_remote = r2_storage.is_enabled() and r2_storage.object_exists(raw_existing)
+        if not has_local and not has_remote:
+            raise HTTPException(status_code=400, detail="Selected media file was not found in storage.")
+        stored_video_path = str(confined) if has_local else raw_existing
+        clean_rel = (existing_video_url or "").strip()
+        r2_pub = r2_storage.public_url
+        if r2_pub and clean_rel.startswith(r2_pub + "/"):
+            relative_url = clean_rel
+        elif clean_rel.lstrip("/").startswith("uploads/") and ".." not in clean_rel:
+            relative_url = clean_rel.lstrip("/")
+        else:
+            relative_url = f"uploads/{Path(stored_video_path).name}"
+    else:
+        raise HTTPException(status_code=400, detail="Please upload or select a video file.")
 
     meta_dict = {}
     if platform_metadata:

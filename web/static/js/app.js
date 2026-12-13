@@ -289,14 +289,62 @@ function updateMockups() {
 // =============================================================================
 // VIDEO DRAG & DROP & PREVIEW
 // =============================================================================
-function initDropZone() {
-    const dropZone = document.getElementById('dropZone');
-    const videoInput = document.getElementById('videoInput');
+function showCreateVideoPreview(name, sizeBytes, srcUrl) {
     const dropPrompt = document.getElementById('dropPrompt');
     const previewContainer = document.getElementById('previewContainer');
     const videoPreview = document.getElementById('videoPreview');
     const metaFileName = document.getElementById('metaFileName');
     const metaFileSize = document.getElementById('metaFileSize');
+
+    if (metaFileName) metaFileName.textContent = name || 'video.mp4';
+    if (metaFileSize) {
+        metaFileSize.textContent = sizeBytes > 0
+            ? `${(sizeBytes / (1024 * 1024)).toFixed(2)} MB`
+            : 'From Media Library';
+    }
+    if (videoPreview && srcUrl) {
+        videoPreview.src = srcUrl;
+    }
+    if (dropPrompt) {
+        dropPrompt.classList.add('hidden');
+        dropPrompt.style.display = 'none';
+    }
+    if (previewContainer) {
+        previewContainer.classList.remove('hidden');
+        previewContainer.style.display = 'flex';
+    }
+    if (window.lucide) lucide.createIcons();
+}
+
+function resetCreateVideoDropZone() {
+    selectedFile = null;
+    const videoInput = document.getElementById('videoInput');
+    const videoPreview = document.getElementById('videoPreview');
+    const previewContainer = document.getElementById('previewContainer');
+    const dropPrompt = document.getElementById('dropPrompt');
+    if (videoInput) videoInput.value = '';
+    if (videoPreview) {
+        try {
+            if (videoPreview.src && videoPreview.src.startsWith('blob:')) {
+                URL.revokeObjectURL(videoPreview.src);
+            }
+        } catch (_) {}
+        videoPreview.removeAttribute('src');
+        videoPreview.load();
+    }
+    if (previewContainer) {
+        previewContainer.classList.add('hidden');
+        previewContainer.style.display = 'none';
+    }
+    if (dropPrompt) {
+        dropPrompt.classList.remove('hidden');
+        dropPrompt.style.display = 'flex';
+    }
+}
+
+function initDropZone() {
+    const dropZone = document.getElementById('dropZone');
+    const videoInput = document.getElementById('videoInput');
     const removeVideoBtn = document.getElementById('removeVideoBtn');
     const titleInput = document.getElementById('title');
     const titleCounter = document.getElementById('titleCounter');
@@ -304,7 +352,9 @@ function initDropZone() {
     if (!dropZone || !videoInput) return;
 
     dropZone.addEventListener('click', (e) => {
-        if (!selectedFile && e.target !== removeVideoBtn) videoInput.click();
+        if (!selectedFile && (!removeVideoBtn || !removeVideoBtn.contains(e.target))) {
+            videoInput.click();
+        }
     });
 
     ['dragenter', 'dragover'].forEach(name => {
@@ -339,11 +389,7 @@ function initDropZone() {
             return;
         }
         selectedFile = file;
-        metaFileName.textContent = file.name;
-        metaFileSize.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-        videoPreview.src = URL.createObjectURL(file);
-        dropPrompt.classList.add('hidden');
-        previewContainer.classList.remove('hidden');
+        showCreateVideoPreview(file.name, file.size, URL.createObjectURL(file));
 
         if (titleInput && !titleInput.value) {
             const rawName = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ");
@@ -351,17 +397,13 @@ function initDropZone() {
             if (titleCounter) titleCounter.textContent = `${titleInput.value.length} / 100`;
             updateMockups();
         }
-        if (window.lucide) lucide.createIcons();
     }
 
     if (removeVideoBtn) {
         removeVideoBtn.addEventListener('click', (e) => {
+            e.preventDefault();
             e.stopPropagation();
-            selectedFile = null;
-            videoInput.value = '';
-            videoPreview.src = '';
-            previewContainer.classList.add('hidden');
-            dropPrompt.classList.remove('hidden');
+            resetCreateVideoDropZone();
         });
     }
 
@@ -778,7 +820,15 @@ if (uploadForm) {
         };
 
         const formData = new FormData();
-        formData.append('video', selectedFile);
+        if (selectedFile instanceof File) {
+            formData.append('video', selectedFile);
+        } else if (selectedFile && selectedFile.path) {
+            formData.append('existing_video_path', selectedFile.path);
+            formData.append('existing_video_url', selectedFile.relativeUrl || '');
+        } else {
+            alert('Please select or drag a video file first.');
+            return;
+        }
         formData.append('title', document.getElementById('title').value.trim());
         formData.append('caption', document.getElementById('caption').value.trim());
         formData.append('tags', document.getElementById('tags').value.trim());
@@ -981,8 +1031,11 @@ async function saveCurrentAsDraft() {
     formData.append('targets', JSON.stringify(selectedAccounts));
     formData.append('platform_metadata', JSON.stringify(platformMetadata));
 
-    if (selectedFile) {
+    if (selectedFile instanceof File) {
         formData.append('video', selectedFile);
+    } else if (selectedFile && selectedFile.path) {
+        formData.append('existing_video_path', selectedFile.path);
+        formData.append('existing_video_url', selectedFile.relativeUrl || '');
     }
 
     try {
@@ -2821,8 +2874,10 @@ async function loadMediaAssets() {
             return;
         }
 
+        window._mediaAssetsById = {};
         let html = '';
         assets.forEach(a => {
+            window._mediaAssetsById[a.id] = a;
             const sizeMb = (a.file_size / (1024 * 1024)).toFixed(1);
             const isVideo = a.file_type === 'video';
             const durationBadge = isVideo && a.duration > 0
@@ -2851,7 +2906,7 @@ async function loadMediaAssets() {
                         </div>
 
                         <div class="flex items-center space-x-2 pt-1 border-t border-gray-800">
-                            <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.file_path)}', '${escapeHtml(a.file_name)}', '${escapeHtml(a.relative_url)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-cyan-600/10 hover:bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
+                            <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-cyan-600/10 hover:bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i>
                                 <span>Use in Post</span>
                             </button>
@@ -2889,28 +2944,96 @@ function setMediaTypeFilter(type) {
     loadMediaAssets();
 }
 
-async function uploadMediaFile(inputEl) {
+let activeMediaUploadXhr = null;
+
+function cancelMediaUpload() {
+    if (activeMediaUploadXhr) {
+        activeMediaUploadXhr.abort();
+        activeMediaUploadXhr = null;
+    }
+    const progCard = document.getElementById('mediaUploadProgressCard');
+    const inputEl = document.getElementById('mediaUploadInput');
+    if (progCard) progCard.classList.add('hidden');
+    if (inputEl) inputEl.value = '';
+}
+
+function uploadMediaFile(inputEl) {
     if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
     const file = inputEl.files[0];
+
+    if (activeMediaUploadXhr) {
+        activeMediaUploadXhr.abort();
+        activeMediaUploadXhr = null;
+    }
 
     const formData = new FormData();
     formData.append('file', file);
     if (currentMediaFolderId) formData.append('folder_id', currentMediaFolderId);
 
-    try {
-        const res = await fetch('/api/media/upload', {
-            method: 'POST',
-            body: formData
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.detail || 'Upload failed');
+    const progCard = document.getElementById('mediaUploadProgressCard');
+    const nameEl = document.getElementById('mediaUploadFileName');
+    const pctEl = document.getElementById('mediaUploadPercentText');
+    const barEl = document.getElementById('mediaUploadProgressBar');
 
+    if (progCard) progCard.classList.remove('hidden');
+    if (nameEl) nameEl.textContent = `Uploading: ${file.name}`;
+    if (pctEl) pctEl.textContent = '0%';
+    if (barEl) barEl.style.width = '0%';
+
+    const xhr = new XMLHttpRequest();
+    activeMediaUploadXhr = xhr;
+    xhr.open('POST', '/api/media/upload', true);
+
+    xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+            const pct = Math.min(99, Math.round((e.loaded / e.total) * 100));
+            if (pctEl) pctEl.textContent = `${pct}%`;
+            if (barEl) barEl.style.width = `${pct}%`;
+            if (pct >= 99 && nameEl) {
+                nameEl.textContent = `Saving to Cloud Storage: ${file.name}`;
+            }
+        }
+    };
+
+    xhr.onload = () => {
+        activeMediaUploadXhr = null;
+        let json = {};
+        try { json = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            if (pctEl) pctEl.textContent = '100%';
+            if (barEl) barEl.style.width = '100%';
+            setTimeout(() => {
+                if (progCard) progCard.classList.add('hidden');
+            }, 600);
+            inputEl.value = '';
+            loadMediaAssets();
+            loadMediaQuota();
+        } else {
+            if (progCard) progCard.classList.add('hidden');
+            inputEl.value = '';
+            if (xhr.status === 401) {
+                window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+                return;
+            }
+            alert(`Media Upload Error: ${json.detail || 'Upload failed'}`);
+        }
+    };
+
+    xhr.onerror = () => {
+        activeMediaUploadXhr = null;
+        if (progCard) progCard.classList.add('hidden');
         inputEl.value = '';
-        loadMediaAssets();
-        loadMediaQuota();
-    } catch (e) {
-        alert(`Media Upload Error: ${e.message}`);
-    }
+        alert('Media Upload Error: Network connection interrupted.');
+    };
+
+    xhr.onabort = () => {
+        activeMediaUploadXhr = null;
+        if (progCard) progCard.classList.add('hidden');
+        inputEl.value = '';
+    };
+
+    xhr.send(formData);
 }
 
 async function deleteMediaAsset(assetId) {
@@ -2935,7 +3058,7 @@ async function loadMediaQuota() {
         const fCount = document.getElementById('mediaTotalFilesCount');
         const vCount = document.getElementById('mediaVideoCount');
 
-        const backendTag = q.storage_backend === 'cloudflare_r2' ? ' • Cloudflare R2' : '';
+        const backendTag = q.storage_backend === 'cloudflare_r2' ? ' • Cloud Storage' : '';
         if (qText) qText.textContent = `${q.used_mb} MB / ${q.quota_gb} GB${backendTag}`;
         if (qBar) qBar.style.width = `${Math.min(100, q.used_percent)}%`;
         if (fCount) fCount.textContent = `${q.total_files} assets`;
@@ -2945,33 +3068,37 @@ async function loadMediaQuota() {
     }
 }
 
-function reuseMediaInCreatePost(filePath, fileName, relUrl) {
-    // 1. Switch view to create
+function reuseMediaInCreatePost(assetId) {
+    const asset = (window._mediaAssetsById && window._mediaAssetsById[assetId]) || null;
+    if (!asset) {
+        alert('Media asset could not be loaded. Please refresh Media Library.');
+        return;
+    }
+
+    // 1. Switch view to Create Post
     switchView('create');
 
-    // 2. Populate file preview
+    // 2. Populate selectedFile + real preview elements
     selectedFile = {
-        name: fileName,
-        size: 0,
-        path: filePath,
-        relativeUrl: relUrl
+        name: asset.file_name,
+        size: Number(asset.file_size || 0),
+        path: asset.file_path,
+        relativeUrl: asset.relative_url,
+        fromMediaLibrary: true
     };
 
-    const dropPrompt = document.getElementById('dropPrompt');
-    const filePreview = document.getElementById('videoFilePreview');
-    const fileNameEl = document.getElementById('previewFileName');
-    const titleInput = document.getElementById('videoTitle');
-
-    if (dropPrompt) dropPrompt.classList.add('hidden');
-    if (filePreview) filePreview.classList.remove('hidden');
-    if (fileNameEl) fileNameEl.textContent = fileName;
+    const previewUrl = resolveMediaHref(asset.relative_url);
+    showCreateVideoPreview(asset.file_name, selectedFile.size, previewUrl);
 
     // 3. Auto-populate title if empty
+    const titleInput = document.getElementById('title');
+    const titleCounter = document.getElementById('titleCounter');
     if (titleInput && (!titleInput.value || titleInput.value.trim() === '')) {
-        const cleanTitle = fileName.replace(/\.[^/.]+$/, '').replace(/[_\\-]/g, ' ').trim();
-        titleInput.value = cleanTitle;
-        updateMockupPreview();
+        const cleanTitle = (asset.file_name || 'Video').replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        titleInput.value = cleanTitle.substring(0, 80);
+        if (titleCounter) titleCounter.textContent = `${titleInput.value.length} / 100`;
     }
+    updateMockups();
 }
 
 

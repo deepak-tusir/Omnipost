@@ -21,13 +21,18 @@ from backend.database import (
     delete_media_file
 )
 from backend.config import UPLOAD_DIR
-from backend.security import MEDIA_EXTENSIONS, VIDEO_EXTENSIONS, validate_and_save_upload
+from backend.security import (
+    MEDIA_EXTENSIONS,
+    VIDEO_EXTENSIONS,
+    DEFAULT_MAX_UPLOAD_BYTES,
+    validate_and_save_upload,
+)
 from backend.video_validator import get_video_metadata
 from backend.r2_storage import r2_storage
 
 
 class MediaManager:
-    STORAGE_QUOTA_BYTES = 5 * 1024 * 1024 * 1024  # 5 GB default local quota
+    STORAGE_QUOTA_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB per-user quota
 
     def list_folders(self, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
         return list_media_folders(user_id=user_id)
@@ -50,8 +55,17 @@ class MediaManager:
         return list_media_files(folder_id=folder_id, file_type=file_type, search=search, user_id=user_id)
 
     def upload_asset(self, file: UploadFile, folder_id: Optional[str] = None, user_id: str = "") -> Dict[str, Any]:
+        stats = get_media_stats(user_id=user_id)
+        used_bytes = int(stats.get("total_size_bytes", 0) or 0)
+        remaining_bytes = self.STORAGE_QUOTA_BYTES - used_bytes
+        if remaining_bytes <= 0:
+            raise ValueError("Media Library storage quota (2.0 GB) is full. Delete old files to upload more.")
+
         saved_path, unique_name, file_size, safe_orig_name = validate_and_save_upload(
-            file, allowed_extensions=MEDIA_EXTENSIONS, prefix_len=10
+            file,
+            allowed_extensions=MEDIA_EXTENSIONS,
+            prefix_len=10,
+            max_bytes=min(DEFAULT_MAX_UPLOAD_BYTES, remaining_bytes),
         )
         ext = os.path.splitext(safe_orig_name)[1].lower()
         is_video = ext in VIDEO_EXTENSIONS
