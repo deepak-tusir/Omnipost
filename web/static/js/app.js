@@ -57,9 +57,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (hash && hash !== currentView) switchView(hash, false);
     });
 
-    // Close mobile sidebar on Escape
+    // Close mobile sidebar or top More menu on Escape / outside click
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeMobileSidebar();
+        if (e.key === 'Escape') {
+            closeMobileSidebar();
+            closeTopMoreMenu();
+        }
+    });
+    document.addEventListener('click', (e) => {
+        const menu = document.getElementById('topMoreMenu');
+        const btn = document.getElementById('topMoreBtn');
+        if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+            menu.classList.add('hidden');
+        }
     });
 });
 
@@ -98,46 +108,29 @@ function initViewRouter(overrideView = null) {
     switchView(initialView, false);
 }
 
-function toggleSidebarMore(forceOpen = null) {
-    const group = document.getElementById('sidebarMoreGroup');
-    const chevron = document.getElementById('sidebarMoreChevron');
-    if (!group) return;
-    const expand = forceOpen !== null ? forceOpen : group.classList.contains('hidden');
-    if (expand) {
-        group.classList.remove('hidden');
-        if (chevron) chevron.classList.add('rotate-180');
-    } else {
-        group.classList.add('hidden');
-        if (chevron) chevron.classList.remove('rotate-180');
-    }
+function closeTopMoreMenu() {
+    const menu = document.getElementById('topMoreMenu');
+    if (menu) menu.classList.add('hidden');
 }
 
-function selectHomeCategory(catKey) {
-    ['post', 'media', 'track', 'setup'].forEach(k => {
-        const btn = document.getElementById(`homeCatBtn-${k}`);
-        const panel = document.getElementById(`homeCatPanel-${k}`);
-        const isActive = (k === catKey);
-        if (btn) {
-            btn.className = isActive
-                ? 'home-cat-btn text-left p-3.5 rounded-xl border border-purple-500/50 bg-purple-600/15 text-white transition cursor-pointer'
-                : 'home-cat-btn text-left p-3.5 rounded-xl border border-gray-800 bg-gray-900/50 hover:border-gray-700 text-gray-300 transition cursor-pointer';
-        }
-        if (panel) {
-            if (isActive) panel.classList.remove('hidden');
-            else panel.classList.add('hidden');
-        }
-    });
-    if (window.lucide) lucide.createIcons();
+function toggleTopMoreMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('topMoreMenu');
+    if (menu) menu.classList.toggle('hidden');
 }
 
 function switchView(viewName, updateHash = true) {
     currentView = viewName;
     closeMobileSidebar();
-    if (['calendar', 'queue', 'ai', 'templates', 'analytics', 'settings'].includes(viewName)) {
-        toggleSidebarMore(true);
-    }
+    closeTopMoreMenu();
     if (updateHash) {
         window.location.hash = viewName;
+    }
+
+    const subHeader = document.getElementById('subviewHeader');
+    if (subHeader) {
+        if (viewName === 'dashboard') subHeader.classList.add('hidden');
+        else subHeader.classList.remove('hidden');
     }
 
     // 1. Hide all views
@@ -155,17 +148,17 @@ function switchView(viewName, updateHash = true) {
     const targetEl = document.getElementById(`view${capitalize(viewName)}`);
     if (targetEl) targetEl.classList.remove('hidden');
 
-    // 3. Update sidebar active state (preserve justify-between and badge layout)
-    const activeClasses = ['text-purple-400', 'bg-purple-600/10', 'border', 'border-purple-500/20'];
-    const inactiveClasses = ['text-gray-400', 'hover:text-gray-200', 'hover:bg-gray-800/50'];
-    document.querySelectorAll('.nav-item').forEach(item => {
-        item.classList.remove(...activeClasses);
-        item.classList.add(...inactiveClasses);
+    // 3. Update top-bar & mobile nav active states
+    document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(item => {
+        item.classList.remove('text-purple-300', 'bg-purple-600/20', 'border-purple-500/30', 'text-white', 'bg-gray-800/80');
     });
     const activeNav = document.getElementById(`nav-${viewName}`);
     if (activeNav) {
-        activeNav.classList.remove(...inactiveClasses);
-        activeNav.classList.add(...activeClasses);
+        activeNav.classList.add('text-purple-300', 'bg-purple-600/20', 'border-purple-500/30');
+    }
+    const mobileActive = document.querySelector(`.mobile-nav-item[data-nav="${viewName}"]`);
+    if (mobileActive) {
+        mobileActive.classList.add('text-purple-300', 'bg-purple-600/20', 'border-purple-500/30');
     }
 
     // 4. Update Header Title & Subtitle
@@ -508,22 +501,15 @@ async function loadAccounts() {
         const fbCount = (currentAccounts.facebook || []).length;
         const igCount = (currentAccounts.instagram || []).length;
 
-        const ytBadge = document.getElementById('topYtCount');
-        const fbBadge = document.getElementById('topFbCount');
-        const igBadge = document.getElementById('topIgCount');
-        if (ytBadge) ytBadge.textContent = `YouTube (${ytCount})`;
-        if (fbBadge) fbBadge.textContent = `Facebook (${fbCount})`;
-        if (igBadge) igBadge.textContent = `Instagram (${igCount})`;
-
         const updateDashPlatform = (countId, statusId, count) => {
             const cEl = document.getElementById(countId);
             const sEl = document.getElementById(statusId);
             if (cEl) cEl.textContent = `(${count})`;
             if (sEl) {
-                sEl.textContent = count > 0 ? 'Connected' : 'Not Connected';
+                sEl.textContent = count > 0 ? 'Connected' : 'Connect';
                 sEl.className = count > 0
-                    ? 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                    : 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                    ? 'text-[10px] font-medium px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400'
+                    : 'text-[10px] font-medium px-2 py-0.2 rounded-full bg-amber-500/15 text-amber-300';
             }
         };
         updateDashPlatform('dashYtCountText', 'dashYtStatus', ytCount);
