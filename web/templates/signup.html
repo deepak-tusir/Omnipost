@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Create Account – OmniPost Social Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -13,18 +16,32 @@
                 extend: {
                     colors: {
                         brand: {
+                            400: '#a78bfa',
                             500: '#8b5cf6',
                             600: '#7c3aed',
                             700: '#6d28d9',
                         },
-                        darkbg: '#0B0F19',
-                        cardbg: '#111827',
-                        borderbg: '#1F2937'
+                        darkbg: '#080712',
+                        cardbg: '#131224',
+                        borderbg: '#24223c',
+                        gray: {
+                            100: '#f5f4fb',
+                            200: '#e5e3f4',
+                            300: '#c8c5df',
+                            400: '#9490b3',
+                            500: '#6a6689',
+                            600: '#4a4666',
+                            700: '#2d2a45',
+                            800: '#1c1a30',
+                            900: '#141326',
+                            950: '#0a0916',
+                        }
                     }
                 }
             }
         }
     </script>
+    <link rel="stylesheet" href="/static/css/style.css?v=7.0">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
@@ -37,13 +54,13 @@
         }
     </style>
 </head>
-<body class="bg-darkbg text-gray-100 min-h-screen antialiased overflow-x-hidden overflow-y-auto font-sans selection:bg-purple-600 selection:text-white">
+<body class="bg-darkbg text-gray-100 min-h-screen antialiased overflow-x-hidden overflow-y-auto font-sans selection:bg-violet-600 selection:text-white">
 
     <!-- Fixed Ambient Glowing Background Spheres (Never blocks scrolling) -->
     <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div class="absolute -top-32 -left-32 w-80 h-80 sm:w-96 sm:h-96 bg-purple-600/15 rounded-full blur-3xl animate-float"></div>
-        <div class="absolute -bottom-32 -right-32 w-80 h-80 sm:w-96 sm:h-96 bg-indigo-600/15 rounded-full blur-3xl animate-float" style="animation-delay: -4s;"></div>
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-purple-900/10 rounded-full blur-[120px]"></div>
+        <div class="absolute -top-32 -left-32 w-80 h-80 sm:w-96 sm:h-96 bg-violet-600/20 rounded-full blur-3xl animate-float"></div>
+        <div class="absolute -bottom-32 -right-32 w-80 h-80 sm:w-96 sm:h-96 bg-sky-500/15 rounded-full blur-3xl animate-float" style="animation-delay: -4s;"></div>
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-indigo-900/15 rounded-full blur-[120px]"></div>
     </div>
 
     <!-- Scrollable Responsive Wrapper -->
@@ -54,22 +71,22 @@
 
             <!-- Header / Logo -->
             <div class="text-center mb-4 sm:mb-5">
-                <div class="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 shadow-xl shadow-purple-600/30 mb-3 ring-1 ring-white/20">
+                <div class="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-violet-600 via-indigo-500 to-sky-400 shadow-xl shadow-violet-600/35 mb-3 ring-1 ring-white/20">
                     <i data-lucide="layers" class="w-6 h-6 sm:w-7 sm:h-7 text-white"></i>
                 </div>
                 <div class="flex items-center justify-center space-x-2">
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-white via-gray-100 to-purple-300 bg-clip-text text-transparent">OmniPost</h1>
-                    <span class="text-[11px] font-mono text-purple-400 bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full font-semibold">PRO</span>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Omni<span class="bg-gradient-to-r from-violet-400 via-indigo-300 to-sky-400 bg-clip-text text-transparent">Post</span></h1>
+                    <span class="text-[11px] font-mono text-violet-300 bg-violet-500/15 border border-violet-400/30 px-2 py-0.5 rounded-full font-semibold">PRO</span>
                 </div>
                 <p class="text-xs sm:text-sm text-gray-400 mt-1">Create your workspace account</p>
             </div>
 
             <!-- Glassmorphism Card -->
-            <div class="bg-gray-900/80 backdrop-blur-2xl border border-gray-800/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-2xl relative ring-1 ring-white/5">
+            <div class="bg-cardbg/90 backdrop-blur-2xl border border-white/[0.08] rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-2xl relative ring-1 ring-white/5">
                 
                 {% if first_run %}
                 <!-- First Run Admin Notice -->
-                <div class="mb-4 p-2.5 sm:p-3 rounded-xl bg-purple-950/50 border border-purple-500/40 text-purple-200 text-xs flex items-center space-x-2.5">
+                <div class="mb-4 p-2.5 sm:p-3 rounded-xl bg-violet-950/50 border border-violet-500/40 text-violet-200 text-xs flex items-center space-x-2.5">
                     <i data-lucide="crown" class="w-4 h-4 text-amber-400 shrink-0"></i>
                     <span><strong>First-Time Setup:</strong> This account will be designated as the <strong>Super Administrator</strong>.</span>
                 </div>
@@ -103,8 +120,8 @@
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                             <i data-lucide="user" class="w-4 h-4"></i>
                         </div>
-                        <input type="text" id="name" required placeholder="Pankaj Tusir"
-                               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                        <input type="text" id="name" required placeholder="Full Name"
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-950/80 border border-white/[0.08] focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
                     </div>
                 </div>
 
@@ -115,8 +132,8 @@
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                             <i data-lucide="mail" class="w-4 h-4"></i>
                         </div>
-                        <input type="email" id="email" required placeholder="admin@domain.com"
-                               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                        <input type="email" id="email" required placeholder="username@domain.com"
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-950/80 border border-white/[0.08] focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
                     </div>
                 </div>
 
@@ -128,7 +145,7 @@
                             <i data-lucide="lock" class="w-4 h-4"></i>
                         </div>
                         <input type="password" id="password" required minlength="8" placeholder="At least 8 characters"
-                               class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                               class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/80 border border-white/[0.08] focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
                         <button type="button" onclick="togglePasswordVisibility('password', 'toggleEye1')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-200 transition">
                             <i id="toggleEye1" data-lucide="eye" class="w-4 h-4"></i>
                         </button>
@@ -143,7 +160,7 @@
                             <i data-lucide="shield-check" class="w-4 h-4"></i>
                         </div>
                         <input type="password" id="confirmPassword" required minlength="8" placeholder="Repeat your password"
-                               class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/60 border border-gray-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
+                               class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-gray-950/80 border border-white/[0.08] focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 text-white placeholder-gray-500 text-sm transition outline-none">
                         <button type="button" onclick="togglePasswordVisibility('confirmPassword', 'toggleEye2')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-200 transition">
                             <i id="toggleEye2" data-lucide="eye" class="w-4 h-4"></i>
                         </button>
@@ -152,21 +169,21 @@
 
                 <!-- Terms & Privacy disclaimer -->
                 <p class="text-[11px] text-gray-400 pt-1">
-                    By registering, you agree to our <a href="/terms" class="text-purple-400 underline hover:text-purple-300">Terms of Service</a> and <a href="/privacy" class="text-purple-400 underline hover:text-purple-300">Privacy Policy</a>.
+                    By registering, you agree to our <a href="/terms" class="text-violet-300 underline hover:text-sky-300">Terms of Service</a> and <a href="/privacy" class="text-violet-300 underline hover:text-sky-300">Privacy Policy</a>.
                 </p>
 
                 <!-- Submit Button -->
-                <button type="submit" id="submitBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-xl shadow-purple-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <button type="submit" id="submitBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-600 to-sky-500 hover:from-violet-500 hover:to-sky-400 text-white font-semibold text-sm shadow-xl shadow-violet-600/35 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                     <span id="btnText">Complete Registration &rarr;</span>
                     <i id="btnIcon" data-lucide="user-plus" class="w-4 h-4"></i>
                 </button>
             </form>
 
             <!-- Bottom Login Link -->
-            <div class="mt-6 pt-5 border-t border-gray-800 text-center">
+            <div class="mt-6 pt-5 border-t border-white/[0.08] text-center">
                 <p class="text-xs text-gray-400">
                     Already registered? 
-                    <a href="/login" class="text-purple-400 hover:text-purple-300 font-semibold transition ml-1">Sign In instead &rarr;</a>
+                    <a href="/login" class="text-violet-300 hover:text-sky-300 font-semibold transition ml-1">Sign In instead &rarr;</a>
                 </p>
             </div>
         </div>
@@ -179,6 +196,16 @@
                 </span>
                 <span>&bull;</span>
                 <span>OmniPost v2.0</span>
+            </div>
+            <div class="mt-2.5 text-center text-[11px] text-gray-400 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+                <span class="text-gray-500">Developer Connections:</span>
+                <a href="https://www.youtube.com/@Dot.deepak" target="_blank" rel="noopener noreferrer" class="text-red-300 hover:underline">YouTube</a>
+                <span>&bull;</span>
+                <a href="https://www.instagram.com/dot.deepax/" target="_blank" rel="noopener noreferrer" class="text-pink-300 hover:underline">Instagram</a>
+                <span>&bull;</span>
+                <a href="https://www.deepaktusir.in" target="_blank" rel="noopener noreferrer" class="text-violet-300 hover:underline">Website</a>
+                <span>&bull;</span>
+                <a href="https://in.pinterest.com/deepaktusir1/" target="_blank" rel="noopener noreferrer" class="text-rose-300 hover:underline">Pinterest</a>
             </div>
         </div>
     </div>
