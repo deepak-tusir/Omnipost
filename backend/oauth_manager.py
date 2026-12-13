@@ -8,6 +8,7 @@ import os
 import json
 import uuid
 import urllib.parse
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Any, Tuple, Optional, List
 import requests
@@ -160,6 +161,8 @@ class OAuthManager:
 
         access_token = token_data.get("access_token")
         refresh_token = token_data.get("refresh_token")
+        expires_in = int(token_data.get("expires_in") or 3500)
+        expiry_iso = (datetime.now(timezone.utc) + timedelta(seconds=max(60, expires_in - 60))).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         # 2. Fetch Channel profile and details
         channel_url = "https://www.googleapis.com/youtube/v3/channels"
@@ -191,6 +194,7 @@ class OAuthManager:
             "token_uri": "https://oauth2.googleapis.com/token",
             "client_id": client_id,
             "client_secret": client_secret,
+            "expiry": expiry_iso,
             "scopes": [
                 "https://www.googleapis.com/auth/youtube.upload",
                 "https://www.googleapis.com/auth/youtube.readonly",

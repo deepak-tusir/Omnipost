@@ -1,7 +1,9 @@
 import os
+import ssl
 import time
 import json
 import socket
+import http.client
 import re
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Callable
@@ -23,9 +25,19 @@ from backend.config import (
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube",
-    "https://www.googleapis.com/auth/youtube.readonly"
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/userinfo.profile"
 ]
+
+_RETRYABLE_HTTP_STATUSES = {500, 502, 503, 504}
+
+
+def _sanitize_youtube_text(raw_text: Optional[str], max_len: int, fallback: str = "") -> str:
+    """YouTube Data API v3 rejects '<' and '>' in snippet.title and snippet.description."""
+    text = (raw_text or "").replace("<", "(").replace(">", ")").strip()
+    if not text:
+        text = fallback
+    return text[:max_len].strip()
 
 
 def _clean_tags_for_youtube(raw_tags: Optional[List[str]]) -> List[str]:
@@ -73,45 +85,68 @@ class YouTubeUploader:
         self.client_secrets_file = client_secrets_file or YOUTUBE_CLIENT_SECRETS_FILE
         self.token_file = token_file or YOUTUBE_TOKEN_FILE
 
-    def get_credentials(self, custom_token_path: Optional[Path | str] = None) -> Credentials:
+    def get_credentials(
+        self,
+        custom_token_path: Optional[Path | str] = None,
+        force_refresh: bool = False
+    ) -> Credentials:
         """
-        Loads saved user credentials from token file or runs local OAuth consent flow.
+        Loads saved user credentials from token file and refreshes via refresh_token cleanly.
+        Never attempts interactive local browser OAuth on headless/cloud servers.
         """
         target_token_file = Path(custom_token_path) if custom_token_path else self.token_file
         if not target_token_file.is_absolute():
             target_token_file = BASE_DIR / target_token_file
 
         creds = None
+        token_data: Dict[str, Any] = {}
         if target_token_file.exists():
             try:
-                creds = Credentials.from_authorized_user_file(str(target_token_file), SCOPES)
+                token_data = json.loads(target_token_file.read_text(encoding="utf-8"))
+                # Inject env client credentials if missing from legacy token files
+                if not token_data.get("client_id") and os.getenv("GOOGLE_CLIENT_ID"):
+                    token_data["client_id"] = os.getenv("GOOGLE_CLIENT_ID").strip()
+                if not token_data.get("client_secret") and os.getenv("GOOGLE_CLIENT_SECRET"):
+                    token_data["client_secret"] = os.getenv("GOOGLE_CLIENT_SECRET").strip()
+                # Preserve exact scopes granted at OAuth consent time to avoid invalid_scope on refresh
+                file_scopes = token_data.get("scopes") or None
+                creds = Credentials.from_authorized_user_info(token_data, scopes=file_scopes)
             except Exception as e:
                 print(f"[YouTube] Error reading token file {target_token_file}: {e}")
 
-        if not creds or not creds.valid:
-            if creds and creds.expired and creds.refresh_token:
+        if not creds:
+            raise RuntimeError(
+                "YouTube credentials not found. Please open Social Accounts and click 'Connect YouTube' to authorize your channel."
+            )
+
+        if force_refresh or not creds.valid or not creds.token:
+            if creds.refresh_token:
                 try:
                     creds.refresh(Request())
+                    target_token_file.parent.mkdir(parents=True, exist_ok=True)
+                    with open(target_token_file, "w", encoding="utf-8") as token:
+                        token.write(creds.to_json())
                 except Exception as e:
-                    print(f"[YouTube] Refresh failed: {e}. Re-authenticating...")
-                    creds = None
-
-            if not creds:
-                if not self.client_secrets_file.exists():
-                    raise FileNotFoundError(
-                        f"YouTube client_secrets.json not found at '{self.client_secrets_file}'. "
-                        "Download it from Google Cloud Console as instructed in credentials_guide.md"
+                    err_str = str(e)
+                    if "invalid_grant" in err_str.lower():
+                        raise RuntimeError(
+                            "YouTube authorization expired or revoked (invalid_grant). "
+                            "Please open Social Accounts and click 'Connect YouTube' again."
+                        )
+                    raise RuntimeError(f"YouTube token refresh failed: {err_str}")
+            else:
+                if not os.getenv("RENDER") and self.client_secrets_file.exists():
+                    flow = InstalledAppFlow.from_client_secrets_file(
+                        str(self.client_secrets_file), SCOPES
                     )
-
-                flow = InstalledAppFlow.from_client_secrets_file(
-                    str(self.client_secrets_file), SCOPES
-                )
-                creds = flow.run_local_server(port=0, prompt="consent")
-
-            # Ensure parent directories exist
-            target_token_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(target_token_file, "w") as token:
-                token.write(creds.to_json())
+                    creds = flow.run_local_server(port=0, prompt="consent")
+                    target_token_file.parent.mkdir(parents=True, exist_ok=True)
+                    with open(target_token_file, "w", encoding="utf-8") as token:
+                        token.write(creds.to_json())
+                else:
+                    raise RuntimeError(
+                        "YouTube refresh_token missing. Please reconnect YouTube in Social Accounts."
+                    )
 
         return creds
 
@@ -155,13 +190,13 @@ class YouTubeUploader:
         creds = self.get_credentials(custom_token_path)
         youtube = build("youtube", "v3", credentials=creds)
 
-        # Prepare title & description for Shorts
-        clean_title = title.strip()
+        # Prepare title & description for Shorts (strictly sanitized for YouTube Data API)
+        clean_title = _sanitize_youtube_text(title, 100, fallback="OmniPost Short")
         if "#Shorts" not in clean_title and "#shorts" not in clean_title:
             if len(clean_title) + len(" #Shorts") <= 100:
                 clean_title = f"{clean_title} #Shorts"
 
-        clean_description = description.strip()
+        clean_description = _sanitize_youtube_text(description, 4900, fallback=clean_title)
         if "#Shorts" not in clean_description and "#shorts" not in clean_description:
             clean_description = f"{clean_description}\n\n#Shorts\nUploaded by {CREATOR_HANDLE}"
         else:
@@ -193,55 +228,98 @@ class YouTubeUploader:
             "status": status_dict
         }
 
-        chunk_size = 5 * 1024 * 1024  # 5MB
-        media = MediaFileUpload(
-            str(video_file),
-            chunksize=chunk_size,
-            resumable=True,
-            mimetype="video/*"
-        )
-
-        request = youtube.videos().insert(
-            part=",".join(body.keys()),
-            body=body,
-            media_body=media
-        )
-
-        response = None
+        chunk_size = 2 * 1024 * 1024  # 2MB safer chunks for cloud RAM & connection stability
         if progress_callback:
             progress_callback(5.0, "Initiating YouTube chunked upload...")
 
-        try:
-            retries = 0
-            max_retries = 5
-            while response is None:
-                try:
-                    status, response = request.next_chunk()
-                    if status:
-                        progress = float(status.progress()) * 100
+        def _execute_resumable(active_creds: Credentials) -> Dict[str, Any]:
+            yt_client = build("youtube", "v3", credentials=active_creds, cache_discovery=False)
+            media = MediaFileUpload(
+                str(video_file),
+                chunksize=chunk_size,
+                resumable=True,
+                mimetype="video/*"
+            )
+            try:
+                req = yt_client.videos().insert(
+                    part=",".join(body.keys()),
+                    body=body,
+                    media_body=media
+                )
+                resp = None
+                retries = 0
+                max_retries = 6
+                while resp is None:
+                    try:
+                        status, resp = req.next_chunk()
+                        if status:
+                            progress = float(status.progress()) * 100
+                            if progress_callback:
+                                progress_callback(
+                                    progress,
+                                    f"Uploading to YouTube: {int(progress)}%"
+                                )
+                        retries = 0
+                    except HttpError as he:
+                        if he.resp is not None and he.resp.status in _RETRYABLE_HTTP_STATUSES and retries < max_retries:
+                            retries += 1
+                            if progress_callback:
+                                progress_callback(5.0, f"YouTube server busy (HTTP {he.resp.status}), retrying chunk ({retries}/{max_retries})...")
+                            time.sleep(min(10, 2 * retries))
+                            continue
+                        raise
+                    except (
+                        TimeoutError,
+                        socket.timeout,
+                        ConnectionResetError,
+                        BrokenPipeError,
+                        ConnectionError,
+                        ssl.SSLError,
+                        http.client.HTTPException,
+                        OSError,
+                    ) as net_err:
+                        retries += 1
+                        err_name = type(net_err).__name__
+                        if retries > max_retries:
+                            raise RuntimeError(f"Network Timeout: YouTube connection failed after {max_retries} retries ({err_name})")
                         if progress_callback:
-                            progress_callback(
-                                progress,
-                                f"Uploading to YouTube: {int(progress)}%"
-                            )
-                    retries = 0
-                except (TimeoutError, socket.timeout, ConnectionResetError, BrokenPipeError, ConnectionError) as net_err:
-                    retries += 1
-                    err_name = type(net_err).__name__
-                    if retries > max_retries:
-                        raise RuntimeError(f"Network Timeout: YouTube connection failed after multiple retries ({err_name})")
+                            progress_callback(5.0, f"Network busy ({err_name}), retrying chunk ({retries}/{max_retries})...")
+                        time.sleep(min(10, 2 * retries))
+                return resp
+            finally:
+                try:
+                    stream = media.stream()
+                    if stream and not stream.closed:
+                        stream.close()
+                except Exception:
+                    pass
+
+        try:
+            try:
+                response = _execute_resumable(creds)
+            except HttpError as he:
+                if he.resp is not None and he.resp.status == 401 and creds.refresh_token:
                     if progress_callback:
-                        progress_callback(5.0, f"Network busy, retrying upload chunk (Attempt {retries}/{max_retries})...")
-                    time.sleep(2)
+                        progress_callback(5.0, "YouTube access token expired, refreshing and retrying...")
+                    creds = self.get_credentials(custom_token_path, force_refresh=True)
+                    response = _execute_resumable(creds)
+                else:
+                    raise
         except HttpError as he:
             err_details = ""
+            err_reason = ""
             try:
                 raw_json = json.loads(he.content.decode("utf-8"))
-                err_details = raw_json.get("error", {}).get("message", "")
+                err_obj = raw_json.get("error", {})
+                err_details = err_obj.get("message", "")
+                errs = err_obj.get("errors", [])
+                if errs and isinstance(errs, list):
+                    err_reason = errs[0].get("reason", "")
             except Exception:
                 err_details = str(he)
             clean_err = (err_details or str(he)).replace("<", "[").replace(">", "]")
-            raise RuntimeError(f"YouTube API Error (HTTP {he.resp.status}): {clean_err}")
+            reason_suffix = f" [{err_reason}]" if err_reason else ""
+            raise RuntimeError(f"YouTube API Error (HTTP {he.resp.status}{reason_suffix}): {clean_err}")
         except Exception as e:
             clean_err = str(e).replace("<", "[").replace(">", "]") or repr(e)
             raise RuntimeError(f"YouTube Upload Failed: {clean_err}")

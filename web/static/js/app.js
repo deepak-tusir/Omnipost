@@ -876,7 +876,7 @@ function startJobTracker(jobId) {
                 }
                 clearInterval(pollInterval);
                 finishJob(job);
-            } else if (job.status === 'PARTIAL') {
+            } else if (job.status === 'PARTIAL' || job.status === 'PARTIAL_SUCCESS') {
                 if (progressMessage) progressMessage.textContent = 'Finished with some platform warnings/errors.';
                 if (jobStatusBadge) {
                     jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30';

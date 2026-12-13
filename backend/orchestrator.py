@@ -363,6 +363,21 @@ class Orchestrator:
                         custom_token_path=token_file,
                         progress_callback=yt_cb
                     )
+                    # Persist any refreshed token payload back to PostgreSQL/SQLite
+                    if token_file and account:
+                        try:
+                            tf_path = BASE_DIR / token_file
+                            if tf_path.exists():
+                                refreshed_tp = json.loads(tf_path.read_text(encoding="utf-8"))
+                                meta_up = dict(account.get("metadata") or {}) if isinstance(account.get("metadata"), dict) else {}
+                                meta_up["token_payload"] = refreshed_tp
+                                self.accounts_mgr.add_or_update_account(
+                                    "youtube",
+                                    {**account, "metadata": meta_up},
+                                    user_id=user_id,
+                                )
+                        except Exception:
+                            pass
                     results[result_key] = {**res, "account_name": acc_name}
                     self.append_log(job_id, f"✅ YouTube [{acc_name}] Upload Complete: {res['url']}")
 
@@ -429,8 +444,8 @@ class Orchestrator:
 
         has_youtube = any(str(t.get("platform", "")).lower() == "youtube" for t in normalized_targets)
 
-        # Execute all target uploads in parallel threads
-        with ThreadPoolExecutor(max_workers=3) as executor:
+        # Execute target uploads (limit concurrency to 2 to avoid memory/socket pressure on Render)
+        with ThreadPoolExecutor(max_workers=2) as executor:
             futures = []
             for i, target in enumerate(normalized_targets):
                 base_p = 15.0 + (i * progress_per_target)
