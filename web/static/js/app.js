@@ -135,11 +135,11 @@ function switchView(viewName, updateHash = true) {
 
     // 4. Update Header Title & Subtitle
     const viewMeta = {
-        dashboard: { title: 'Dashboard Overview', sub: 'System Metrics & Live Activity' },
-        ai: { title: 'AI Social Assistant', sub: 'Gemini AI Content Engine & Viral Metadata Generator' },
+        dashboard: { title: 'Home Hub', sub: 'Categorized Workflows & Live Overview' },
+        ai: { title: 'AI Social Assistant', sub: 'AI Content Engine & Viral Metadata Generator' },
         bulk: { title: 'Bulk Upload & Scheduling', sub: 'Multi-Video Staging, AI Title Assignment & Batch Scheduling' },
         analytics: { title: 'Multi-Channel Analytics', sub: 'Cross-Platform Views, Engagement & Performance Comparison' },
-        media: { title: 'Media & Creative Library', sub: 'Asset Folders, 5GB Quota & 1-Click Post Creation' },
+        media: { title: 'Media & Creative Library', sub: 'Asset Folders, 2GB Quota & 1-Click Post Creation' },
         create: { title: 'Create & Publish Post', sub: 'Multi-Platform Video Studio' },
         calendar: { title: 'Visual Content Calendar', sub: 'Monthly Schedule & Publishing Grid' },
         queue: { title: 'Publishing Queue', sub: 'Auto-Post Slots & Pending Runs' },
@@ -479,6 +479,21 @@ async function loadAccounts() {
         if (ytBadge) ytBadge.textContent = `YouTube (${ytCount})`;
         if (fbBadge) fbBadge.textContent = `Facebook (${fbCount})`;
         if (igBadge) igBadge.textContent = `Instagram (${igCount})`;
+
+        const updateDashPlatform = (countId, statusId, count, singular, plural) => {
+            const cEl = document.getElementById(countId);
+            const sEl = document.getElementById(statusId);
+            if (cEl) cEl.textContent = `${count} ${count === 1 ? singular : plural} Connected`;
+            if (sEl) {
+                sEl.textContent = count > 0 ? 'Connected' : 'Not Connected';
+                sEl.className = count > 0
+                    ? 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                    : 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            }
+        };
+        updateDashPlatform('dashYtCountText', 'dashYtStatus', ytCount, 'Channel', 'Channels');
+        updateDashPlatform('dashFbCountText', 'dashFbStatus', fbCount, 'Page', 'Pages');
+        updateDashPlatform('dashIgCountText', 'dashIgStatus', igCount, 'Account', 'Accounts');
     } catch (e) {
         console.error('Failed to load accounts:', e);
     } finally {
