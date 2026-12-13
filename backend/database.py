@@ -7,7 +7,7 @@ import os
 import sqlite3
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 
@@ -617,14 +617,59 @@ def get_dashboard_stats(user_id: Optional[str] = None) -> Dict[str, Any]:
                 "scheduled_time": r["scheduled_time"],
                 "targets": json.loads(r["targets"] or "[]")
             })
-            
+
+        # Platform breakdown + 7-day activity for Publishing Overview chart
+        if user_id:
+            cursor.execute(
+                "SELECT targets, results, status, created_at, published_time FROM posts WHERE user_id = ?",
+                (user_id,),
+            )
+        else:
+            cursor.execute(
+                "SELECT targets, results, status, created_at, published_time FROM posts"
+            )
+
+        platform_counts = {"youtube": 0, "facebook": 0, "instagram": 0}
+        day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        weekly_map = {d: 0 for d in day_names}
+        now_utc = datetime.now(timezone.utc)
+        week_cutoff = now_utc - timedelta(days=7)
+
+        for r in cursor.fetchall():
+            st = (r["status"] or "").upper()
+            targets_arr = []
+            try:
+                targets_arr = json.loads(r["targets"] or "[]")
+            except Exception:
+                targets_arr = []
+            if st in ("PUBLISHED", "SUCCESS", "PARTIAL_SUCCESS", "SCHEDULED"):
+                seen_plat = set()
+                for t in targets_arr:
+                    p = str((t or {}).get("platform", "")).lower().strip()
+                    if p in platform_counts and p not in seen_plat:
+                        platform_counts[p] += 1
+                        seen_plat.add(p)
+
+            ts_raw = r["published_time"] or r["created_at"]
+            if ts_raw:
+                try:
+                    dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    if dt >= week_cutoff:
+                        weekly_map[day_names[dt.weekday()]] += 1
+                except Exception:
+                    pass
+
         return {
             "total_posts": total_posts,
             "published": published,
             "scheduled": scheduled,
             "failed": failed,
             "drafts": drafts,
-            "upcoming": upcoming
+            "upcoming": upcoming,
+            "platform_breakdown": platform_counts,
+            "weekly_counts": [{"day": d, "count": weekly_map[d]} for d in day_names],
         }
 
 

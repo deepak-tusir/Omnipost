@@ -32,6 +32,11 @@ function resolveMediaHref(url) {
 // INITIALIZATION & ROUTER
 // =============================================================================
 document.addEventListener('DOMContentLoaded', () => {
+    const tEl = document.getElementById('viewTitle');
+    const sEl = document.getElementById('viewSubtitle');
+    window._dashGreetingTitle = tEl ? tEl.textContent : 'Hi 👋';
+    window._dashGreetingSub = sEl ? sEl.textContent : 'Welcome back to OmniPost';
+
     const handledOAuth = checkOAuthRedirectParams();
     initViewRouter(handledOAuth ? 'accounts' : null);
     initDropZone();
@@ -39,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initModeSwitcher();
     initMockupListeners();
     initSettingsListeners();
+    loadMediaQuota();
     if (currentView !== 'accounts') {
         loadAccounts();
     }
@@ -47,6 +53,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     pollNotificationsCount();
     setInterval(pollNotificationsCount, 15000);
+
+    // Top quick search bar
+    const globalSearch = document.getElementById('globalTopSearch');
+    if (globalSearch) {
+        globalSearch.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const q = globalSearch.value.trim();
+                const histSearch = document.getElementById('histSearchInput');
+                switchView('history');
+                if (histSearch) {
+                    histSearch.value = q;
+                    setTimeout(() => searchHistory(q), 200);
+                }
+            }
+        });
+    }
 
     // Set default schedule datetime picker to +30 mins
     setDefaultScheduleTime();
@@ -57,19 +80,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (hash && hash !== currentView) switchView(hash, false);
     });
 
-    // Close mobile sidebar or top More menu on Escape / outside click
+    // Close mobile sidebar on Escape
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeMobileSidebar();
-            closeTopMoreMenu();
-        }
-    });
-    document.addEventListener('click', (e) => {
-        const menu = document.getElementById('topMoreMenu');
-        const btn = document.getElementById('topMoreBtn');
-        if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
-            menu.classList.add('hidden');
-        }
+        if (e.key === 'Escape') closeMobileSidebar();
     });
 });
 
@@ -108,29 +121,11 @@ function initViewRouter(overrideView = null) {
     switchView(initialView, false);
 }
 
-function closeTopMoreMenu() {
-    const menu = document.getElementById('topMoreMenu');
-    if (menu) menu.classList.add('hidden');
-}
-
-function toggleTopMoreMenu(e) {
-    if (e) e.stopPropagation();
-    const menu = document.getElementById('topMoreMenu');
-    if (menu) menu.classList.toggle('hidden');
-}
-
 function switchView(viewName, updateHash = true) {
     currentView = viewName;
     closeMobileSidebar();
-    closeTopMoreMenu();
     if (updateHash) {
         window.location.hash = viewName;
-    }
-
-    const subHeader = document.getElementById('subviewHeader');
-    if (subHeader) {
-        if (viewName === 'dashboard') subHeader.classList.add('hidden');
-        else subHeader.classList.remove('hidden');
     }
 
     // 1. Hide all views
@@ -148,22 +143,23 @@ function switchView(viewName, updateHash = true) {
     const targetEl = document.getElementById(`view${capitalize(viewName)}`);
     if (targetEl) targetEl.classList.remove('hidden');
 
-    // 3. Update top-bar & mobile nav active states
-    document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(item => {
-        item.classList.remove('text-sky-300', 'bg-sky-500/15', 'border-sky-400/30', 'text-purple-300', 'bg-purple-600/20', 'border-purple-500/30', 'text-white', 'bg-gray-800/80');
+    // 3. Update glowing active sidebar pill
+    document.querySelectorAll('.nav-item').forEach(item => {
+        item.classList.remove('nav-active-pill', 'font-semibold', 'text-white');
+        item.classList.add('text-gray-300', 'hover:text-white', 'hover:bg-white/[0.05]');
     });
     const activeNav = document.getElementById(`nav-${viewName}`);
     if (activeNav) {
-        activeNav.classList.add('text-sky-300', 'bg-sky-500/15', 'border-sky-400/30');
-    }
-    const mobileActive = document.querySelector(`.mobile-nav-item[data-nav="${viewName}"]`);
-    if (mobileActive) {
-        mobileActive.classList.add('text-sky-300', 'bg-sky-500/15', 'border-sky-400/30');
+        activeNav.classList.remove('text-gray-300', 'hover:text-white', 'hover:bg-white/[0.05]');
+        activeNav.classList.add('nav-active-pill', 'font-semibold');
     }
 
     // 4. Update Header Title & Subtitle
     const viewMeta = {
-        dashboard: { title: 'Home Hub', sub: 'Categorized Workflows & Live Overview' },
+        dashboard: {
+            title: window._dashGreetingTitle || 'Welcome 👋',
+            sub: window._dashGreetingSub || 'Welcome back to OmniPost'
+        },
         ai: { title: 'AI Social Assistant', sub: 'AI Content Engine & Viral Metadata Generator' },
         bulk: { title: 'Bulk Upload & Scheduling', sub: 'Multi-Video Staging, AI Title Assignment & Batch Scheduling' },
         analytics: { title: 'Multi-Channel Analytics', sub: 'Cross-Platform Views, Engagement & Performance Comparison' },
@@ -455,7 +451,7 @@ function initModeSwitcher() {
 
     modePostNow.addEventListener('click', () => {
         isScheduledMode = false;
-        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-sky-600 text-white shadow cursor-pointer';
+        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow cursor-pointer';
         modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
         scheduleTimeContainer.classList.add('hidden');
         if (publishBtnText) publishBtnText.textContent = '🚀 Publish Everywhere';
@@ -463,7 +459,7 @@ function initModeSwitcher() {
 
     modeSchedule.addEventListener('click', () => {
         isScheduledMode = true;
-        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-sky-600 text-white shadow cursor-pointer';
+        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow cursor-pointer';
         modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
         scheduleTimeContainer.classList.remove('hidden');
         if (publishBtnText) publishBtnText.textContent = '⏰ Schedule Across Accounts';
@@ -501,20 +497,14 @@ async function loadAccounts() {
         const fbCount = (currentAccounts.facebook || []).length;
         const igCount = (currentAccounts.instagram || []).length;
 
-        const updateDashPlatform = (countId, statusId, count) => {
-            const cEl = document.getElementById(countId);
-            const sEl = document.getElementById(statusId);
-            if (cEl) cEl.textContent = `(${count})`;
-            if (sEl) {
-                sEl.textContent = count > 0 ? 'Connected' : 'Connect';
-                sEl.className = count > 0
-                    ? 'text-[10px] font-medium px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400'
-                    : 'text-[10px] font-medium px-2 py-0.2 rounded-full bg-amber-500/15 text-amber-300';
-            }
-        };
-        updateDashPlatform('dashYtCountText', 'dashYtStatus', ytCount);
-        updateDashPlatform('dashFbCountText', 'dashFbStatus', fbCount);
-        updateDashPlatform('dashIgCountText', 'dashIgStatus', igCount);
+        const totalConnected = ytCount + fbCount + igCount;
+        const connEl = document.getElementById('dashConnectedCount');
+        const hintEl = document.getElementById('dashConnectedHint');
+        if (connEl) connEl.textContent = totalConnected;
+        if (hintEl) {
+            hintEl.textContent = totalConnected > 0 ? 'Ready' : 'Connect';
+            hintEl.className = totalConnected > 0 ? 'text-[11px] text-emerald-400 font-medium' : 'text-[11px] text-amber-300 font-medium';
+        }
     } catch (e) {
         console.error('Failed to load accounts:', e);
     } finally {
@@ -1124,25 +1114,87 @@ async function loadDashboardStats() {
         if (draftsEl) draftsEl.textContent = stats.drafts || 0;
         if (queueBadge) queueBadge.textContent = stats.scheduled || 0;
 
-        // Upcoming posts in dashboard
+        // Publishing Overview Donut Chart + Platform Legend
+        const pb = stats.platform_breakdown || {};
+        const ytCnt = Number(pb.youtube || 0);
+        const fbCnt = Number(pb.facebook || 0);
+        const igCnt = Number(pb.instagram || 0);
+        const platTotal = ytCnt + fbCnt + igCnt;
+
+        const ytStatEl = document.getElementById('overviewYtStat');
+        const fbStatEl = document.getElementById('overviewFbStat');
+        const igStatEl = document.getElementById('overviewIgStat');
+        const fmtPlat = (c) => platTotal > 0 ? `${c} (${Math.round((c / platTotal) * 100)}%)` : `${c} (0%)`;
+        if (ytStatEl) ytStatEl.textContent = fmtPlat(ytCnt);
+        if (fbStatEl) fbStatEl.textContent = fmtPlat(fbCnt);
+        if (igStatEl) igStatEl.textContent = fmtPlat(igCnt);
+
+        const donut = document.getElementById('overviewDonutRing');
+        if (donut) {
+            if (platTotal === 0) {
+                donut.style.background = 'conic-gradient(rgba(139,92,246,0.28) 0deg 360deg)';
+            } else {
+                const ytDeg = Math.round((ytCnt / platTotal) * 360);
+                const fbDeg = ytDeg + Math.round((fbCnt / platTotal) * 360);
+                donut.style.background = `conic-gradient(#8b5cf6 0deg ${ytDeg}deg, #3b82f6 ${ytDeg}deg ${fbDeg}deg, #2dd4bf ${fbDeg}deg 360deg)`;
+            }
+        }
+
+        // Weekly Activity Bars (Mon - Sun)
+        const barsCont = document.getElementById('overviewWeeklyBars');
+        if (barsCont) {
+            const week = stats.weekly_counts || [
+                { day: 'Mon', count: 0 }, { day: 'Tue', count: 0 }, { day: 'Wed', count: 0 },
+                { day: 'Thu', count: 0 }, { day: 'Fri', count: 0 }, { day: 'Sat', count: 0 }, { day: 'Sun', count: 0 }
+            ];
+            const maxW = Math.max(1, ...week.map(w => Number(w.count || 0)));
+            barsCont.innerHTML = week.map(w => {
+                const val = Number(w.count || 0);
+                const pct = val > 0 ? Math.max(18, Math.round((val / maxW) * 100)) : 12;
+                return `
+                    <div class="flex-1 flex flex-col items-center justify-end h-full space-y-1.5" title="${w.day}: ${val} post(s)">
+                        <div class="w-full max-w-[18px] flex-1 flex items-end justify-center">
+                            <div class="w-full rounded-t-md bg-gradient-to-t from-violet-700 via-violet-500 to-indigo-400 transition-all duration-300 ${val === 0 ? 'opacity-25' : ''}" style="height: ${pct}%"></div>
+                        </div>
+                        <span class="text-[10px] text-gray-400 font-mono">${w.day}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Upcoming posts in dashboard (Mockup thumbnail style)
         const dashUpcoming = document.getElementById('dashUpcomingList');
         if (dashUpcoming) {
             if (!stats.upcoming || stats.upcoming.length === 0) {
-                dashUpcoming.innerHTML = `<div class="text-xs text-gray-500 font-mono py-6 text-center">No scheduled posts in queue.</div>`;
+                dashUpcoming.innerHTML = `<div class="text-xs text-gray-500 py-8 text-center">No scheduled posts in queue.</div>`;
             } else {
-                dashUpcoming.innerHTML = stats.upcoming.map(u => {
-                    const targetsStr = (u.targets || []).map(t => t.name || t.platform).join(', ');
-                    const dateFormatted = new Date(u.scheduled_time).toLocaleString();
+                dashUpcoming.innerHTML = stats.upcoming.slice(0, 3).map(u => {
+                    const firstPlat = String((u.targets && u.targets[0] && u.targets[0].platform) || 'youtube').toLowerCase();
+                    const platIcon = firstPlat === 'facebook' ? 'facebook' : (firstPlat === 'instagram' ? 'instagram' : 'youtube');
+                    const platColor = firstPlat === 'facebook' ? 'text-blue-400' : (firstPlat === 'instagram' ? 'text-pink-400' : 'text-red-400');
+                    const dateFormatted = new Date(u.scheduled_time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
                     return `
-                        <div class="p-3 rounded-xl bg-gray-900/60 border border-gray-800 flex items-center justify-between">
-                            <div class="space-y-0.5">
-                                <div class="text-xs font-semibold text-white truncate max-w-[280px]">${escapeHtml(u.title)}</div>
-                                <div class="text-[10px] text-gray-400 font-mono">${dateFormatted} • Targets: ${escapeHtml(targetsStr)}</div>
+                        <button type="button" onclick="switchView('queue')" class="w-full text-left p-2.5 rounded-xl bg-gray-900/70 hover:bg-gray-900 border border-white/[0.06] flex items-center justify-between gap-3 transition cursor-pointer">
+                            <div class="flex items-center space-x-3 min-w-0">
+                                <div class="w-11 h-9 rounded-lg bg-gradient-to-br from-violet-600/35 to-indigo-700/35 border border-white/10 flex items-center justify-center shrink-0 relative">
+                                    <i data-lucide="play" class="w-3.5 h-3.5 text-white"></i>
+                                    <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-cardbg border border-white/15 flex items-center justify-center">
+                                        <i data-lucide="${platIcon}" class="w-2.5 h-2.5 ${platColor}"></i>
+                                    </span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-semibold text-white truncate">${escapeHtml(u.title)}</div>
+                                    <div class="text-[10px] text-gray-400 flex items-center space-x-1 mt-0.5">
+                                        <i data-lucide="calendar" class="w-2.5 h-2.5"></i>
+                                        <span>${dateFormatted}</span>
+                                    </div>
+                                </div>
                             </div>
-                            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">Scheduled</span>
-                        </div>
+                            <span class="text-[10px] font-medium px-2.5 py-1 rounded-lg bg-violet-600/25 text-violet-200 border border-violet-500/30 shrink-0">Scheduled</span>
+                        </button>
                     `;
                 }).join('');
+                if (window.lucide) lucide.createIcons();
             }
         }
     } catch (e) {
@@ -3199,6 +3251,11 @@ async function loadMediaQuota() {
         if (qBar) qBar.style.width = `${Math.min(100, q.used_percent)}%`;
         if (fCount) fCount.textContent = `${q.total_files} assets`;
         if (vCount) vCount.textContent = `${q.video_count} videos`;
+
+        const sbText = document.getElementById('sidebarQuotaText');
+        const sbBar = document.getElementById('sidebarQuotaBar');
+        if (sbText) sbText.textContent = `${q.used_mb} MB / ${q.quota_gb} GB`;
+        if (sbBar) sbBar.style.width = `${Math.max(4, Math.min(100, q.used_percent))}%`;
     } catch (e) {
         console.error('Error loading media quota:', e);
     }
