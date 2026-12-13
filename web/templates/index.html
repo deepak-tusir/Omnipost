@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OmniPost – Multi-Platform Social Studio & Scheduler</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -13,20 +16,33 @@
                 extend: {
                     colors: {
                         brand: {
-                            500: '#8b5cf6',
-                            600: '#7c3aed',
-                            700: '#6d28d9',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
                         },
-                        darkbg: '#0B0F19',
-                        sidebarbg: '#0d1322',
-                        cardbg: '#111827',
-                        borderbg: '#1F2937'
+                        darkbg: '#090a0f',
+                        sidebarbg: '#0d0f16',
+                        cardbg: '#12151f',
+                        borderbg: '#232838',
+                        gray: {
+                            100: '#f4f4f6',
+                            200: '#e4e6ed',
+                            300: '#c7ccd8',
+                            400: '#949cb0',
+                            500: '#6b7285',
+                            600: '#4b5263',
+                            700: '#2d3242',
+                            800: '#1d212d',
+                            900: '#151822',
+                            950: '#0b0c12',
+                        }
                     }
                 }
             }
         }
     </script>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v=6.1">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -38,7 +54,7 @@
         <div>
             <div class="h-14 flex items-center justify-between px-4 border-b border-borderbg">
                 <div class="flex items-center space-x-2.5">
-                    <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
                         <i data-lucide="layers" class="w-4 h-4 text-white"></i>
                     </div>
                     <span class="text-base font-bold text-white">OmniPost</span>
@@ -49,7 +65,7 @@
             </div>
 
             <div class="p-4">
-                <button type="button" onclick="switchView('create')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold text-xs shadow-lg flex items-center justify-center space-x-2 cursor-pointer">
+                <button type="button" onclick="switchView('create')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-xs shadow-lg shadow-sky-500/20 flex items-center justify-center space-x-2 cursor-pointer">
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
                     <span>Post a Video</span>
                 </button>
@@ -57,7 +73,7 @@
 
             <nav class="px-3 pb-6 space-y-4">
                 <div class="space-y-1">
-                    <button type="button" onclick="switchView('dashboard')" data-nav="dashboard" class="mobile-nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-purple-300 bg-purple-600/15 border border-purple-500/25 cursor-pointer">
+                    <button type="button" onclick="switchView('dashboard')" data-nav="dashboard" class="mobile-nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-sky-300 bg-sky-500/15 border border-sky-400/30 cursor-pointer">
                         <i data-lucide="home" class="w-4 h-4"></i>
                         <span>Home</span>
                     </button>
@@ -140,11 +156,11 @@
             <div class="max-w-6xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-3">
                 <!-- Left: Mobile Menu + Brand -->
                 <div class="flex items-center space-x-2.5 shrink-0">
-                    <button type="button" id="mobileMenuBtn" onclick="toggleMobileSidebar()" class="md:hidden p-2 rounded-xl bg-gray-900 border border-gray-800 hover:border-purple-500/50 text-gray-200 transition cursor-pointer" aria-label="Open Menu">
+                    <button type="button" id="mobileMenuBtn" onclick="toggleMobileSidebar()" class="md:hidden p-2 rounded-xl bg-gray-900 border border-gray-800 hover:border-sky-500/50 text-gray-200 transition cursor-pointer" aria-label="Open Menu">
                         <i data-lucide="menu" class="w-4 h-4"></i>
                     </button>
                     <button type="button" onclick="switchView('dashboard')" class="flex items-center space-x-2.5 group cursor-pointer">
-                        <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20 group-hover:scale-105 transition-transform">
+                        <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/25 group-hover:scale-105 transition-transform">
                             <i data-lucide="layers" class="w-4 h-4 text-white"></i>
                         </div>
                         <span class="text-base sm:text-lg font-bold tracking-tight text-white">OmniPost</span>
@@ -152,65 +168,65 @@
                 </div>
 
                 <!-- Center: Clean 5-Item Top Pill Navigation + More Dropdown (Desktop) -->
-                <nav class="hidden md:flex items-center bg-gray-900/80 border border-gray-800/90 rounded-2xl p-1 space-x-1 relative">
-                    <button type="button" onclick="switchView('dashboard')" id="nav-dashboard" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-purple-300 bg-purple-600/20 border border-purple-500/30 flex items-center space-x-1.5 transition cursor-pointer">
+                <nav class="hidden md:flex items-center bg-gray-900/90 border border-white/[0.08] rounded-2xl p-1 space-x-1 relative shadow-inner">
+                    <button type="button" onclick="switchView('dashboard')" id="nav-dashboard" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-semibold text-sky-300 bg-sky-500/15 border border-sky-400/30 flex items-center space-x-1.5 transition cursor-pointer">
                         <i data-lucide="home" class="w-3.5 h-3.5"></i>
                         <span>Home</span>
                     </button>
-                    <button type="button" onclick="switchView('create')" id="nav-create" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/60 flex items-center space-x-1.5 transition cursor-pointer">
-                        <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-purple-400"></i>
+                    <button type="button" onclick="switchView('create')" id="nav-create" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.05] flex items-center space-x-1.5 transition cursor-pointer">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-sky-400"></i>
                         <span>Create Post</span>
                     </button>
-                    <button type="button" onclick="switchView('media')" id="nav-media" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/60 flex items-center space-x-1.5 transition cursor-pointer">
-                        <i data-lucide="folder-kanban" class="w-3.5 h-3.5 text-cyan-400"></i>
+                    <button type="button" onclick="switchView('media')" id="nav-media" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.05] flex items-center space-x-1.5 transition cursor-pointer">
+                        <i data-lucide="folder-kanban" class="w-3.5 h-3.5 text-teal-400"></i>
                         <span>Media</span>
                     </button>
-                    <button type="button" onclick="switchView('history')" id="nav-history" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/60 flex items-center space-x-1.5 transition cursor-pointer">
+                    <button type="button" onclick="switchView('history')" id="nav-history" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.05] flex items-center space-x-1.5 transition cursor-pointer">
                         <i data-lucide="archive" class="w-3.5 h-3.5 text-emerald-400"></i>
                         <span>Posts & Drafts</span>
                     </button>
-                    <button type="button" onclick="switchView('accounts')" id="nav-accounts" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/60 flex items-center space-x-1.5 transition cursor-pointer">
-                        <i data-lucide="users" class="w-3.5 h-3.5 text-pink-400"></i>
+                    <button type="button" onclick="switchView('accounts')" id="nav-accounts" class="nav-item px-3.5 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.05] flex items-center space-x-1.5 transition cursor-pointer">
+                        <i data-lucide="users" class="w-3.5 h-3.5 text-blue-400"></i>
                         <span>Accounts</span>
                     </button>
 
                     <!-- More Dropdown -->
                     <div class="relative">
-                        <button type="button" id="topMoreBtn" onclick="toggleTopMoreMenu(event)" class="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/60 flex items-center space-x-1 transition cursor-pointer">
+                        <button type="button" id="topMoreBtn" onclick="toggleTopMoreMenu(event)" class="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.05] flex items-center space-x-1 transition cursor-pointer">
                             <span>More</span>
                             <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                         </button>
-                        <div id="topMoreMenu" class="hidden absolute right-0 top-full mt-2 w-56 rounded-2xl bg-cardbg border border-gray-700/80 shadow-2xl p-2 space-y-1 z-50">
-                            <button type="button" onclick="switchView('bulk')" id="nav-bulk" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/70 transition cursor-pointer">
-                                <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        <div id="topMoreMenu" class="hidden absolute right-0 top-full mt-2 w-56 rounded-2xl bg-cardbg border border-white/10 shadow-2xl p-2 space-y-1 z-50">
+                            <button type="button" onclick="switchView('bulk')" id="nav-bulk" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-400"></i>
                                 <span>Bulk Upload</span>
                             </button>
-                            <button type="button" onclick="switchView('calendar')" id="nav-calendar" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/70 transition cursor-pointer">
-                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-purple-400"></i>
+                            <button type="button" onclick="switchView('calendar')" id="nav-calendar" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-400"></i>
                                 <span>Content Calendar</span>
                             </button>
-                            <button type="button" onclick="switchView('queue')" id="nav-queue" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/70 transition cursor-pointer">
+                            <button type="button" onclick="switchView('queue')" id="nav-queue" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                                 <div class="flex items-center space-x-2.5">
-                                    <i data-lucide="clock" class="w-3.5 h-3.5 text-blue-400"></i>
+                                    <i data-lucide="clock" class="w-3.5 h-3.5 text-sky-300"></i>
                                     <span>Publishing Queue</span>
                                 </div>
-                                <span id="sidebarQueueBadge" class="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-purple-900/60 text-purple-300 border border-purple-700/50">{{ scheduled_count }}</span>
+                                <span id="sidebarQueueBadge" class="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">{{ scheduled_count }}</span>
                             </button>
-                            <button type="button" onclick="switchView('ai')" id="nav-ai" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/70 transition cursor-pointer">
+                            <button type="button" onclick="switchView('ai')" id="nav-ai" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
                                 <span>AI Caption Writer</span>
                             </button>
-                            <button type="button" onclick="switchView('templates')" id="nav-templates" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/70 transition cursor-pointer">
+                            <button type="button" onclick="switchView('templates')" id="nav-templates" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                                 <i data-lucide="layout-template" class="w-3.5 h-3.5 text-gray-400"></i>
                                 <span>Templates & Tags</span>
                             </button>
-                            <button type="button" onclick="switchView('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/70 transition cursor-pointer">
+                            <button type="button" onclick="switchView('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                                 <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-emerald-400"></i>
                                 <span>Analytics</span>
                             </button>
                             {% if current_user and current_user.role == 'admin' %}
-                            <div class="border-t border-gray-800 my-1"></div>
-                            <button type="button" onclick="switchView('settings')" id="nav-settings" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-gray-800/70 transition cursor-pointer">
+                            <div class="border-t border-white/[0.08] my-1"></div>
+                            <button type="button" onclick="switchView('settings')" id="nav-settings" class="nav-item w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                                 <i data-lucide="settings" class="w-3.5 h-3.5 text-gray-400"></i>
                                 <span>Settings & Keys</span>
                             </button>
@@ -221,19 +237,19 @@
 
                 <!-- Right: Notifications + Profile & Logout -->
                 <div class="flex items-center space-x-2 shrink-0">
-                    <button type="button" id="notifBellBtn" onclick="toggleNotificationDrawer()" class="p-2 rounded-xl bg-gray-900 border border-gray-800 hover:border-gray-600 text-gray-300 hover:text-white transition relative cursor-pointer" title="Notifications">
+                    <button type="button" id="notifBellBtn" onclick="toggleNotificationDrawer()" class="p-2 rounded-xl bg-gray-900 border border-white/[0.08] hover:border-gray-600 text-gray-300 hover:text-white transition relative cursor-pointer" title="Notifications">
                         <i data-lucide="bell" class="w-4 h-4"></i>
-                        <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white font-mono text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
+                        <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white font-mono text-[9px] font-bold flex items-center justify-center animate-pulse">0</span>
                     </button>
 
-                    <div class="hidden sm:flex items-center space-x-2 px-2.5 py-1.5 rounded-xl bg-gray-900 border border-gray-800 text-xs">
-                        <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-[10px] font-bold text-white uppercase">
+                    <div class="hidden sm:flex items-center space-x-2 px-2.5 py-1.5 rounded-xl bg-gray-900 border border-white/[0.08] text-xs">
+                        <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center text-[10px] font-bold text-white uppercase">
                             {{ current_user.name[:1] if current_user and current_user.name else 'U' }}
                         </div>
                         <span class="text-gray-200 font-medium max-w-[110px] truncate">{{ current_user.name if current_user else creator_handle }}</span>
                     </div>
 
-                    <a href="/logout" title="Logout" class="p-2 rounded-xl bg-gray-900 border border-gray-800 hover:border-red-500/50 hover:bg-red-500/10 text-gray-400 hover:text-red-400 transition cursor-pointer flex items-center justify-center">
+                    <a href="/logout" title="Logout" class="p-2 rounded-xl bg-gray-900 border border-white/[0.08] hover:border-red-500/50 hover:bg-red-500/10 text-gray-400 hover:text-red-400 transition cursor-pointer flex items-center justify-center">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
                     </a>
                 </div>
@@ -262,8 +278,8 @@
             <!-- ================================================================= -->
             <div id="viewDashboard" class="space-y-8">
                 <!-- Centered Clean Hero -->
-                <div class="rounded-3xl bg-gradient-to-b from-purple-950/35 via-cardbg to-cardbg border border-purple-500/20 px-5 py-8 sm:p-10 text-center space-y-5 shadow-2xl">
-                    <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/25 text-xs text-purple-300 font-medium">
+                <div class="rounded-3xl bg-gradient-to-b from-sky-950/35 via-cardbg to-cardbg border border-sky-500/20 px-5 py-8 sm:p-10 text-center space-y-5 shadow-2xl">
+                    <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-400/25 text-xs text-sky-300 font-medium">
                         <span>Hi, {{ current_user.name if current_user and current_user.name else creator_handle }}</span>
                         <span>•</span>
                         <span>Ready to publish?</span>
@@ -277,19 +293,19 @@
                     </p>
 
                     <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-                        <button type="button" onclick="switchView('create')" class="py-3 px-6 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-purple-600/30 transition inline-flex items-center space-x-2 cursor-pointer">
+                        <button type="button" onclick="switchView('create')" class="py-3 px-6 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-sm shadow-lg shadow-sky-500/25 transition inline-flex items-center space-x-2 cursor-pointer">
                             <i data-lucide="plus-circle" class="w-4 h-4"></i>
                             <span>Upload & Post Video</span>
                         </button>
-                        <button type="button" onclick="switchView('bulk')" class="py-3 px-5 rounded-2xl bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-200 font-medium text-sm transition inline-flex items-center space-x-2 cursor-pointer">
-                            <i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i>
+                        <button type="button" onclick="switchView('bulk')" class="py-3 px-5 rounded-2xl bg-gray-900 hover:bg-gray-800 border border-white/10 text-gray-200 font-medium text-sm transition inline-flex items-center space-x-2 cursor-pointer">
+                            <i data-lucide="layers" class="w-4 h-4 text-sky-400"></i>
                             <span>Bulk Upload Multiple</span>
                         </button>
                     </div>
 
                     <!-- Clean Connected Channel Status Pills -->
                     <div class="pt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
-                        <button type="button" onclick="switchView('accounts')" class="px-3 py-1.5 rounded-full bg-gray-900/90 border border-gray-800 hover:border-gray-600 flex items-center space-x-2 transition cursor-pointer">
+                        <button type="button" onclick="switchView('accounts')" class="px-3 py-1.5 rounded-full bg-gray-900/90 border border-white/[0.08] hover:border-gray-600 flex items-center space-x-2 transition cursor-pointer">
                             <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-500"></i>
                             <span class="text-gray-200">YouTube <span id="dashYtCountText" class="text-gray-400">({{ accounts.youtube|length }})</span></span>
                             <span id="dashYtStatus" class="text-[10px] font-medium px-2 py-0.2 rounded-full {% if accounts.youtube|length > 0 %}bg-emerald-500/20 text-emerald-400{% else %}bg-amber-500/15 text-amber-300{% endif %}">
@@ -297,7 +313,7 @@
                             </span>
                         </button>
 
-                        <button type="button" onclick="switchView('accounts')" class="px-3 py-1.5 rounded-full bg-gray-900/90 border border-gray-800 hover:border-gray-600 flex items-center space-x-2 transition cursor-pointer">
+                        <button type="button" onclick="switchView('accounts')" class="px-3 py-1.5 rounded-full bg-gray-900/90 border border-white/[0.08] hover:border-gray-600 flex items-center space-x-2 transition cursor-pointer">
                             <i data-lucide="facebook" class="w-3.5 h-3.5 text-blue-500"></i>
                             <span class="text-gray-200">Facebook <span id="dashFbCountText" class="text-gray-400">({{ accounts.facebook|length }})</span></span>
                             <span id="dashFbStatus" class="text-[10px] font-medium px-2 py-0.2 rounded-full {% if accounts.facebook|length > 0 %}bg-emerald-500/20 text-emerald-400{% else %}bg-amber-500/15 text-amber-300{% endif %}">
@@ -305,7 +321,7 @@
                             </span>
                         </button>
 
-                        <button type="button" onclick="switchView('accounts')" class="px-3 py-1.5 rounded-full bg-gray-900/90 border border-gray-800 hover:border-gray-600 flex items-center space-x-2 transition cursor-pointer">
+                        <button type="button" onclick="switchView('accounts')" class="px-3 py-1.5 rounded-full bg-gray-900/90 border border-white/[0.08] hover:border-gray-600 flex items-center space-x-2 transition cursor-pointer">
                             <i data-lucide="instagram" class="w-3.5 h-3.5 text-pink-500"></i>
                             <span class="text-gray-200">Instagram <span id="dashIgCountText" class="text-gray-400">({{ accounts.instagram|length }})</span></span>
                             <span id="dashIgStatus" class="text-[10px] font-medium px-2 py-0.2 rounded-full {% if accounts.instagram|length > 0 %}bg-emerald-500/20 text-emerald-400{% else %}bg-amber-500/15 text-amber-300{% endif %}">
@@ -318,9 +334,9 @@
                 <!-- 3 CLEAN CATEGORY PILLAR CARDS (Simple Menu Style — Zero Clutter!) -->
                 <div id="dashboardCategoryHub" class="grid grid-cols-1 md:grid-cols-3 gap-5">
                     <!-- Pillar 1: Publish & Schedule -->
-                    <div class="bg-cardbg border border-borderbg rounded-3xl p-5 shadow-xl space-y-4">
-                        <div class="flex items-center space-x-3 pb-3 border-b border-gray-800/80">
-                            <div class="w-10 h-10 rounded-2xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
+                    <div class="bg-cardbg border border-white/[0.08] rounded-3xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center space-x-3 pb-3 border-b border-white/[0.06]">
+                            <div class="w-10 h-10 rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-400">
                                 <i data-lucide="send" class="w-5 h-5"></i>
                             </div>
                             <div>
@@ -330,56 +346,56 @@
                         </div>
 
                         <div class="space-y-1.5">
-                            <button type="button" onclick="switchView('create')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('create')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
-                                    <i data-lucide="video" class="w-4 h-4 text-purple-400 shrink-0"></i>
+                                    <i data-lucide="video" class="w-4 h-4 text-sky-400 shrink-0"></i>
                                     <div>
                                         <div class="text-xs font-semibold text-white">Create Single Post</div>
                                         <div class="text-[11px] text-gray-400">1 video → YT, FB & IG</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-purple-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-sky-400 transition"></i>
                             </button>
 
-                            <button type="button" onclick="switchView('bulk')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('bulk')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
-                                    <i data-lucide="layers" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+                                    <i data-lucide="layers" class="w-4 h-4 text-blue-400 shrink-0"></i>
                                     <div>
                                         <div class="text-xs font-semibold text-white">Bulk Upload</div>
                                         <div class="text-[11px] text-gray-400">Batch videos + auto schedule</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-indigo-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-blue-400 transition"></i>
                             </button>
 
-                            <button type="button" onclick="switchView('calendar')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('calendar')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
-                                    <i data-lucide="calendar" class="w-4 h-4 text-purple-300 shrink-0"></i>
+                                    <i data-lucide="calendar" class="w-4 h-4 text-sky-300 shrink-0"></i>
                                     <div>
                                         <div class="text-xs font-semibold text-white">Content Calendar</div>
                                         <div class="text-[11px] text-gray-400">Monthly schedule grid</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-purple-300 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-sky-300 transition"></i>
                             </button>
 
-                            <button type="button" onclick="switchView('queue')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('queue')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
-                                    <i data-lucide="clock" class="w-4 h-4 text-blue-400 shrink-0"></i>
+                                    <i data-lucide="clock" class="w-4 h-4 text-blue-300 shrink-0"></i>
                                     <div>
                                         <div class="text-xs font-semibold text-white">Publishing Queue</div>
                                         <div class="text-[11px] text-gray-400">Pending posts & daily slots</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-blue-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-blue-300 transition"></i>
                             </button>
                         </div>
                     </div>
 
                     <!-- Pillar 2: Content & Media -->
-                    <div class="bg-cardbg border border-borderbg rounded-3xl p-5 shadow-xl space-y-4">
-                        <div class="flex items-center space-x-3 pb-3 border-b border-gray-800/80">
-                            <div class="w-10 h-10 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                    <div class="bg-cardbg border border-white/[0.08] rounded-3xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center space-x-3 pb-3 border-b border-white/[0.06]">
+                            <div class="w-10 h-10 rounded-2xl bg-teal-500/15 border border-teal-400/25 flex items-center justify-center text-teal-400">
                                 <i data-lucide="folder-kanban" class="w-5 h-5"></i>
                             </div>
                             <div>
@@ -389,18 +405,18 @@
                         </div>
 
                         <div class="space-y-1.5">
-                            <button type="button" onclick="switchView('media')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('media')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
-                                    <i data-lucide="hard-drive" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+                                    <i data-lucide="hard-drive" class="w-4 h-4 text-teal-400 shrink-0"></i>
                                     <div>
                                         <div class="text-xs font-semibold text-white">Media Library (2 GB)</div>
                                         <div class="text-[11px] text-gray-400">Folders, upload % & 1-click reuse</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-cyan-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-teal-400 transition"></i>
                             </button>
 
-                            <button type="button" onclick="switchView('ai')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('ai')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
                                     <i data-lucide="sparkles" class="w-4 h-4 text-amber-400 shrink-0"></i>
                                     <div>
@@ -408,10 +424,10 @@
                                         <div class="text-[11px] text-gray-400">Titles, descriptions & tags</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-amber-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-amber-400 transition"></i>
                             </button>
 
-                            <button type="button" onclick="switchView('history')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('history')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
                                     <i data-lucide="archive" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                                     <div>
@@ -419,10 +435,10 @@
                                         <div class="text-[11px] text-gray-400">Live links, drafts & retry</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-emerald-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-emerald-400 transition"></i>
                             </button>
 
-                            <button type="button" onclick="switchView('templates')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('templates')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
                                     <i data-lucide="layout-template" class="w-4 h-4 text-gray-400 shrink-0"></i>
                                     <div>
@@ -430,15 +446,15 @@
                                         <div class="text-[11px] text-gray-400">Saved caption presets</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-white transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-white transition"></i>
                             </button>
                         </div>
                     </div>
 
                     <!-- Pillar 3: Accounts & Growth -->
-                    <div class="bg-cardbg border border-borderbg rounded-3xl p-5 shadow-xl space-y-4">
-                        <div class="flex items-center space-x-3 pb-3 border-b border-gray-800/80">
-                            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <div class="bg-cardbg border border-white/[0.08] rounded-3xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center space-x-3 pb-3 border-b border-white/[0.06]">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center text-emerald-400">
                                 <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
                             </div>
                             <div>
@@ -448,18 +464,18 @@
                         </div>
 
                         <div class="space-y-1.5">
-                            <button type="button" onclick="switchView('accounts')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('accounts')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
-                                    <i data-lucide="users" class="w-4 h-4 text-pink-400 shrink-0"></i>
+                                    <i data-lucide="users" class="w-4 h-4 text-sky-400 shrink-0"></i>
                                     <div>
                                         <div class="text-xs font-semibold text-white">Social Accounts</div>
                                         <div class="text-[11px] text-gray-400">Connect YouTube, FB & IG</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-pink-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-sky-400 transition"></i>
                             </button>
 
-                            <button type="button" onclick="switchView('analytics')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('analytics')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
                                     <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                                     <div>
@@ -467,11 +483,11 @@
                                         <div class="text-[11px] text-gray-400">Views, likes & top videos</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-emerald-400 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-emerald-400 transition"></i>
                             </button>
 
                             {% if current_user and current_user.role == 'admin' %}
-                            <button type="button" onclick="switchView('settings')" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="switchView('settings')" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
                                     <i data-lucide="settings" class="w-4 h-4 text-gray-300 shrink-0"></i>
                                     <div>
@@ -479,18 +495,18 @@
                                         <div class="text-[11px] text-gray-400">App secrets & handle</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-white transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-white transition"></i>
                             </button>
                             {% else %}
-                            <button type="button" onclick="toggleNotificationDrawer()" class="w-full text-left p-3 rounded-2xl hover:bg-gray-900/90 border border-transparent hover:border-gray-800 flex items-center justify-between group transition cursor-pointer">
+                            <button type="button" onclick="toggleNotificationDrawer()" class="w-full text-left p-3 rounded-2xl hover:bg-white/[0.04] border border-transparent hover:border-white/[0.08] flex items-center justify-between group transition cursor-pointer">
                                 <div class="flex items-center space-x-3">
-                                    <i data-lucide="bell" class="w-4 h-4 text-purple-300 shrink-0"></i>
+                                    <i data-lucide="bell" class="w-4 h-4 text-sky-300 shrink-0"></i>
                                     <div>
                                         <div class="text-xs font-semibold text-white">Notifications & Alerts</div>
                                         <div class="text-[11px] text-gray-400">Upload status updates</div>
                                     </div>
                                 </div>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-600 group-hover:text-purple-300 transition"></i>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-sky-300 transition"></i>
                             </button>
                             {% endif %}
                         </div>
@@ -498,15 +514,15 @@
                 </div>
 
                 <!-- Slim Activity Summary + Upcoming Queue -->
-                <div class="bg-cardbg border border-borderbg rounded-3xl p-5 shadow-xl space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-800">
+                <div class="bg-cardbg border border-white/[0.08] rounded-3xl p-5 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
                         <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-xs">
                             <span class="text-gray-400">Total Posts: <strong id="statTotalPosts" class="text-white font-mono">{{ stats.total_posts }}</strong></span>
                             <span class="text-gray-400">Published: <strong id="statPublished" class="text-emerald-400 font-mono">{{ stats.published }}</strong></span>
-                            <span class="text-gray-400">Scheduled: <strong id="statScheduled" class="text-blue-400 font-mono">{{ stats.scheduled }}</strong></span>
+                            <span class="text-gray-400">Scheduled: <strong id="statScheduled" class="text-sky-400 font-mono">{{ stats.scheduled }}</strong></span>
                             <span class="text-gray-400">Drafts: <strong id="statDrafts" class="text-amber-400 font-mono">{{ stats.drafts }}</strong></span>
                         </div>
-                        <button type="button" onclick="switchView('queue')" class="text-xs text-purple-400 hover:text-purple-300 font-medium cursor-pointer">Open Full Queue →</button>
+                        <button type="button" onclick="switchView('queue')" class="text-xs text-sky-400 hover:text-sky-300 font-medium cursor-pointer">Open Full Queue →</button>
                     </div>
                     <div id="dashUpcomingList" class="space-y-2">
                         <div class="text-xs text-gray-500 py-2 text-center">No upcoming scheduled posts right now.</div>
@@ -600,7 +616,7 @@
                             
                             <!-- Mode Switcher: Immediate vs Schedule -->
                             <div class="bg-gray-900 p-1.5 rounded-xl border border-gray-800 flex items-center space-x-1">
-                                <button type="button" id="modePostNow" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-purple-600 text-white shadow cursor-pointer">
+                                <button type="button" id="modePostNow" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-sky-600 text-white shadow cursor-pointer">
                                     <i data-lucide="zap" class="w-3.5 h-3.5"></i>
                                     <span>Post Immediately</span>
                                 </button>
@@ -792,7 +808,7 @@
                                     <span>Save Draft</span>
                                 </button>
 
-                                <button type="submit" id="publishBtn" class="flex-1 py-3 sm:py-3.5 px-6 rounded-xl bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-purple-600/30 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+                                <button type="submit" id="publishBtn" class="flex-1 py-3 sm:py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
                                     <i data-lucide="rocket" class="w-4 h-4"></i>
                                     <span id="publishBtnText">🚀 Publish Everywhere</span>
                                 </button>
@@ -2244,7 +2260,7 @@
     </div>
 
     <!-- Application Script -->
-    <script src="/static/js/app.js?v=6.0"></script>
+    <script src="/static/js/app.js?v=6.1"></script>
     <script>
         lucide.createIcons();
     </script>

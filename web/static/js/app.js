@@ -150,15 +150,15 @@ function switchView(viewName, updateHash = true) {
 
     // 3. Update top-bar & mobile nav active states
     document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(item => {
-        item.classList.remove('text-purple-300', 'bg-purple-600/20', 'border-purple-500/30', 'text-white', 'bg-gray-800/80');
+        item.classList.remove('text-sky-300', 'bg-sky-500/15', 'border-sky-400/30', 'text-purple-300', 'bg-purple-600/20', 'border-purple-500/30', 'text-white', 'bg-gray-800/80');
     });
     const activeNav = document.getElementById(`nav-${viewName}`);
     if (activeNav) {
-        activeNav.classList.add('text-purple-300', 'bg-purple-600/20', 'border-purple-500/30');
+        activeNav.classList.add('text-sky-300', 'bg-sky-500/15', 'border-sky-400/30');
     }
     const mobileActive = document.querySelector(`.mobile-nav-item[data-nav="${viewName}"]`);
     if (mobileActive) {
-        mobileActive.classList.add('text-purple-300', 'bg-purple-600/20', 'border-purple-500/30');
+        mobileActive.classList.add('text-sky-300', 'bg-sky-500/15', 'border-sky-400/30');
     }
 
     // 4. Update Header Title & Subtitle
@@ -455,7 +455,7 @@ function initModeSwitcher() {
 
     modePostNow.addEventListener('click', () => {
         isScheduledMode = false;
-        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-purple-600 text-white shadow cursor-pointer';
+        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-sky-600 text-white shadow cursor-pointer';
         modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
         scheduleTimeContainer.classList.add('hidden');
         if (publishBtnText) publishBtnText.textContent = '🚀 Publish Everywhere';
@@ -463,7 +463,7 @@ function initModeSwitcher() {
 
     modeSchedule.addEventListener('click', () => {
         isScheduledMode = true;
-        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-purple-600 text-white shadow cursor-pointer';
+        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-sky-600 text-white shadow cursor-pointer';
         modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
         scheduleTimeContainer.classList.remove('hidden');
         if (publishBtnText) publishBtnText.textContent = '⏰ Schedule Across Accounts';
