@@ -340,6 +340,11 @@ async def data_deletion_page(request: Request):
     return _render_legal_page(request, "data_deletion", "User Data Deletion Instructions")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return FileResponse(BASE_DIR / "web" / "static" / "img" / "omnipost-logo.svg", media_type="image/svg+xml")
+
+
 @app.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     user = auth_manager.get_current_user(request)
