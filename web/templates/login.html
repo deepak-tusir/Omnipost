@@ -176,15 +176,17 @@
                     <span>&bull;</span>
                     <a href="/data-deletion" class="hover:text-light-on-surface underline">Data Deletion</a>
                 </div>
-                <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-                    <span class="text-light-outline">Developer Connections:</span>
-                    <a href="https://www.youtube.com/@Dot.deepak" target="_blank" rel="noopener noreferrer" class="text-red-700 hover:underline font-medium">YouTube</a>
-                    <span>&bull;</span>
-                    <a href="https://www.instagram.com/dot.deepax/" target="_blank" rel="noopener noreferrer" class="text-pink-700 hover:underline font-medium">Instagram</a>
-                    <span>&bull;</span>
-                    <a href="https://www.deepaktusir.in" target="_blank" rel="noopener noreferrer" class="text-light-primary hover:underline font-medium">Website</a>
-                    <span>&bull;</span>
-                    <a href="https://in.pinterest.com/deepaktusir1/" target="_blank" rel="noopener noreferrer" class="text-rose-700 hover:underline font-medium">Pinterest</a>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-light-outline font-medium">Developer Connections</span>
+                    <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+                        <a href="https://www.youtube.com/@Dot.deepak" target="_blank" rel="noopener noreferrer" class="text-red-700 hover:underline font-medium">YouTube</a>
+                        <span>&bull;</span>
+                        <a href="https://www.instagram.com/dot.deepax/" target="_blank" rel="noopener noreferrer" class="text-pink-700 hover:underline font-medium">Instagram</a>
+                        <span>&bull;</span>
+                        <a href="https://www.deepaktusir.in" target="_blank" rel="noopener noreferrer" class="text-light-primary hover:underline font-medium">Website</a>
+                        <span>&bull;</span>
+                        <a href="https://in.pinterest.com/deepaktusir1/" target="_blank" rel="noopener noreferrer" class="text-rose-700 hover:underline font-medium">Pinterest</a>
+                    </div>
                 </div>
             </footer>
         </main>
@@ -195,12 +197,15 @@
             const input = document.getElementById(inputId);
             const icon = document.getElementById(iconId);
             if (!input || !icon) return;
+            const btn = icon.closest('button');
             if (input.type === 'password') {
                 input.type = 'text';
                 icon.textContent = 'visibility_off';
+                if (btn) btn.setAttribute('aria-label', 'Hide password');
             } else {
                 input.type = 'password';
                 icon.textContent = 'visibility';
+                if (btn) btn.setAttribute('aria-label', 'Show password');
             }
         }
 

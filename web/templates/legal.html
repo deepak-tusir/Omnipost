@@ -48,19 +48,19 @@
     <link rel="stylesheet" href="/static/css/style.css?v=9.0">
 </head>
 <body class="bg-light-surface text-light-on-surface min-h-screen antialiased font-body selection:bg-light-primary selection:text-light-on-primary">
-    <header class="h-16 bg-light-surface-container-lowest border-b border-light-outline-variant sticky top-0 z-20">
-        <div class="max-w-4xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+    <header class="min-h-[64px] bg-light-surface-container-lowest border-b border-light-outline-variant sticky top-0 z-20">
+        <div class="max-w-4xl mx-auto min-h-[64px] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <a href="/" class="flex items-center gap-2.5 text-light-on-surface font-headline font-bold text-lg tracking-tight shrink-0">
                 <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-primary text-light-on-primary shadow-sm">
                     <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">video_library</span>
                 </span>
                 <span>OmniPost</span>
             </a>
-            <nav class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                <a href="/privacy" class="px-3 py-1.5 rounded-full transition {{ 'bg-light-surface-container-low text-light-primary font-semibold border border-light-outline-variant' if section == 'privacy' else 'text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low' }}">Privacy Policy</a>
-                <a href="/terms" class="px-3 py-1.5 rounded-full transition {{ 'bg-light-surface-container-low text-light-primary font-semibold border border-light-outline-variant' if section == 'terms' else 'text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low' }}">Terms of Service</a>
-                <a href="/data-deletion" class="px-3 py-1.5 rounded-full transition {{ 'bg-light-surface-container-low text-light-primary font-semibold border border-light-outline-variant' if section == 'data_deletion' else 'text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low' }}">Data Deletion</a>
-                <a href="/login" class="ml-1 px-3.5 py-1.5 rounded bg-light-primary hover:bg-light-primary-container text-light-on-primary font-medium transition shadow-sm">Sign In</a>
+            <nav class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm">
+                <a href="/privacy" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full transition {{ 'bg-light-surface-container-low text-light-primary font-semibold border border-light-outline-variant' if section == 'privacy' else 'text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low' }}">Privacy Policy</a>
+                <a href="/terms" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full transition {{ 'bg-light-surface-container-low text-light-primary font-semibold border border-light-outline-variant' if section == 'terms' else 'text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low' }}">Terms of Service</a>
+                <a href="/data-deletion" class="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full transition {{ 'bg-light-surface-container-low text-light-primary font-semibold border border-light-outline-variant' if section == 'data_deletion' else 'text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low' }}">Data Deletion</a>
+                <a href="/login" class="px-3 py-1 sm:py-1.5 rounded bg-light-primary hover:bg-light-primary-container text-light-on-primary font-medium transition shadow-sm whitespace-nowrap">Sign In</a>
             </nav>
         </div>
     </header>

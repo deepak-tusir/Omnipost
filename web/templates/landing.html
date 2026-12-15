@@ -89,13 +89,13 @@
     <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
 
         <!-- Top Site Navigation -->
-        <header class="h-16 bg-light-surface-container-lowest border-b border-light-outline-variant sticky top-0 z-20">
-            <div class="max-w-[1160px] mx-auto h-full px-page-margin flex items-center justify-between gap-gutter-lg">
-                <a href="/" class="flex items-center gap-gutter-sm shrink-0">
-                    <div class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
-                        <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">video_library</span>
+        <header class="min-h-[64px] bg-light-surface-container-lowest border-b border-light-outline-variant sticky top-0 z-20">
+            <div class="max-w-[1160px] mx-auto min-h-[64px] px-4 sm:px-page-margin py-2.5 flex items-center justify-between gap-2 sm:gap-gutter-lg">
+                <a href="/" class="flex items-center gap-2 sm:gap-gutter-sm shrink-0">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm shrink-0">
+                        <span class="material-symbols-outlined text-[18px] sm:text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">video_library</span>
                     </div>
-                    <span class="font-headline text-headline-md text-light-on-surface">OmniPost</span>
+                    <span class="font-headline text-base sm:text-headline-md text-light-on-surface font-bold">OmniPost</span>
                 </a>
 
                 <nav aria-label="Site navigation" class="hidden md:flex items-center gap-gutter-lg">
@@ -104,10 +104,10 @@
                     <a href="#features" class="font-body text-label-md text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-150">Features</a>
                 </nav>
 
-                <div class="flex items-center gap-gutter-md shrink-0">
-                    <a href="/login" class="px-4 py-2 rounded font-body text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-150">Log In</a>
-                    <a href="/signup" class="inline-flex items-center justify-center px-4 py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-150 shadow-sm">
-                        <span class="font-body text-label-lg">Get Started Free</span>
+                <div class="flex items-center gap-1.5 sm:gap-gutter-md shrink-0">
+                    <a href="/login" class="px-2.5 sm:px-4 py-1.5 sm:py-2 rounded font-body text-xs sm:text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-150 whitespace-nowrap">Log In</a>
+                    <a href="/signup" class="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 sm:py-2 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-150 shadow-sm whitespace-nowrap">
+                        <span class="font-body text-xs sm:text-label-lg font-semibold">Get Started<span class="hidden sm:inline"> Free</span></span>
                     </a>
                 </div>
             </div>
@@ -163,26 +163,26 @@
                             </div>
 
                             <div class="flex flex-col gap-gutter-sm">
-                                <div class="flex items-center justify-between px-3.5 py-2.5 rounded bg-light-surface border border-light-outline-variant">
-                                    <span class="flex items-center gap-gutter-sm">
-                                        <span class="w-2.5 h-2.5 rounded-full bg-light-tertiary-container"></span>
+                                <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded bg-light-surface border border-light-outline-variant">
+                                    <span class="flex items-center gap-gutter-sm min-w-0">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-light-tertiary-container shrink-0"></span>
                                         <span class="font-body text-label-md text-light-on-surface">YouTube Shorts — Multi-Channel Sync</span>
                                     </span>
-                                    <span class="font-body text-label-sm text-success">Published</span>
+                                    <span class="font-body text-label-sm text-success shrink-0">Published</span>
                                 </div>
-                                <div class="flex items-center justify-between px-3.5 py-2.5 rounded bg-light-surface border border-light-outline-variant">
-                                    <span class="flex items-center gap-gutter-sm">
-                                        <span class="w-2.5 h-2.5 rounded-full bg-light-primary"></span>
+                                <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded bg-light-surface border border-light-outline-variant">
+                                    <span class="flex items-center gap-gutter-sm min-w-0">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-light-primary shrink-0"></span>
                                         <span class="font-body text-label-md text-light-on-surface">Facebook Reels — Connected Pages</span>
                                     </span>
-                                    <span class="font-body text-label-sm text-success">Published</span>
+                                    <span class="font-body text-label-sm text-success shrink-0">Published</span>
                                 </div>
-                                <div class="flex items-center justify-between px-3.5 py-2.5 rounded bg-light-surface border border-light-outline-variant">
-                                    <span class="flex items-center gap-gutter-sm">
-                                        <span class="w-2.5 h-2.5 rounded-full bg-success"></span>
+                                <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded bg-light-surface border border-light-outline-variant">
+                                    <span class="flex items-center gap-gutter-sm min-w-0">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
                                         <span class="font-body text-label-md text-light-on-surface">Instagram Reels — Creator Profile</span>
                                     </span>
-                                    <span class="font-body text-label-sm text-success">Published</span>
+                                    <span class="font-body text-label-sm text-success shrink-0">Published</span>
                                 </div>
                             </div>
                         </div>

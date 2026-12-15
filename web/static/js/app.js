@@ -551,7 +551,7 @@ function renderAccountsChecklist() {
         html += `
             <div>
                 <div class="text-[11px] font-semibold uppercase tracking-wider text-red-600 mb-2 flex items-center">
-                    <i data-lucide="youtube" class="w-3.5 h-3.5 mr-1.5"></i> YouTube Channels (${ytList.length})
+                    <svg class="w-3.5 h-3.5 mr-1.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg> YouTube Channels (${ytList.length})
                 </div>
                 <div class="space-y-1.5">
                     ${ytList.map(a => `
@@ -572,7 +572,7 @@ function renderAccountsChecklist() {
         html += `
             <div>
                 <div class="text-[11px] font-semibold uppercase tracking-wider text-light-primary mb-2 flex items-center">
-                    <i data-lucide="facebook" class="w-3.5 h-3.5 mr-1.5"></i> Facebook Pages (${fbList.length})
+                    <svg class="w-3.5 h-3.5 mr-1.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z"/></svg> Facebook Pages (${fbList.length})
                 </div>
                 <div class="space-y-1.5">
                     ${fbList.map(a => `
@@ -593,7 +593,7 @@ function renderAccountsChecklist() {
         html += `
             <div>
                 <div class="text-[11px] font-semibold uppercase tracking-wider text-pink-600 mb-2 flex items-center">
-                    <i data-lucide="instagram" class="w-3.5 h-3.5 mr-1.5"></i> Instagram Accounts (${igList.length})
+                    <svg class="w-3.5 h-3.5 mr-1.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg> Instagram Accounts (${igList.length})
                 </div>
                 <div class="space-y-1.5">
                     ${igList.map(a => `
@@ -1179,7 +1179,7 @@ async function loadDashboardStats() {
                                 <div class="w-10 h-9 rounded bg-light-surface-container border border-light-outline-variant flex items-center justify-center shrink-0 relative text-light-primary">
                                     <i data-lucide="play" class="w-3.5 h-3.5"></i>
                                     <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white border border-light-outline-variant flex items-center justify-center">
-                                        <i data-lucide="${platIcon}" class="w-2.5 h-2.5 ${platColor}"></i>
+                                        ${renderPlatformBadgeIcon(firstPlat, "w-2.5 h-2.5 " + platColor)}
                                     </span>
                                 </div>
                                 <div class="min-w-0">
@@ -2056,7 +2056,7 @@ function switchAiDescTab(tabName) {
         const btn = document.getElementById(`aiDescTabBtn-${t}`);
         if (btn) {
             btn.className = (t === tabName)
-                ? 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-amber-400 text-light-primary cursor-pointer'
+                ? 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-light-primary text-light-primary cursor-pointer'
                 : 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-light-on-surface-variant hover:text-light-on-surface cursor-pointer';
         }
     });
@@ -2362,7 +2362,7 @@ function renderBulkAccounts() {
         html += `
             <label class="flex items-center space-x-1.5 bg-light-surface border border-light-outline-variant rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-red-500/40">
                 <input type="checkbox" class="bulk-acc-checkbox rounded bg-light-surface-variant border-light-outline-variant text-red-500 focus:ring-0" data-platform="youtube" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
-                <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-600"></i>
+                <svg class="w-3.5 h-3.5 text-red-600 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                 <span class="text-xs text-light-on-surface">${escapeHtml(acc.name)}</span>
             </label>
         `;
@@ -2372,7 +2372,7 @@ function renderBulkAccounts() {
         html += `
             <label class="flex items-center space-x-1.5 bg-light-surface border border-light-outline-variant rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-blue-500/40">
                 <input type="checkbox" class="bulk-acc-checkbox rounded bg-light-surface-variant border-light-outline-variant text-blue-500 focus:ring-0" data-platform="facebook" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
-                <i data-lucide="facebook" class="w-3.5 h-3.5 text-light-primary"></i>
+                <svg class="w-3.5 h-3.5 text-light-primary shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z"/></svg>
                 <span class="text-xs text-light-on-surface">${escapeHtml(acc.name)}</span>
             </label>
         `;
@@ -2382,7 +2382,7 @@ function renderBulkAccounts() {
         html += `
             <label class="flex items-center space-x-1.5 bg-light-surface border border-light-outline-variant rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-pink-500/40">
                 <input type="checkbox" class="bulk-acc-checkbox rounded bg-light-surface-variant border-light-outline-variant text-pink-500 focus:ring-0" data-platform="instagram" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
-                <i data-lucide="instagram" class="w-3.5 h-3.5 text-pink-600"></i>
+                <svg class="w-3.5 h-3.5 text-pink-600 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
                 <span class="text-xs text-light-on-surface">${escapeHtml(acc.name)}</span>
             </label>
         `;
@@ -3062,7 +3062,7 @@ async function loadMediaAssets() {
             const sizeMb = (a.file_size / (1024 * 1024)).toFixed(1);
             const isVideo = a.file_type === 'video';
             const durationBadge = isVideo && a.duration > 0
-                ? `<span class="absolute top-2 right-2 text-[10px] font-mono bg-slate-900 text-light-on-surface px-1.5 py-0.5 rounded backdrop-blur-xs">${Math.floor(a.duration)}s</span>`
+                ? `<span class="absolute top-2 right-2 text-[10px] font-mono bg-slate-900/85 text-white px-1.5 py-0.5 rounded backdrop-blur-xs">${Math.floor(a.duration)}s</span>`
                 : '';
 
             html += `
@@ -3071,7 +3071,7 @@ async function loadMediaAssets() {
                         ${isVideo 
                             ? `<video src="${escapeHtml(resolveMediaHref(a.relative_url))}" class="w-full h-full object-cover" muted onmouseover="this.play()" onmouseout="this.pause()"></video>
                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition">
-                                   <div class="w-10 h-10 rounded-full bg-slate-900/75 flex items-center justify-center text-light-primary">
+                                   <div class="w-10 h-10 rounded-full bg-slate-900/75 flex items-center justify-center text-white">
                                        <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
                                    </div>
                                </div>`
@@ -3500,3 +3500,11 @@ document.addEventListener('click', (e) => {
     const userWrap = document.getElementById('userMenuWrapper');
     if (userWrap && !userWrap.contains(e.target)) closeUserMenu();
 });
+
+
+function renderPlatformBadgeIcon(plat, cls = 'w-3.5 h-3.5') {
+    const p = String(plat || '').toLowerCase();
+    if (p === 'facebook') return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z"/></svg>`;
+    if (p === 'instagram') return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>`;
+    return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>`;
+}
