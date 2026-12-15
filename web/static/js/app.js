@@ -143,16 +143,31 @@ function switchView(viewName, updateHash = true) {
     const targetEl = document.getElementById(`view${capitalize(viewName)}`);
     if (targetEl) targetEl.classList.remove('hidden');
 
-    // 3. Update glowing active sidebar pill
+    // 3. Update active top-nav pill, tools dropdown item, and mobile drawer item
     document.querySelectorAll('.nav-item').forEach(item => {
-        item.classList.remove('nav-active-pill', 'font-semibold', 'text-white');
-        item.classList.add('text-gray-300', 'hover:text-white', 'hover:bg-white/[0.05]');
+        item.classList.remove('nav-active-pill', 'font-semibold');
+        item.classList.add('text-light-on-surface-variant', 'hover:bg-light-surface-container-low', 'hover:text-light-on-surface');
     });
     const activeNav = document.getElementById(`nav-${viewName}`);
     if (activeNav) {
-        activeNav.classList.remove('text-gray-300', 'hover:text-white', 'hover:bg-white/[0.05]');
+        activeNav.classList.remove('text-light-on-surface-variant', 'hover:bg-light-surface-container-low', 'hover:text-light-on-surface');
         activeNav.classList.add('nav-active-pill', 'font-semibold');
     }
+    document.querySelectorAll('.mobile-nav-item').forEach(item => {
+        if (item.dataset.view === viewName) {
+            item.classList.add('nav-active-pill', 'font-semibold');
+            item.classList.remove('text-light-on-surface-variant');
+        } else {
+            item.classList.remove('nav-active-pill', 'font-semibold');
+            item.classList.add('text-light-on-surface-variant');
+        }
+    });
+    const studioHeader = document.getElementById('studioPageHeader');
+    if (studioHeader) {
+        studioHeader.classList.toggle('hidden', viewName === 'dashboard');
+    }
+    if (typeof closeToolsMenu === 'function') closeToolsMenu();
+    if (typeof closeUserMenu === 'function') closeUserMenu();
 
     // 4. Update Header Title & Subtitle
     const viewMeta = {
@@ -164,7 +179,7 @@ function switchView(viewName, updateHash = true) {
         bulk: { title: 'Bulk Upload & Scheduling', sub: 'Multi-Video Staging, AI Title Assignment & Batch Scheduling' },
         analytics: { title: 'Multi-Channel Analytics', sub: 'Cross-Platform Views, Engagement & Performance Comparison' },
         media: { title: 'Media & Creative Library', sub: 'Asset Folders, 2GB Quota & 1-Click Post Creation' },
-        create: { title: 'Create & Publish Post', sub: 'Multi-Platform Video Studio' },
+        create: { title: 'Create & Post a Video', sub: 'Add your video, write a title, and pick the channels where you want to share it.' },
         calendar: { title: 'Visual Content Calendar', sub: 'Monthly Schedule & Publishing Grid' },
         queue: { title: 'Publishing Queue', sub: 'Auto-Post Slots & Pending Runs' },
         history: { title: 'Drafts & Post History', sub: 'Audit Log & Target Retry Hub' },
@@ -221,8 +236,8 @@ function switchMetaTab(tabName) {
         const content = document.getElementById(`metaTab-${t}`);
         if (btn) {
             btn.className = (t === tabName)
-                ? 'meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-amber-400 text-amber-300 transition flex items-center space-x-1.5 cursor-pointer'
-                : 'meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition flex items-center space-x-1.5 cursor-pointer';
+                ? 'meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-light-primary text-light-primary font-semibold transition flex items-center gap-1.5 cursor-pointer'
+                : 'meta-tab-btn py-2 px-3 text-xs font-medium border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface transition flex items-center gap-1.5 cursor-pointer';
         }
         if (content) {
             if (t === tabName) content.classList.remove('hidden');
@@ -384,14 +399,14 @@ function initDropZone() {
     ['dragenter', 'dragover'].forEach(name => {
         dropZone.addEventListener(name, (e) => {
             e.preventDefault();
-            dropZone.classList.add('border-amber-400', 'bg-amber-950/20');
+            dropZone.classList.add('border-light-primary', 'bg-light-surface-container-low');
         });
     });
 
     ['dragleave', 'drop'].forEach(name => {
         dropZone.addEventListener(name, (e) => {
             e.preventDefault();
-            dropZone.classList.remove('border-amber-400', 'bg-amber-950/20');
+            dropZone.classList.remove('border-light-primary', 'bg-light-surface-container-low');
         });
     });
 
@@ -451,16 +466,16 @@ function initModeSwitcher() {
 
     modePostNow.addEventListener('click', () => {
         isScheduledMode = false;
-        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 text-gray-950 font-bold shadow cursor-pointer';
-        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
+        modePostNow.className = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-surface-container-lowest text-light-primary shadow-sm font-body text-label-lg cursor-pointer transition';
+        modeSchedule.className = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded text-light-on-surface-variant hover:text-light-on-surface font-body text-label-lg cursor-pointer transition';
         scheduleTimeContainer.classList.add('hidden');
         if (publishBtnText) publishBtnText.textContent = '🚀 Publish Everywhere';
     });
 
     modeSchedule.addEventListener('click', () => {
         isScheduledMode = true;
-        modeSchedule.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 text-gray-950 font-bold shadow cursor-pointer';
-        modePostNow.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 text-gray-400 hover:text-white cursor-pointer';
+        modeSchedule.className = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-surface-container-lowest text-light-primary shadow-sm font-body text-label-lg cursor-pointer transition';
+        modePostNow.className = 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded text-light-on-surface-variant hover:text-light-on-surface font-body text-label-lg cursor-pointer transition';
         scheduleTimeContainer.classList.remove('hidden');
         if (publishBtnText) publishBtnText.textContent = '⏰ Schedule Across Accounts';
     });
@@ -503,7 +518,7 @@ async function loadAccounts() {
         if (connEl) connEl.textContent = totalConnected;
         if (hintEl) {
             hintEl.textContent = totalConnected > 0 ? 'Ready' : 'Connect';
-            hintEl.className = totalConnected > 0 ? 'text-[11px] text-emerald-400 font-medium' : 'text-[11px] text-amber-300 font-medium';
+            hintEl.className = totalConnected > 0 ? 'text-[11px] text-success font-medium' : 'text-[11px] text-light-primary font-medium';
         }
     } catch (e) {
         console.error('Failed to load accounts:', e);
@@ -523,8 +538,8 @@ function renderAccountsChecklist() {
     if (ytList.length === 0 && igList.length === 0 && fbList.length === 0) {
         container.innerHTML = `
             <div class="text-center py-6 space-y-2">
-                <p class="text-xs text-gray-400">No social accounts connected yet.</p>
-                <button type="button" onclick="switchView('accounts')" class="text-xs text-amber-400 underline font-mono">Connect Facebook or YouTube now →</button>
+                <p class="text-xs text-light-on-surface-variant">No social accounts connected yet.</p>
+                <button type="button" onclick="switchView('accounts')" class="text-xs text-light-primary underline font-mono">Connect Facebook or YouTube now →</button>
             </div>
         `;
         return;
@@ -535,17 +550,17 @@ function renderAccountsChecklist() {
     if (ytList.length > 0) {
         html += `
             <div>
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-red-400 mb-2 flex items-center">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-red-600 mb-2 flex items-center">
                     <i data-lucide="youtube" class="w-3.5 h-3.5 mr-1.5"></i> YouTube Channels (${ytList.length})
                 </div>
                 <div class="space-y-1.5">
                     ${ytList.map(a => `
-                        <label class="flex items-center justify-between p-2.5 rounded-xl border border-gray-800 hover:border-gray-700 bg-gray-900/60 cursor-pointer transition">
+                        <label class="flex items-center justify-between p-2.5 rounded-xl border border-light-outline-variant hover:border-light-outline-variant bg-light-surface cursor-pointer transition">
                             <div class="flex items-center space-x-2 text-xs">
                                 <span class="w-2 h-2 rounded-full bg-red-500"></span>
-                                <span class="font-medium text-white">${escapeHtml(a.name)}</span>
+                                <span class="font-medium text-light-on-surface">${escapeHtml(a.name)}</span>
                             </div>
-                            <input type="checkbox" name="target_account" data-platform="youtube" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-amber-400 focus:ring-amber-400 bg-gray-800">
+                            <input type="checkbox" name="target_account" data-platform="youtube" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-amber-400 bg-light-surface-variant">
                         </label>
                     `).join('')}
                 </div>
@@ -556,17 +571,17 @@ function renderAccountsChecklist() {
     if (fbList.length > 0) {
         html += `
             <div>
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-400 mb-2 flex items-center">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-light-primary mb-2 flex items-center">
                     <i data-lucide="facebook" class="w-3.5 h-3.5 mr-1.5"></i> Facebook Pages (${fbList.length})
                 </div>
                 <div class="space-y-1.5">
                     ${fbList.map(a => `
-                        <label class="flex items-center justify-between p-2.5 rounded-xl border border-gray-800 hover:border-gray-700 bg-gray-900/60 cursor-pointer transition">
+                        <label class="flex items-center justify-between p-2.5 rounded-xl border border-light-outline-variant hover:border-light-outline-variant bg-light-surface cursor-pointer transition">
                             <div class="flex items-center space-x-2 text-xs">
                                 <span class="w-2 h-2 rounded-full bg-blue-500"></span>
-                                <span class="font-medium text-white">${escapeHtml(a.name)}</span>
+                                <span class="font-medium text-light-on-surface">${escapeHtml(a.name)}</span>
                             </div>
-                            <input type="checkbox" name="target_account" data-platform="facebook" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-amber-400 focus:ring-amber-400 bg-gray-800">
+                            <input type="checkbox" name="target_account" data-platform="facebook" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-amber-400 bg-light-surface-variant">
                         </label>
                     `).join('')}
                 </div>
@@ -577,17 +592,17 @@ function renderAccountsChecklist() {
     if (igList.length > 0) {
         html += `
             <div>
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-pink-400 mb-2 flex items-center">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-pink-600 mb-2 flex items-center">
                     <i data-lucide="instagram" class="w-3.5 h-3.5 mr-1.5"></i> Instagram Accounts (${igList.length})
                 </div>
                 <div class="space-y-1.5">
                     ${igList.map(a => `
-                        <label class="flex items-center justify-between p-2.5 rounded-xl border border-gray-800 hover:border-gray-700 bg-gray-900/60 cursor-pointer transition">
+                        <label class="flex items-center justify-between p-2.5 rounded-xl border border-light-outline-variant hover:border-light-outline-variant bg-light-surface cursor-pointer transition">
                             <div class="flex items-center space-x-2 text-xs">
                                 <span class="w-2 h-2 rounded-full bg-pink-500"></span>
-                                <span class="font-medium text-white">${escapeHtml(a.name)}</span>
+                                <span class="font-medium text-light-on-surface">${escapeHtml(a.name)}</span>
                             </div>
-                            <input type="checkbox" name="target_account" data-platform="instagram" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-gray-700 text-amber-400 focus:ring-amber-400 bg-gray-800">
+                            <input type="checkbox" name="target_account" data-platform="instagram" data-id="${a.id}" data-name="${escapeHtml(a.name)}" checked class="account-checkbox w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-amber-400 bg-light-surface-variant">
                         </label>
                     `).join('')}
                 </div>
@@ -606,18 +621,18 @@ function renderAccountsViewLists() {
 
     const renderList = (items, platform, color) => {
         if (!items || items.length === 0) {
-            return `<div class="p-3 bg-gray-900/40 rounded-xl border border-gray-800 text-gray-500 text-xs font-mono">No ${platform} accounts connected.</div>`;
+            return `<div class="p-3 bg-light-surface rounded-xl border border-light-outline-variant text-light-outline text-xs font-mono">No ${platform} accounts connected.</div>`;
         }
         return items.map(a => `
-            <div class="flex items-center justify-between p-3 rounded-xl bg-gray-900/70 border border-gray-800">
+            <div class="flex items-center justify-between p-3 rounded-xl bg-light-surface border border-light-outline-variant">
                 <div class="flex items-center space-x-3">
                     <span class="w-2.5 h-2.5 rounded-full ${color}"></span>
                     <div>
-                        <div class="font-medium text-white text-xs">${escapeHtml(a.name)}</div>
-                        <div class="text-[10px] text-gray-500 font-mono">ID: ${a.id}</div>
+                        <div class="font-medium text-light-on-surface text-xs">${escapeHtml(a.name)}</div>
+                        <div class="text-[10px] text-light-outline font-mono">ID: ${a.id}</div>
                     </div>
                 </div>
-                <button type="button" onclick="deleteAccount('${platform}', '${a.id}')" class="text-xs text-red-400 hover:text-red-300 font-mono p-1 rounded hover:bg-red-950/30 transition cursor-pointer">
+                <button type="button" onclick="deleteAccount('${platform}', '${a.id}')" class="text-xs text-red-600 hover:text-red-700 font-mono p-1 rounded hover:bg-red-950/30 transition cursor-pointer">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
             </div>
@@ -690,45 +705,45 @@ function checkOAuthRedirectParams() {
     if (!toast) return true;
 
     if (successType) {
-        toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
+        toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-emerald-500/10 border border-emerald-500/30 text-success';
         if (successType === 'youtube') {
             const ch = urlParams.get('channel') || 'Channel';
             toast.innerHTML = `
                 <div class="flex items-center space-x-2">
-                    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                    <i data-lucide="check-circle" class="w-4 h-4 text-success"></i>
                     <span><strong>Success!</strong> YouTube Channel '<strong>${escapeHtml(ch)}</strong>' connected successfully.</span>
                 </div>
-                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             `;
         } else if (successType === 'meta' || successType === 'facebook') {
             const pCount = urlParams.get('pages') || '0';
             toast.innerHTML = `
                 <div class="flex items-center space-x-2">
-                    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                    <i data-lucide="check-circle" class="w-4 h-4 text-success"></i>
                     <span><strong>Success!</strong> Connected <strong>${escapeHtml(pCount)}</strong> Facebook Page(s) successfully.</span>
                 </div>
-                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             `;
         } else if (successType === 'instagram') {
             const igCount = urlParams.get('igs') || '0';
             toast.innerHTML = `
                 <div class="flex items-center space-x-2">
-                    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+                    <i data-lucide="check-circle" class="w-4 h-4 text-success"></i>
                     <span><strong>Success!</strong> Connected <strong>${escapeHtml(igCount)}</strong> Instagram profile(s) successfully.</span>
                 </div>
-                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             `;
         }
         toast.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
     } else if (oauthError) {
-        toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-red-500/10 border border-red-500/30 text-red-300';
+        toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-red-500/10 border border-red-500/30 text-red-700';
         toast.innerHTML = `
             <div class="flex items-center space-x-2">
-                <i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i>
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-red-600"></i>
                 <span><strong>Connection Error:</strong> ${escapeHtml(oauthError)}</span>
             </div>
-            <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-gray-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
         `;
         toast.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
@@ -917,7 +932,7 @@ function startJobTracker(jobId) {
     const resultsLinks = document.getElementById('resultsLinks');
 
     if (jobTrackerCard) jobTrackerCard.classList.remove('hidden');
-    if (logTerminal) logTerminal.innerHTML = '<div class="text-amber-400">Initializing multi-account upload stream...</div>';
+    if (logTerminal) logTerminal.innerHTML = '<div class="text-light-primary">Initializing multi-account upload stream...</div>';
     if (resultsBox) resultsBox.classList.add('hidden');
     if (resultsLinks) resultsLinks.innerHTML = '';
 
@@ -935,19 +950,19 @@ function startJobTracker(jobId) {
             if (job.status === 'QUEUED') {
                 if (progressMessage) progressMessage.textContent = 'Job queued in background...';
                 if (jobStatusBadge) {
-                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30';
+                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-500/20 text-light-primary border border-blue-500/30';
                     jobStatusBadge.textContent = 'Queued';
                 }
             } else if (job.status === 'RUNNING') {
                 if (progressMessage) progressMessage.textContent = 'Uploading to destinations...';
                 if (jobStatusBadge) {
-                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-light-primary border border-light-outline-variant';
                     jobStatusBadge.textContent = 'Uploading';
                 }
             } else if (job.status === 'SUCCESS') {
                 if (progressMessage) progressMessage.textContent = '✓ All uploads completed successfully!';
                 if (jobStatusBadge) {
-                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-success border border-emerald-500/30';
                     jobStatusBadge.textContent = 'Success';
                 }
                 clearInterval(pollInterval);
@@ -955,7 +970,7 @@ function startJobTracker(jobId) {
             } else if (job.status === 'PARTIAL' || job.status === 'PARTIAL_SUCCESS') {
                 if (progressMessage) progressMessage.textContent = 'Finished with some platform warnings/errors.';
                 if (jobStatusBadge) {
-                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-light-primary border border-light-outline-variant';
                     jobStatusBadge.textContent = 'Partial Success';
                 }
                 clearInterval(pollInterval);
@@ -963,7 +978,7 @@ function startJobTracker(jobId) {
             } else if (job.status === 'FAILED') {
                 if (progressMessage) progressMessage.textContent = '❌ Upload failed across all targets.';
                 if (jobStatusBadge) {
-                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/30';
+                    jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-600 border border-red-500/30';
                     jobStatusBadge.textContent = 'Failed';
                 }
                 clearInterval(pollInterval);
@@ -973,11 +988,11 @@ function startJobTracker(jobId) {
             // Stream logs
             if (logTerminal && job.logs) {
                 logTerminal.innerHTML = job.logs.map(l => {
-                    let color = 'text-gray-300';
-                    if (l.includes('✅')) color = 'text-emerald-400 font-medium';
-                    else if (l.includes('❌')) color = 'text-red-400 font-medium';
+                    let color = 'text-light-on-surface-variant';
+                    if (l.includes('✅')) color = 'text-success font-medium';
+                    else if (l.includes('❌')) color = 'text-red-600 font-medium';
                     else if (l.includes('⚠️')) color = 'text-yellow-400 font-medium';
-                    else if (l.includes('▶')) color = 'text-amber-300';
+                    else if (l.includes('▶')) color = 'text-light-primary';
                     return `<div class="${color}">${escapeHtml(l)}</div>`;
                 }).join('');
                 logTerminal.scrollTop = logTerminal.scrollHeight;
@@ -1016,13 +1031,13 @@ function finishJob(job) {
             resultsLinks.innerHTML = Object.entries(job.results).map(([target, rawVal]) => {
                 const { label, url } = extractResultDisplay(target, rawVal);
                 return `
-                <div class="flex items-center justify-between p-2 rounded-lg bg-black/60 border border-gray-800">
-                    <span class="text-white font-medium">${escapeHtml(label)}</span>
+                <div class="flex items-center justify-between p-2 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant">
+                    <span class="text-light-on-surface font-medium">${escapeHtml(label)}</span>
                     ${url ? `
-                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:text-amber-300 underline flex items-center space-x-1">
+                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-light-primary hover:underline underline flex items-center space-x-1">
                         <span>Open Video</span>
                         <i data-lucide="external-link" class="w-3 h-3"></i>
-                    </a>` : `<span class="text-emerald-400 text-xs">Published</span>`}
+                    </a>` : `<span class="text-success text-xs">Published</span>`}
                 </div>
             `;
             }).join('');
@@ -1124,73 +1139,58 @@ async function loadDashboardStats() {
         const ytStatEl = document.getElementById('overviewYtStat');
         const fbStatEl = document.getElementById('overviewFbStat');
         const igStatEl = document.getElementById('overviewIgStat');
-        const fmtPlat = (c) => platTotal > 0 ? `${c} (${Math.round((c / platTotal) * 100)}%)` : `${c} (0%)`;
+        const ytBarEl = document.getElementById('overviewYtBar');
+        const fbBarEl = document.getElementById('overviewFbBar');
+        const igBarEl = document.getElementById('overviewIgBar');
+
+        const pctOf = (c) => platTotal > 0 ? Math.round((c / platTotal) * 100) : 0;
+        const fmtPlat = (c) => `${c} ${c === 1 ? 'post' : 'posts'} (${pctOf(c)}%)`;
         if (ytStatEl) ytStatEl.textContent = fmtPlat(ytCnt);
         if (fbStatEl) fbStatEl.textContent = fmtPlat(fbCnt);
         if (igStatEl) igStatEl.textContent = fmtPlat(igCnt);
+        if (ytBarEl) ytBarEl.style.width = `${pctOf(ytCnt)}%`;
+        if (fbBarEl) fbBarEl.style.width = `${pctOf(fbCnt)}%`;
+        if (igBarEl) igBarEl.style.width = `${pctOf(igCnt)}%`;
 
-        const donut = document.getElementById('overviewDonutRing');
-        if (donut) {
-            if (platTotal === 0) {
-                donut.style.background = 'conic-gradient(rgba(139,92,246,0.28) 0deg 360deg)';
-            } else {
-                const ytDeg = Math.round((ytCnt / platTotal) * 360);
-                const fbDeg = ytDeg + Math.round((fbCnt / platTotal) * 360);
-                donut.style.background = `conic-gradient(#f59e0b 0deg ${ytDeg}deg, #3b82f6 ${ytDeg}deg ${fbDeg}deg, #2dd4bf ${fbDeg}deg 360deg)`;
-            }
-        }
-
-        // Weekly Activity Bars (Mon - Sun)
-        const barsCont = document.getElementById('overviewWeeklyBars');
-        if (barsCont) {
-            const week = stats.weekly_counts || [
-                { day: 'Mon', count: 0 }, { day: 'Tue', count: 0 }, { day: 'Wed', count: 0 },
-                { day: 'Thu', count: 0 }, { day: 'Fri', count: 0 }, { day: 'Sat', count: 0 }, { day: 'Sun', count: 0 }
-            ];
-            const maxW = Math.max(1, ...week.map(w => Number(w.count || 0)));
-            barsCont.innerHTML = week.map(w => {
-                const val = Number(w.count || 0);
-                const pct = val > 0 ? Math.max(18, Math.round((val / maxW) * 100)) : 12;
-                return `
-                    <div class="flex-1 flex flex-col items-center justify-end h-full space-y-1.5" title="${w.day}: ${val} post(s)">
-                        <div class="w-full max-w-[18px] flex-1 flex items-end justify-center">
-                            <div class="w-full rounded-t-md bg-gradient-to-t from-amber-600 via-amber-400 to-yellow-300 transition-all duration-300 ${val === 0 ? 'opacity-25' : ''}" style="height: ${pct}%"></div>
-                        </div>
-                        <span class="text-[10px] text-gray-400 font-mono">${w.day}</span>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // Upcoming posts in dashboard (Mockup thumbnail style)
+        // Upcoming schedule list in Stitch light card style
         const dashUpcoming = document.getElementById('dashUpcomingList');
         if (dashUpcoming) {
             if (!stats.upcoming || stats.upcoming.length === 0) {
-                dashUpcoming.innerHTML = `<div class="text-xs text-gray-500 py-8 text-center">No scheduled posts in queue.</div>`;
+                dashUpcoming.innerHTML = `
+                    <div class="flex-1 flex flex-col items-center justify-center text-center py-6 px-4 rounded-md bg-light-surface border border-light-outline-variant gap-2">
+                        <span class="w-11 h-11 rounded-full bg-light-surface-container-low text-light-primary flex items-center justify-center">
+                            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">event_available</span>
+                        </span>
+                        <div class="flex flex-col gap-1 max-w-xs">
+                            <span class="font-headline text-headline-sm text-light-on-surface">No videos scheduled yet</span>
+                            <span class="font-body text-body-sm text-light-on-surface-variant">Pick a date and time to auto-post your next Short or Reel.</span>
+                        </div>
+                    </div>
+                `;
             } else {
                 dashUpcoming.innerHTML = stats.upcoming.slice(0, 3).map(u => {
                     const firstPlat = String((u.targets && u.targets[0] && u.targets[0].platform) || 'youtube').toLowerCase();
                     const platIcon = firstPlat === 'facebook' ? 'facebook' : (firstPlat === 'instagram' ? 'instagram' : 'youtube');
-                    const platColor = firstPlat === 'facebook' ? 'text-blue-400' : (firstPlat === 'instagram' ? 'text-pink-400' : 'text-red-400');
+                    const platColor = firstPlat === 'facebook' ? 'text-blue-600' : (firstPlat === 'instagram' ? 'text-pink-600' : 'text-red-600');
                     const dateFormatted = new Date(u.scheduled_time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
                     return `
-                        <button type="button" onclick="switchView('queue')" class="w-full text-left p-2.5 rounded-xl bg-gray-900/70 hover:bg-gray-900 border border-white/[0.06] flex items-center justify-between gap-3 transition cursor-pointer">
+                        <button type="button" onclick="switchView('queue')" class="w-full text-left p-3 rounded-md bg-light-surface hover:bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-3 transition cursor-pointer">
                             <div class="flex items-center space-x-3 min-w-0">
-                                <div class="w-11 h-9 rounded-lg bg-gradient-to-br from-amber-500/25 to-orange-600/25 border border-white/10 flex items-center justify-center shrink-0 relative">
-                                    <i data-lucide="play" class="w-3.5 h-3.5 text-white"></i>
-                                    <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-cardbg border border-white/15 flex items-center justify-center">
+                                <div class="w-10 h-9 rounded bg-light-surface-container border border-light-outline-variant flex items-center justify-center shrink-0 relative text-light-primary">
+                                    <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                                    <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white border border-light-outline-variant flex items-center justify-center">
                                         <i data-lucide="${platIcon}" class="w-2.5 h-2.5 ${platColor}"></i>
                                     </span>
                                 </div>
                                 <div class="min-w-0">
-                                    <div class="text-xs font-semibold text-white truncate">${escapeHtml(u.title)}</div>
-                                    <div class="text-[10px] text-gray-400 flex items-center space-x-1 mt-0.5">
+                                    <div class="text-xs font-semibold text-light-on-surface truncate">${escapeHtml(u.title)}</div>
+                                    <div class="text-[11px] text-light-on-surface-variant flex items-center space-x-1 mt-0.5">
                                         <i data-lucide="calendar" class="w-2.5 h-2.5"></i>
                                         <span>${dateFormatted}</span>
                                     </div>
                                 </div>
                             </div>
-                            <span class="text-[10px] font-medium px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/30 shrink-0">Scheduled</span>
+                            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-light-surface-container-low text-light-primary border border-light-outline-variant shrink-0">Scheduled</span>
                         </button>
                     `;
                 }).join('');
@@ -1236,7 +1236,7 @@ async function renderCalendar() {
 
     // Empty cells before start day
     for (let i = 0; i < firstDayIndex; i++) {
-        html += `<div class="bg-gray-900/20 border border-gray-800/40 rounded-xl p-2 min-h-[90px] opacity-30"></div>`;
+        html += `<div class="bg-light-surface border border-light-outline-variant rounded-xl p-2 min-h-[90px] opacity-30"></div>`;
     }
 
     // Days of current month
@@ -1248,17 +1248,17 @@ async function renderCalendar() {
         const dayEvents = events.filter(ev => ev.start && ev.start.startsWith(dateStr));
 
         html += `
-            <div onclick="calendarDayClicked('${dateStr}')" class="bg-gray-900/60 border ${isToday ? 'border-amber-500 ring-1 ring-amber-500' : 'border-gray-800'} hover:border-amber-500/60 rounded-xl p-2 min-h-[95px] flex flex-col justify-between transition cursor-pointer group">
+            <div onclick="calendarDayClicked('${dateStr}')" class="bg-light-surface border ${isToday ? 'border-light-primary ring-1 ring-amber-500' : 'border-light-outline-variant'} hover:border-light-primary/60 rounded-xl p-2 min-h-[95px] flex flex-col justify-between transition cursor-pointer group">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-mono font-semibold ${isToday ? 'text-amber-400 font-bold' : 'text-gray-400'}">${day}</span>
-                    <span class="text-[9px] text-gray-600 opacity-0 group-hover:opacity-100 transition font-mono">+ Add</span>
+                    <span class="text-xs font-mono font-semibold ${isToday ? 'text-light-primary font-bold' : 'text-light-on-surface-variant'}">${day}</span>
+                    <span class="text-[9px] text-light-outline opacity-0 group-hover:opacity-100 transition font-mono">+ Add</span>
                 </div>
                 <div class="space-y-1 mt-1 overflow-y-auto max-h-16">
                     ${dayEvents.map(ev => {
-                        let badgeColor = 'bg-blue-600/20 text-blue-300 border-blue-500/30';
-                        if (ev.status === 'PUBLISHED' || ev.status === 'SUCCESS') badgeColor = 'bg-emerald-600/20 text-emerald-300 border-emerald-500/30';
-                        else if (ev.status === 'FAILED') badgeColor = 'bg-red-600/20 text-red-300 border-red-500/30';
-                        else if (ev.status === 'DRAFT') badgeColor = 'bg-amber-600/20 text-amber-300 border-amber-500/30';
+                        let badgeColor = 'bg-blue-600/20 text-light-primary border-blue-500/30';
+                        if (ev.status === 'PUBLISHED' || ev.status === 'SUCCESS') badgeColor = 'bg-emerald-600/20 text-success border-emerald-500/30';
+                        else if (ev.status === 'FAILED') badgeColor = 'bg-red-600/20 text-red-700 border-red-500/30';
+                        else if (ev.status === 'DRAFT') badgeColor = 'bg-amber-600/20 text-light-primary border-light-outline-variant';
 
                         return `
                             <div onclick="event.stopPropagation(); openPostDetailModal('${ev.id}')" class="text-[10px] truncate p-1 rounded border ${badgeColor} font-sans hover:scale-105 transition">
@@ -1348,7 +1348,7 @@ async function loadQueueItems() {
         const posts = await res.json();
 
         if (!posts || posts.length === 0) {
-            container.innerHTML = `<div class="text-xs text-gray-500 font-mono py-8 text-center">No pending scheduled posts. Schedule one from Create Post!</div>`;
+            container.innerHTML = `<div class="text-xs text-light-outline font-mono py-8 text-center">No pending scheduled posts. Schedule one from Create Post!</div>`;
             return;
         }
 
@@ -1357,16 +1357,16 @@ async function loadQueueItems() {
             const dateFormatted = new Date(p.scheduled_time).toLocaleString();
 
             return `
-                <div class="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div class="p-4 rounded-xl bg-light-surface border border-light-outline-variant flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div class="space-y-1">
-                        <div class="text-sm font-semibold text-white">${escapeHtml(p.title)}</div>
-                        <div class="text-xs text-gray-400 font-mono">Scheduled: <span class="text-amber-300">${dateFormatted}</span> • Targets: ${escapeHtml(targetsStr)}</div>
+                        <div class="text-sm font-semibold text-light-on-surface">${escapeHtml(p.title)}</div>
+                        <div class="text-xs text-light-on-surface-variant font-mono">Scheduled: <span class="text-light-primary">${dateFormatted}</span> • Targets: ${escapeHtml(targetsStr)}</div>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button type="button" onclick="openRescheduleModal('${p.id}', '${p.scheduled_time}')" class="py-1.5 px-3 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-mono transition cursor-pointer">
+                        <button type="button" onclick="openRescheduleModal('${p.id}', '${p.scheduled_time}')" class="py-1.5 px-3 rounded-lg bg-light-surface-variant hover:bg-light-surface-container text-light-on-surface-variant text-xs font-mono transition cursor-pointer">
                             Reschedule
                         </button>
-                        <button type="button" onclick="deletePost('${p.id}')" class="py-1.5 px-3 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-400 text-xs font-mono transition cursor-pointer">
+                        <button type="button" onclick="deletePost('${p.id}')" class="py-1.5 px-3 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-600 text-xs font-mono transition cursor-pointer">
                             Cancel
                         </button>
                     </div>
@@ -1445,11 +1445,11 @@ async function loadHistoryPosts() {
 function filterHistory(filterStatus) {
     currentHistFilter = filterStatus;
     document.querySelectorAll('.hist-filter-btn').forEach(b => {
-        b.className = 'hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer';
+        b.className = 'hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-medium text-light-on-surface-variant hover:text-light-on-surface cursor-pointer';
     });
     const activeBtn = document.getElementById(`filterHist-${filterStatus}`);
     if (activeBtn) {
-        activeBtn.className = 'hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-500 text-gray-950 font-bold shadow cursor-pointer';
+        activeBtn.className = 'hist-filter-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-light-primary text-light-on-primary font-semibold shadow-sm cursor-pointer';
     }
     renderFilteredHistory();
 }
@@ -1480,16 +1480,16 @@ function renderFilteredHistory(search = '') {
     }
 
     if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-xs text-gray-500 font-mono py-8 text-center">No posts found matching filter.</div>`;
+        container.innerHTML = `<div class="text-xs text-light-outline font-mono py-8 text-center">No posts found matching filter.</div>`;
         return;
     }
 
     container.innerHTML = filtered.map(p => {
         const st = (p.status || '').toUpperCase();
-        let badgeColor = 'bg-blue-600/20 text-blue-400 border-blue-500/30';
-        if (st === 'PUBLISHED' || st === 'SUCCESS') badgeColor = 'bg-emerald-600/20 text-emerald-400 border-emerald-500/30';
-        else if (st === 'FAILED') badgeColor = 'bg-red-600/20 text-red-400 border-red-500/30';
-        else if (st === 'DRAFT' || st === 'PARTIAL' || st === 'PARTIAL_SUCCESS') badgeColor = 'bg-amber-600/20 text-amber-400 border-amber-500/30';
+        let badgeColor = 'bg-blue-600/20 text-light-primary border-blue-500/30';
+        if (st === 'PUBLISHED' || st === 'SUCCESS') badgeColor = 'bg-emerald-600/20 text-success border-emerald-500/30';
+        else if (st === 'FAILED') badgeColor = 'bg-red-600/20 text-red-600 border-red-500/30';
+        else if (st === 'DRAFT' || st === 'PARTIAL' || st === 'PARTIAL_SUCCESS') badgeColor = 'bg-amber-600/20 text-light-primary border-light-outline-variant';
 
         const targetsList = (p.targets || []).map(t => t.name || t.platform).join(', ');
         const dateFormatted = new Date(p.created_at || Date.now()).toLocaleDateString();
@@ -1499,38 +1499,38 @@ function renderFilteredHistory(search = '') {
         const isDraft = st === 'DRAFT';
 
         return `
-            <div class="p-4 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="p-4 rounded-xl bg-light-surface border border-light-outline-variant flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div class="flex items-start space-x-3 min-w-0 w-full">
-                    <div class="w-10 h-10 rounded-lg bg-black/80 border border-gray-800 flex items-center justify-center shrink-0 text-amber-400">
+                    <div class="w-10 h-10 rounded-lg bg-light-surface-container-low border border-light-outline-variant flex items-center justify-center shrink-0 text-light-primary">
                         <i data-lucide="video" class="w-5 h-5"></i>
                     </div>
                     <div class="space-y-1 min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-sm font-semibold text-white break-words">${escapeHtml(p.title || 'Untitled')}</span>
+                            <span class="text-sm font-semibold text-light-on-surface break-words">${escapeHtml(p.title || 'Untitled')}</span>
                             <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${badgeColor}">${escapeHtml(p.status || 'UNKNOWN')}</span>
                         </div>
-                        <p class="text-xs text-gray-400 line-clamp-1">${escapeHtml(p.caption || '')}</p>
-                        <div class="text-[10px] text-gray-500 font-mono break-words">${dateFormatted} • Destinations: ${escapeHtml(targetsList || 'None')}</div>
+                        <p class="text-xs text-light-on-surface-variant line-clamp-1">${escapeHtml(p.caption || '')}</p>
+                        <div class="text-[10px] text-light-outline font-mono break-words">${dateFormatted} • Destinations: ${escapeHtml(targetsList || 'None')}</div>
                     </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
                     ${isDraft ? `
-                        <button type="button" onclick="loadDraftIntoCreate('${p.id}')" class="py-1.5 px-3 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center space-x-1 cursor-pointer">
+                        <button type="button" onclick="loadDraftIntoCreate('${p.id}')" class="py-1.5 px-3 rounded-lg bg-light-surface-container-low hover:bg-light-surface-container border border-light-outline-variant text-light-primary text-xs font-semibold flex items-center space-x-1 cursor-pointer">
                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                             <span>Edit / Publish</span>
                         </button>
                     ` : ''}
                     ${canRetry ? `
-                        <button type="button" onclick="retryPostTargets('${p.id}')" class="py-1.5 px-3 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 text-xs font-semibold flex items-center space-x-1 cursor-pointer">
+                        <button type="button" onclick="retryPostTargets('${p.id}')" class="py-1.5 px-3 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-700 text-xs font-semibold flex items-center space-x-1 cursor-pointer">
                             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                             <span>Retry Failed</span>
                         </button>
                     ` : ''}
-                    <button type="button" onclick="openPostDetailModal('${p.id}')" class="py-1.5 px-3 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-mono cursor-pointer">
+                    <button type="button" onclick="openPostDetailModal('${p.id}')" class="py-1.5 px-3 rounded-lg bg-light-surface-variant hover:bg-light-surface-container text-light-on-surface-variant text-xs font-mono cursor-pointer">
                         Details & Logs
                     </button>
-                    <button type="button" onclick="deletePost('${p.id}')" class="py-1.5 px-2.5 rounded-lg text-red-400 hover:bg-red-950/30 font-mono text-xs cursor-pointer">
+                    <button type="button" onclick="deletePost('${p.id}')" class="py-1.5 px-2.5 rounded-lg text-red-600 hover:bg-red-950/30 font-mono text-xs cursor-pointer">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                     </button>
                 </div>
@@ -1626,34 +1626,34 @@ async function openPostDetailModal(postId) {
         if (contentEl) {
             contentEl.innerHTML = `
                 <div class="space-y-3 font-mono">
-                    <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 space-y-1">
-                        <div><strong class="text-amber-400">Status:</strong> ${p.status}</div>
-                        <div><strong class="text-amber-400">Created:</strong> ${p.created_at || 'N/A'}</div>
-                        <div><strong class="text-amber-400">Scheduled:</strong> ${p.scheduled_time || 'None'}</div>
-                        <div><strong class="text-amber-400">Published:</strong> ${p.published_time || 'None'}</div>
+                    <div class="p-3 rounded-xl bg-light-surface border border-light-outline-variant space-y-1">
+                        <div><strong class="text-light-primary">Status:</strong> ${p.status}</div>
+                        <div><strong class="text-light-primary">Created:</strong> ${p.created_at || 'N/A'}</div>
+                        <div><strong class="text-light-primary">Scheduled:</strong> ${p.scheduled_time || 'None'}</div>
+                        <div><strong class="text-light-primary">Published:</strong> ${p.published_time || 'None'}</div>
                     </div>
 
                     ${p.relative_video_url ? `
                         <div>
-                            <strong class="text-gray-300 block mb-1">Attached Media:</strong>
-                            <a href="${escapeHtml(resolveMediaHref(p.relative_video_url))}" target="_blank" class="text-amber-400 underline">${escapeHtml(p.relative_video_url)}</a>
+                            <strong class="text-light-on-surface-variant block mb-1">Attached Media:</strong>
+                            <a href="${escapeHtml(resolveMediaHref(p.relative_video_url))}" target="_blank" class="text-light-primary underline">${escapeHtml(p.relative_video_url)}</a>
                         </div>
                     ` : ''}
 
                     <div>
-                        <strong class="text-gray-300 block mb-1">Description / Caption:</strong>
-                        <div class="p-2.5 rounded-lg bg-black/60 border border-gray-800 text-gray-300 whitespace-pre-wrap">${escapeHtml(p.caption || 'No caption')}</div>
+                        <strong class="text-light-on-surface-variant block mb-1">Description / Caption:</strong>
+                        <div class="p-2.5 rounded-lg bg-light-surface border border-light-outline-variant text-light-on-surface-variant whitespace-pre-wrap">${escapeHtml(p.caption || 'No caption')}</div>
                     </div>
 
                     ${p.results && Object.keys(p.results).length > 0 ? `
                         <div>
-                            <strong class="text-emerald-400 block mb-1">Published URLs:</strong>
-                            <div class="p-2.5 rounded-lg bg-black/60 border border-emerald-500/30 space-y-1">
+                            <strong class="text-success block mb-1">Published URLs:</strong>
+                            <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 space-y-1">
                                 ${Object.entries(p.results).map(([target, rawVal]) => {
                                     const { label, url } = extractResultDisplay(target, rawVal);
                                     return url
-                                        ? `<div>${escapeHtml(label)}: <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-amber-400 underline">${escapeHtml(url)}</a></div>`
-                                        : `<div>${escapeHtml(label)}: <span class="text-emerald-400">Published</span></div>`;
+                                        ? `<div>${escapeHtml(label)}: <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-light-primary underline">${escapeHtml(url)}</a></div>`
+                                        : `<div>${escapeHtml(label)}: <span class="text-success">Published</span></div>`;
                                 }).join('')}
                             </div>
                         </div>
@@ -1661,8 +1661,8 @@ async function openPostDetailModal(postId) {
 
                     ${p.errors && Object.keys(p.errors).length > 0 ? `
                         <div>
-                            <strong class="text-red-400 block mb-1">Platform Errors:</strong>
-                            <div class="p-2.5 rounded-lg bg-black/60 border border-red-500/30 text-red-300 space-y-1">
+                            <strong class="text-red-600 block mb-1">Platform Errors:</strong>
+                            <div class="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 space-y-1">
                                 ${Object.entries(p.errors).map(([target, err]) => `
                                     <div><strong>${escapeHtml(target)}:</strong> ${escapeHtml(String(err))}</div>
                                 `).join('')}
@@ -1672,8 +1672,8 @@ async function openPostDetailModal(postId) {
 
                     ${p.logs && p.logs.length > 0 ? `
                         <div>
-                            <strong class="text-gray-400 block mb-1">Execution Logs:</strong>
-                            <div class="p-2.5 rounded-lg bg-black/90 border border-gray-800 max-h-48 overflow-y-auto space-y-1 text-[11px]">
+                            <strong class="text-light-on-surface-variant block mb-1">Execution Logs:</strong>
+                            <div class="p-2.5 rounded-lg bg-slate-900 text-slate-200 border border-light-outline-variant max-h-48 overflow-y-auto space-y-1 text-[11px]">
                                 ${p.logs.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
                             </div>
                         </div>
@@ -1704,26 +1704,26 @@ async function loadTemplates() {
         const templates = await res.json();
 
         if (!templates || templates.length === 0) {
-            container.innerHTML = `<div class="text-xs text-gray-500 font-mono py-8 text-center col-span-3">No templates created yet. Click "+ New Template" to create one!</div>`;
+            container.innerHTML = `<div class="text-xs text-light-outline font-mono py-8 text-center col-span-3">No templates created yet. Click "+ New Template" to create one!</div>`;
             return;
         }
 
         container.innerHTML = templates.map(t => `
-            <div class="p-4 rounded-xl bg-gray-900/60 border border-gray-800 space-y-3 flex flex-col justify-between">
+            <div class="p-4 rounded-xl bg-light-surface border border-light-outline-variant space-y-3 flex flex-col justify-between">
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold text-white">${escapeHtml(t.name)}</span>
-                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-600/20 text-amber-300 border border-amber-500/30">${t.platform}</span>
+                        <span class="text-xs font-semibold text-light-on-surface">${escapeHtml(t.name)}</span>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary border border-light-outline-variant">${t.platform}</span>
                     </div>
-                    ${t.title ? `<div class="text-xs text-gray-300 font-medium">${escapeHtml(t.title)}</div>` : ''}
-                    <p class="text-xs text-gray-400 line-clamp-3">${escapeHtml(t.caption || '')}</p>
-                    ${t.tags ? `<div class="text-[10px] text-amber-400 font-mono truncate">#${escapeHtml(t.tags)}</div>` : ''}
+                    ${t.title ? `<div class="text-xs text-light-on-surface-variant font-medium">${escapeHtml(t.title)}</div>` : ''}
+                    <p class="text-xs text-light-on-surface-variant line-clamp-3">${escapeHtml(t.caption || '')}</p>
+                    ${t.tags ? `<div class="text-[10px] text-light-primary font-mono truncate">#${escapeHtml(t.tags)}</div>` : ''}
                 </div>
-                <div class="flex items-center justify-between pt-2 border-t border-gray-800">
-                    <button type="button" onclick="applyTemplate('${escapeHtml(t.title || '')}', '${escapeHtml(t.caption || '')}', '${escapeHtml(t.tags || '')}')" class="text-xs text-amber-400 hover:text-amber-300 font-medium cursor-pointer">
+                <div class="flex items-center justify-between pt-2 border-t border-light-outline-variant">
+                    <button type="button" onclick="applyTemplate('${escapeHtml(t.title || '')}', '${escapeHtml(t.caption || '')}', '${escapeHtml(t.tags || '')}')" class="text-xs text-light-primary hover:underline font-medium cursor-pointer">
                         Apply to Post →
                     </button>
-                    <button type="button" onclick="deleteTemplate('${t.id}')" class="text-xs text-red-400 hover:text-red-300 font-mono cursor-pointer">
+                    <button type="button" onclick="deleteTemplate('${t.id}')" class="text-xs text-red-600 hover:text-red-700 font-mono cursor-pointer">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
@@ -2012,16 +2012,16 @@ function renderAiResults(genResult) {
         engineLabel.textContent = genResult.warning
             ? `${genResult.model || 'smart-viral-engine'} (${genResult.warning})`
             : (genResult.model || 'Gemini / OpenAI');
-        engineLabel.className = genResult.warning ? 'text-amber-400 font-mono text-[11px]' : '';
+        engineLabel.className = genResult.warning ? 'text-light-primary font-mono text-[11px]' : '';
     }
 
     // 1. Render Title Variations
     const titlesList = document.getElementById('aiTitlesList');
     if (titlesList && lastAiData.titles) {
         titlesList.innerHTML = lastAiData.titles.map((t, idx) => `
-            <label class="flex items-center space-x-3 p-3 rounded-xl bg-gray-900 border border-gray-800 hover:border-amber-500/60 transition cursor-pointer group">
-                <input type="radio" name="selected_ai_title" value="${escapeHtml(t)}" ${idx === 0 ? 'checked' : ''} class="w-4 h-4 text-amber-500 focus:ring-amber-400 bg-gray-800 border-gray-700">
-                <input type="text" id="aiTitleOption_${idx}" value="${escapeHtml(t)}" class="flex-1 bg-transparent text-xs text-white focus:outline-none focus:border-b focus:border-amber-400 py-0.5">
+            <label class="flex items-center space-x-3 p-3 rounded-xl bg-light-surface border border-light-outline-variant hover:border-light-primary/60 transition cursor-pointer group">
+                <input type="radio" name="selected_ai_title" value="${escapeHtml(t)}" ${idx === 0 ? 'checked' : ''} class="w-4 h-4 text-amber-500 focus:ring-amber-400 bg-light-surface-variant border-light-outline-variant">
+                <input type="text" id="aiTitleOption_${idx}" value="${escapeHtml(t)}" class="flex-1 bg-transparent text-xs text-light-on-surface focus:outline-none focus:border-b focus:border-light-primary py-0.5">
             </label>
         `).join('');
     }
@@ -2035,14 +2035,14 @@ function renderAiResults(genResult) {
 
     if (ytCont && lastAiData.tags?.youtube) {
         ytCont.innerHTML = lastAiData.tags.youtube.map(kw => `
-            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-red-950/40 text-red-300 border border-red-500/30 text-[10px]">${escapeHtml(kw)}</span>
+            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px]">${escapeHtml(kw)}</span>
         `).join('');
     }
 
     if (metaCont && (lastAiData.tags?.facebook || lastAiData.tags?.instagram)) {
         const metaTags = lastAiData.tags.facebook || lastAiData.tags.instagram || [];
         metaCont.innerHTML = metaTags.map(tg => `
-            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-amber-950/40 text-amber-300 border border-amber-500/30 text-[10px]">${escapeHtml(tg)}</span>
+            <span class="inline-block px-2 py-0.5 m-0.5 rounded bg-light-surface-container-low text-light-primary border border-light-outline-variant text-[10px]">${escapeHtml(tg)}</span>
         `).join('');
     }
 
@@ -2056,8 +2056,8 @@ function switchAiDescTab(tabName) {
         const btn = document.getElementById(`aiDescTabBtn-${t}`);
         if (btn) {
             btn.className = (t === tabName)
-                ? 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-amber-400 text-amber-300 cursor-pointer'
-                : 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-gray-400 hover:text-white cursor-pointer';
+                ? 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-amber-400 text-light-primary cursor-pointer'
+                : 'ai-desc-tab text-[11px] font-mono px-2 py-0.5 rounded border border-transparent text-light-on-surface-variant hover:text-light-on-surface cursor-pointer';
         }
     });
 
@@ -2139,7 +2139,7 @@ async function loadAiHistory() {
         const res = await fetch('/api/ai/history');
         const list = await res.json();
         if (!list || list.length === 0) {
-            container.innerHTML = `<div class="text-xs text-gray-500 font-mono py-6 text-center">No past AI generations yet.</div>`;
+            container.innerHTML = `<div class="text-xs text-light-outline font-mono py-6 text-center">No past AI generations yet.</div>`;
             return;
         }
 
@@ -2148,16 +2148,16 @@ async function loadAiHistory() {
             const titlesCount = (item.results?.titles || []).length;
 
             return `
-                <div class="p-3.5 rounded-xl bg-gray-900/60 border border-gray-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div class="p-3.5 rounded-xl bg-light-surface border border-light-outline-variant flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div class="space-y-1">
-                        <div class="text-xs font-semibold text-white truncate max-w-[360px]">${escapeHtml(item.topic)}</div>
-                        <div class="text-[10px] text-gray-400 font-mono">${dateFormatted} • Tone: ${item.tone} • Language: ${item.language} • ${titlesCount} Titles</div>
+                        <div class="text-xs font-semibold text-light-on-surface truncate max-w-[360px]">${escapeHtml(item.topic)}</div>
+                        <div class="text-[10px] text-light-on-surface-variant font-mono">${dateFormatted} • Tone: ${item.tone} • Language: ${item.language} • ${titlesCount} Titles</div>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button type="button" onclick="reuseAiHistory('${item.id}')" class="py-1 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-mono transition cursor-pointer">
+                        <button type="button" onclick="reuseAiHistory('${item.id}')" class="py-1 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-light-primary text-xs font-mono transition cursor-pointer">
                             Load
                         </button>
-                        <button type="button" onclick="deleteAiHistory('${item.id}')" class="py-1 px-2 rounded-lg text-red-400 hover:bg-red-950/40 font-mono text-xs cursor-pointer">
+                        <button type="button" onclick="deleteAiHistory('${item.id}')" class="py-1 px-2 rounded-lg text-red-600 hover:bg-red-950/40 font-mono text-xs cursor-pointer">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
@@ -2298,7 +2298,7 @@ function initBulkDropZone() {
         dropZone.addEventListener(eventName, (e) => {
             e.preventDefault();
             e.stopPropagation();
-            dropZone.classList.add('border-amber-500', 'bg-amber-950/20');
+            dropZone.classList.add('border-light-primary', 'bg-light-surface-container-low');
         }, false);
     });
 
@@ -2306,7 +2306,7 @@ function initBulkDropZone() {
         dropZone.addEventListener(eventName, (e) => {
             e.preventDefault();
             e.stopPropagation();
-            dropZone.classList.remove('border-amber-500', 'bg-amber-950/20');
+            dropZone.classList.remove('border-light-primary', 'bg-light-surface-container-low');
         }, false);
     });
 
@@ -2336,9 +2336,9 @@ function setBulkMode(mode) {
         const btn = document.getElementById(`bulkModeBtn-${m}`);
         if (!btn) return;
         if (m === mode) {
-            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-500 text-gray-950 font-bold shadow cursor-pointer';
+            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-light-primary text-light-on-primary font-semibold shadow-sm cursor-pointer';
         } else {
-            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white cursor-pointer';
+            btn.className = 'bulk-mode-btn py-1.5 px-3 rounded-lg text-xs font-medium text-light-on-surface-variant hover:text-light-on-surface cursor-pointer';
         }
     });
 
@@ -2360,36 +2360,36 @@ function renderBulkAccounts() {
     // YouTube
     (currentAccounts.youtube || []).forEach(acc => {
         html += `
-            <label class="flex items-center space-x-1.5 bg-gray-900 border border-gray-800 rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-red-500/40">
-                <input type="checkbox" class="bulk-acc-checkbox rounded bg-gray-800 border-gray-700 text-red-500 focus:ring-0" data-platform="youtube" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
-                <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-400"></i>
-                <span class="text-xs text-gray-200">${escapeHtml(acc.name)}</span>
+            <label class="flex items-center space-x-1.5 bg-light-surface border border-light-outline-variant rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-red-500/40">
+                <input type="checkbox" class="bulk-acc-checkbox rounded bg-light-surface-variant border-light-outline-variant text-red-500 focus:ring-0" data-platform="youtube" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
+                <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-600"></i>
+                <span class="text-xs text-light-on-surface">${escapeHtml(acc.name)}</span>
             </label>
         `;
     });
     // Facebook
     (currentAccounts.facebook || []).forEach(acc => {
         html += `
-            <label class="flex items-center space-x-1.5 bg-gray-900 border border-gray-800 rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-blue-500/40">
-                <input type="checkbox" class="bulk-acc-checkbox rounded bg-gray-800 border-gray-700 text-blue-500 focus:ring-0" data-platform="facebook" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
-                <i data-lucide="facebook" class="w-3.5 h-3.5 text-blue-400"></i>
-                <span class="text-xs text-gray-200">${escapeHtml(acc.name)}</span>
+            <label class="flex items-center space-x-1.5 bg-light-surface border border-light-outline-variant rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-blue-500/40">
+                <input type="checkbox" class="bulk-acc-checkbox rounded bg-light-surface-variant border-light-outline-variant text-blue-500 focus:ring-0" data-platform="facebook" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
+                <i data-lucide="facebook" class="w-3.5 h-3.5 text-light-primary"></i>
+                <span class="text-xs text-light-on-surface">${escapeHtml(acc.name)}</span>
             </label>
         `;
     });
     // Instagram
     (currentAccounts.instagram || []).forEach(acc => {
         html += `
-            <label class="flex items-center space-x-1.5 bg-gray-900 border border-gray-800 rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-pink-500/40">
-                <input type="checkbox" class="bulk-acc-checkbox rounded bg-gray-800 border-gray-700 text-pink-500 focus:ring-0" data-platform="instagram" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
-                <i data-lucide="instagram" class="w-3.5 h-3.5 text-pink-400"></i>
-                <span class="text-xs text-gray-200">${escapeHtml(acc.name)}</span>
+            <label class="flex items-center space-x-1.5 bg-light-surface border border-light-outline-variant rounded-lg px-2.5 py-1.5 cursor-pointer hover:border-pink-500/40">
+                <input type="checkbox" class="bulk-acc-checkbox rounded bg-light-surface-variant border-light-outline-variant text-pink-500 focus:ring-0" data-platform="instagram" data-id="${escapeHtml(acc.id)}" data-name="${escapeHtml(acc.name)}" checked>
+                <i data-lucide="instagram" class="w-3.5 h-3.5 text-pink-600"></i>
+                <span class="text-xs text-light-on-surface">${escapeHtml(acc.name)}</span>
             </label>
         `;
     });
 
     if (!html) {
-        cont.innerHTML = '<span class="text-xs text-gray-500 font-mono">No accounts connected. Go to Accounts view to connect.</span>';
+        cont.innerHTML = '<span class="text-xs text-light-outline font-mono">No accounts connected. Go to Accounts view to connect.</span>';
     } else {
         cont.innerHTML = html;
     }
@@ -2485,7 +2485,7 @@ function renderBulkBatchItems(items) {
 
     if (!tbody) return;
     if (!items || items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-gray-500 font-mono">No items in this batch.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-light-outline font-mono">No items in this batch.</td></tr>';
         return;
     }
 
@@ -2494,37 +2494,37 @@ function renderBulkBatchItems(items) {
         const sizeMb = (item.file_size / (1024 * 1024)).toFixed(1);
         const isoTime = item.scheduled_time ? item.scheduled_time.slice(0, 16) : '';
         const statusClass = item.status === 'SCHEDULED' 
-            ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
-            : (item.status === 'FAILED' ? 'bg-red-500/10 text-red-300 border-red-500/20' : 'bg-gray-800 text-gray-300 border-gray-700');
+            ? 'bg-emerald-500/10 text-success border-emerald-500/20'
+            : (item.status === 'FAILED' ? 'bg-red-500/10 text-red-700 border-red-500/20' : 'bg-light-surface-variant text-light-on-surface-variant border-light-outline-variant');
 
         rowsHtml += `
-            <tr id="bulkRow-${item.id}" class="hover:bg-gray-800/30 transition">
-                <td class="py-3 px-3 text-gray-400 font-mono text-[11px]">${idx + 1}</td>
+            <tr id="bulkRow-${item.id}" class="hover:bg-light-surface-variant/30 transition">
+                <td class="py-3 px-3 text-light-on-surface-variant font-mono text-[11px]">${idx + 1}</td>
                 <td class="py-3 px-3">
                     <div class="flex items-center space-x-2">
-                        <i data-lucide="video" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                        <i data-lucide="video" class="w-4 h-4 text-light-primary shrink-0"></i>
                         <div class="truncate max-w-[150px]">
-                            <div class="font-medium text-gray-200 truncate text-xs" title="${escapeHtml(item.file_name)}">${escapeHtml(item.file_name)}</div>
-                            <div class="text-[10px] text-gray-500 font-mono">${sizeMb} MB</div>
+                            <div class="font-medium text-light-on-surface truncate text-xs" title="${escapeHtml(item.file_name)}">${escapeHtml(item.file_name)}</div>
+                            <div class="text-[10px] text-light-outline font-mono">${sizeMb} MB</div>
                         </div>
                     </div>
                 </td>
                 <td class="py-3 px-3">
                     <input type="text" value="${escapeHtml(item.title || '')}" 
                         onchange="updateBulkItemField('${item.id}', 'title', this.value)"
-                        class="w-full bg-gray-900 border border-gray-800 focus:border-amber-500 rounded-lg px-2.5 py-1 text-xs text-white" 
+                        class="w-full bg-light-surface border border-light-outline-variant focus:border-light-primary rounded-lg px-2.5 py-1 text-xs text-light-on-surface" 
                         placeholder="Video Title...">
                 </td>
                 <td class="py-3 px-3">
                     <input type="datetime-local" value="${isoTime}" 
                         onchange="updateBulkItemField('${item.id}', 'scheduled_time', this.value)"
-                        class="bg-gray-900 border border-gray-800 focus:border-amber-500 rounded-lg px-2 py-1 text-xs text-amber-300 font-mono">
+                        class="bg-light-surface border border-light-outline-variant focus:border-light-primary rounded-lg px-2 py-1 text-xs text-light-primary font-mono">
                 </td>
                 <td class="py-3 px-3">
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-mono border ${statusClass}">${item.status || 'STAGED'}</span>
                 </td>
                 <td class="py-3 px-3 text-right">
-                    <button type="button" onclick="deleteBulkBatchItem('${item.id}')" class="p-1 rounded hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition cursor-pointer" title="Delete">
+                    <button type="button" onclick="deleteBulkBatchItem('${item.id}')" class="p-1 rounded hover:bg-red-500/10 text-light-outline hover:text-red-600 transition cursor-pointer" title="Delete">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                     </button>
                 </td>
@@ -2660,7 +2660,7 @@ async function loadBulkBatches() {
         const batches = await res.json();
 
         if (!batches || batches.length === 0) {
-            listCont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-4 text-center">No previous batches found.</div>';
+            listCont.innerHTML = '<div class="text-xs text-light-outline font-mono py-4 text-center">No previous batches found.</div>';
             return;
         }
 
@@ -2668,24 +2668,24 @@ async function loadBulkBatches() {
         batches.forEach(b => {
             const dateStr = b.created_at ? new Date(b.created_at).toLocaleString() : 'N/A';
             const statusBadge = b.status === 'SCHEDULED'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">SCHEDULED</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20">STAGED</span>';
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-success border border-emerald-500/20">SCHEDULED</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-light-primary border border-light-primary/20">STAGED</span>';
 
             html += `
-                <div class="flex items-center justify-between p-3.5 bg-gray-900/60 border border-gray-800 rounded-xl hover:border-gray-700 transition">
+                <div class="flex items-center justify-between p-3.5 bg-light-surface border border-light-outline-variant rounded-xl hover:border-light-outline-variant transition">
                     <div class="space-y-1">
                         <div class="flex items-center space-x-2">
-                            <span class="text-xs font-semibold text-gray-200">${escapeHtml(b.batch_name || 'Batch ' + b.id.slice(0, 8))}</span>
+                            <span class="text-xs font-semibold text-light-on-surface">${escapeHtml(b.batch_name || 'Batch ' + b.id.slice(0, 8))}</span>
                             ${statusBadge}
-                            <span class="text-[10px] font-mono text-gray-400 bg-gray-800 px-1.5 py-0.5 rounded">${b.total_items} items</span>
+                            <span class="text-[10px] font-mono text-light-on-surface-variant bg-light-surface-variant px-1.5 py-0.5 rounded">${b.total_items} items</span>
                         </div>
-                        <div class="text-[10px] text-gray-500 font-mono">Created: ${dateStr} • Mode: ${b.mode}</div>
+                        <div class="text-[10px] text-light-outline font-mono">Created: ${dateStr} • Mode: ${b.mode}</div>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button type="button" onclick="viewBulkBatch('${b.id}')" class="py-1 px-3 rounded-lg bg-amber-600/10 hover:bg-amber-600/20 border border-amber-500/30 text-amber-300 text-xs font-medium transition cursor-pointer">
+                        <button type="button" onclick="viewBulkBatch('${b.id}')" class="py-1 px-3 rounded-lg bg-light-surface-container-low hover:bg-light-surface-container border border-light-outline-variant text-light-primary text-xs font-medium transition cursor-pointer">
                             Open
                         </button>
-                        <button type="button" onclick="removeBulkBatch('${b.id}')" class="p-1.5 rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer" title="Delete Batch">
+                        <button type="button" onclick="removeBulkBatch('${b.id}')" class="p-1.5 rounded-lg text-light-outline hover:text-red-600 hover:bg-red-500/10 transition cursor-pointer" title="Delete Batch">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
@@ -2695,7 +2695,7 @@ async function loadBulkBatches() {
         listCont.innerHTML = html;
         if (window.lucide) lucide.createIcons();
     } catch (e) {
-        listCont.innerHTML = `<div class="text-xs text-red-400 font-mono py-2">Error: ${e.message}</div>`;
+        listCont.innerHTML = `<div class="text-xs text-red-600 font-mono py-2">Error: ${e.message}</div>`;
     }
 }
 
@@ -2806,25 +2806,25 @@ async function loadAnalytics(days = currentAnalyticsDays) {
         if (topCont) {
             const topPosts = data.top_posts || [];
             if (topPosts.length === 0) {
-                topCont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-4 text-center">No post analytics data yet. Click \'Sync Now\'.</div>';
+                topCont.innerHTML = '<div class="text-xs text-light-outline font-mono py-4 text-center">No post analytics data yet. Click \'Sync Now\'.</div>';
             } else {
                 topCont.innerHTML = topPosts.map((p, idx) => `
-                    <div class="flex items-center justify-between p-3 bg-gray-900/60 border border-gray-800 rounded-xl hover:border-gray-700 transition">
+                    <div class="flex items-center justify-between p-3 bg-light-surface border border-light-outline-variant rounded-xl hover:border-light-outline-variant transition">
                         <div class="flex items-center space-x-3">
-                            <span class="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 font-mono text-xs flex items-center justify-center font-bold">#${idx + 1}</span>
+                            <span class="w-6 h-6 rounded-lg bg-emerald-500/10 text-success font-mono text-xs flex items-center justify-center font-bold">#${idx + 1}</span>
                             <div class="truncate max-w-[200px]">
-                                <div class="text-xs font-semibold text-gray-200 truncate" title="${escapeHtml(p.title || 'Untitled')}">${escapeHtml(p.title || 'Untitled')}</div>
-                                <div class="text-[10px] text-gray-500 font-mono">${(p.platform || '').toUpperCase()}</div>
+                                <div class="text-xs font-semibold text-light-on-surface truncate" title="${escapeHtml(p.title || 'Untitled')}">${escapeHtml(p.title || 'Untitled')}</div>
+                                <div class="text-[10px] text-light-outline font-mono">${(p.platform || '').toUpperCase()}</div>
                             </div>
                         </div>
                         <div class="flex items-center space-x-3 text-right">
                             <div>
-                                <div class="text-xs font-bold font-mono text-white">${Number(p.views || 0).toLocaleString()}</div>
-                                <div class="text-[10px] text-emerald-400 font-mono">views</div>
+                                <div class="text-xs font-bold font-mono text-light-on-surface">${Number(p.views || 0).toLocaleString()}</div>
+                                <div class="text-[10px] text-success font-mono">views</div>
                             </div>
                             <div>
-                                <div class="text-xs font-bold font-mono text-pink-400">${Number(p.likes || 0).toLocaleString()}</div>
-                                <div class="text-[10px] text-gray-500 font-mono">likes</div>
+                                <div class="text-xs font-bold font-mono text-pink-600">${Number(p.likes || 0).toLocaleString()}</div>
+                                <div class="text-[10px] text-light-outline font-mono">likes</div>
                             </div>
                         </div>
                     </div>
@@ -2837,18 +2837,18 @@ async function loadAnalytics(days = currentAnalyticsDays) {
         if (lowCont) {
             const lowPosts = data.lowest_posts || [];
             if (lowPosts.length === 0) {
-                lowCont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-4 text-center">No underperforming posts detected.</div>';
+                lowCont.innerHTML = '<div class="text-xs text-light-outline font-mono py-4 text-center">No underperforming posts detected.</div>';
             } else {
                 lowCont.innerHTML = lowPosts.map(p => `
-                    <div class="flex items-center justify-between p-3 bg-gray-900/60 border border-gray-800 rounded-xl hover:border-gray-700 transition">
+                    <div class="flex items-center justify-between p-3 bg-light-surface border border-light-outline-variant rounded-xl hover:border-light-outline-variant transition">
                         <div class="truncate max-w-[220px]">
-                            <div class="text-xs font-semibold text-gray-200 truncate" title="${escapeHtml(p.title || 'Untitled')}">${escapeHtml(p.title || 'Untitled')}</div>
-                            <div class="text-[10px] text-gray-500 font-mono">${(p.platform || '').toUpperCase()}</div>
+                            <div class="text-xs font-semibold text-light-on-surface truncate" title="${escapeHtml(p.title || 'Untitled')}">${escapeHtml(p.title || 'Untitled')}</div>
+                            <div class="text-[10px] text-light-outline font-mono">${(p.platform || '').toUpperCase()}</div>
                         </div>
                         <div class="flex items-center space-x-3 text-right">
                             <div>
-                                <div class="text-xs font-bold font-mono text-gray-300">${Number(p.views || 0).toLocaleString()}</div>
-                                <div class="text-[10px] text-gray-500 font-mono">views</div>
+                                <div class="text-xs font-bold font-mono text-light-on-surface-variant">${Number(p.views || 0).toLocaleString()}</div>
+                                <div class="text-[10px] text-light-outline font-mono">views</div>
                             </div>
                         </div>
                     </div>
@@ -2861,7 +2861,7 @@ async function loadAnalytics(days = currentAnalyticsDays) {
         if (cpBody) {
             const cpList = data.cross_platform || [];
             if (cpList.length === 0) {
-                cpBody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-gray-500 font-mono">No multi-platform posts recorded yet.</td></tr>';
+                cpBody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-light-outline font-mono">No multi-platform posts recorded yet.</td></tr>';
             } else {
                 cpBody.innerHTML = cpList.map(item => {
                     const plMap = item.platforms || {};
@@ -2875,13 +2875,13 @@ async function loadAnalytics(days = currentAnalyticsDays) {
                     if (ig.views > maxViews) { topPlatform = 'Instagram'; maxViews = ig.views; }
 
                     return `
-                        <tr class="hover:bg-gray-800/30 transition">
-                            <td class="py-3 px-3 font-medium text-gray-200">${escapeHtml(item.title)}</td>
-                            <td class="py-3 px-3 font-mono text-red-300">${Number(yt.views).toLocaleString()}</td>
-                            <td class="py-3 px-3 font-mono text-blue-300">${Number(fb.views).toLocaleString()}</td>
-                            <td class="py-3 px-3 font-mono text-pink-300">${Number(ig.views).toLocaleString()}</td>
+                        <tr class="hover:bg-light-surface-variant/30 transition">
+                            <td class="py-3 px-3 font-medium text-light-on-surface">${escapeHtml(item.title)}</td>
+                            <td class="py-3 px-3 font-mono text-red-700">${Number(yt.views).toLocaleString()}</td>
+                            <td class="py-3 px-3 font-mono text-light-primary">${Number(fb.views).toLocaleString()}</td>
+                            <td class="py-3 px-3 font-mono text-pink-700">${Number(ig.views).toLocaleString()}</td>
                             <td class="py-3 px-3 text-right">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">${topPlatform} Winner</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-success border border-emerald-500/20">${topPlatform} Winner</span>
                             </td>
                         </tr>
                     `;
@@ -2901,9 +2901,9 @@ function filterAnalyticsTimeframe(days) {
         const btn = document.getElementById(`anTimeBtn-${d}`);
         if (!btn) return;
         if (d === days) {
-            btn.className = 'an-time-btn py-1 px-2.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer font-mono';
+            btn.className = 'an-time-btn py-1 px-2.5 rounded-lg bg-light-primary text-light-on-primary font-semibold cursor-pointer font-mono';
         } else {
-            btn.className = 'an-time-btn py-1 px-2.5 rounded-lg text-gray-400 hover:text-white cursor-pointer font-mono';
+            btn.className = 'an-time-btn py-1 px-2.5 rounded-lg text-light-on-surface-variant hover:text-light-on-surface cursor-pointer font-mono';
         }
     });
     loadAnalytics(days);
@@ -2954,7 +2954,7 @@ async function loadMediaFolders() {
         const folders = await res.json();
 
         let html = `
-            <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold ${currentMediaFolderId === null ? 'bg-amber-500 text-gray-950 font-bold shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} cursor-pointer">
+            <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold ${currentMediaFolderId === null ? 'bg-light-primary text-light-on-primary font-semibold shadow-sm' : 'bg-light-surface border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface'} cursor-pointer">
                 📁 All Assets
             </button>
         `;
@@ -2962,11 +2962,11 @@ async function loadMediaFolders() {
         folders.forEach(f => {
             const isActive = currentMediaFolderId === f.id;
             html += `
-                <div class="flex items-center space-x-1 py-1 px-2 rounded-xl text-xs font-medium ${isActive ? 'bg-amber-500 text-gray-950 font-bold shadow' : 'bg-gray-900 border border-gray-800 text-gray-400 hover:text-white'} transition">
+                <div class="flex items-center space-x-1 py-1 px-2 rounded-xl text-xs font-medium ${isActive ? 'bg-light-primary text-light-on-primary font-semibold shadow-sm' : 'bg-light-surface border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface'} transition">
                     <button type="button" onclick="selectMediaFolder('${f.id}')" class="cursor-pointer">
                         📂 ${escapeHtml(f.name)}
                     </button>
-                    <button type="button" onclick="deleteMediaFolder('${f.id}')" class="p-0.5 hover:text-red-400 cursor-pointer" title="Delete Folder">
+                    <button type="button" onclick="deleteMediaFolder('${f.id}')" class="p-0.5 hover:text-red-600 cursor-pointer" title="Delete Folder">
                         <i data-lucide="x" class="w-3 h-3"></i>
                     </button>
                 </div>
@@ -3051,7 +3051,7 @@ async function loadMediaAssets() {
         const assets = await res.json();
 
         if (!assets || assets.length === 0) {
-            grid.innerHTML = '<div class="col-span-full py-12 text-center text-gray-500 font-mono text-xs">No media assets in this folder. Click \'Upload Media\' to add.</div>';
+            grid.innerHTML = '<div class="col-span-full py-12 text-center text-light-outline font-mono text-xs">No media assets in this folder. Click \'Upload Media\' to add.</div>';
             return;
         }
 
@@ -3062,16 +3062,16 @@ async function loadMediaAssets() {
             const sizeMb = (a.file_size / (1024 * 1024)).toFixed(1);
             const isVideo = a.file_type === 'video';
             const durationBadge = isVideo && a.duration > 0
-                ? `<span class="absolute top-2 right-2 text-[10px] font-mono bg-black/80 text-white px-1.5 py-0.5 rounded backdrop-blur-xs">${Math.floor(a.duration)}s</span>`
+                ? `<span class="absolute top-2 right-2 text-[10px] font-mono bg-slate-900 text-light-on-surface px-1.5 py-0.5 rounded backdrop-blur-xs">${Math.floor(a.duration)}s</span>`
                 : '';
 
             html += `
-                <div class="bg-cardbg border border-borderbg rounded-2xl overflow-hidden shadow-lg group hover:border-amber-500/40 transition flex flex-col justify-between">
-                    <div class="relative bg-gray-900/90 aspect-video flex items-center justify-center overflow-hidden">
+                <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-2xl overflow-hidden shadow-lg group hover:border-light-primary transition flex flex-col justify-between">
+                    <div class="relative bg-light-surface-container-low aspect-video flex items-center justify-center overflow-hidden">
                         ${isVideo 
                             ? `<video src="${escapeHtml(resolveMediaHref(a.relative_url))}" class="w-full h-full object-cover" muted onmouseover="this.play()" onmouseout="this.pause()"></video>
                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition">
-                                   <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center text-amber-400">
+                                   <div class="w-10 h-10 rounded-full bg-slate-900/75 flex items-center justify-center text-light-primary">
                                        <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
                                    </div>
                                </div>`
@@ -3082,23 +3082,23 @@ async function loadMediaAssets() {
 
                     <div class="p-3.5 space-y-3">
                         <div>
-                            <div class="text-xs font-semibold text-gray-200 truncate" title="${escapeHtml(a.file_name)}">${escapeHtml(a.file_name)}</div>
-                            <div class="text-[10px] text-gray-500 font-mono mt-0.5">${sizeMb} MB • ${(a.file_type || 'asset').toUpperCase()}</div>
+                            <div class="text-xs font-semibold text-light-on-surface truncate" title="${escapeHtml(a.file_name)}">${escapeHtml(a.file_name)}</div>
+                            <div class="text-[10px] text-light-outline font-mono mt-0.5">${sizeMb} MB • ${(a.file_type || 'asset').toUpperCase()}</div>
                         </div>
 
-                        <div class="flex items-center space-x-2 pt-1 border-t border-gray-800">
+                        <div class="flex items-center space-x-2 pt-1 border-t border-light-outline-variant">
                             ${isVideo ? `
-                                <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-300 text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
+                                <button type="button" onclick="reuseMediaInCreatePost('${escapeHtml(a.id)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-light-surface-container-low hover:bg-light-surface-container border border-light-outline-variant text-light-primary text-xs font-semibold flex items-center justify-center space-x-1 transition cursor-pointer">
                                     <i data-lucide="send" class="w-3.5 h-3.5"></i>
                                     <span>Use in Post</span>
                                 </button>
                             ` : `
-                                <a href="${escapeHtml(resolveMediaHref(a.relative_url))}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-xs font-semibold flex items-center justify-center space-x-1 transition">
+                                <a href="${escapeHtml(resolveMediaHref(a.relative_url))}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2.5 rounded-xl bg-light-surface-variant hover:bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant text-xs font-semibold flex items-center justify-center space-x-1 transition">
                                     <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
                                     <span>View Image</span>
                                 </a>
                             `}
-                            <button type="button" onclick="deleteMediaAsset('${a.id}')" class="p-1.5 rounded-xl text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer" title="Delete Asset">
+                            <button type="button" onclick="deleteMediaAsset('${a.id}')" class="p-1.5 rounded-xl text-light-outline hover:text-red-600 hover:bg-red-500/10 transition cursor-pointer" title="Delete Asset">
                                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                             </button>
                         </div>
@@ -3110,7 +3110,7 @@ async function loadMediaAssets() {
         grid.innerHTML = html;
         if (window.lucide) lucide.createIcons();
     } catch (e) {
-        grid.innerHTML = `<div class="col-span-full py-8 text-center text-red-400 font-mono text-xs">Error: ${e.message}</div>`;
+        grid.innerHTML = `<div class="col-span-full py-8 text-center text-red-600 font-mono text-xs">Error: ${e.message}</div>`;
     }
 }
 
@@ -3124,9 +3124,9 @@ function setMediaTypeFilter(type) {
         const btn = document.getElementById(`mediaTypeBtn-${t}`);
         if (!btn) return;
         if (t === type) {
-            btn.className = 'media-type-btn py-1 px-3 rounded-lg bg-gray-800 text-white font-medium cursor-pointer';
+            btn.className = 'media-type-btn py-1 px-3 rounded-lg bg-light-surface-variant text-light-on-surface font-medium cursor-pointer';
         } else {
-            btn.className = 'media-type-btn py-1 px-3 rounded-lg text-gray-400 hover:text-white cursor-pointer';
+            btn.className = 'media-type-btn py-1 px-3 rounded-lg text-light-on-surface-variant hover:text-light-on-surface cursor-pointer';
         }
     });
     loadMediaAssets();
@@ -3356,7 +3356,7 @@ async function loadNotifications() {
         const notifs = await res.json();
 
         if (!notifs || notifs.length === 0) {
-            cont.innerHTML = '<div class="text-xs text-gray-500 font-mono py-8 text-center">No notifications yet.</div>';
+            cont.innerHTML = '<div class="text-xs text-light-outline font-mono py-8 text-center">No notifications yet.</div>';
             return;
         }
 
@@ -3365,37 +3365,37 @@ async function loadNotifications() {
             const isRead = n.is_read === 1;
             const timeStr = n.created_at ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
             
-            let iconHtml = '<i data-lucide="info" class="w-4 h-4 text-blue-400"></i>';
-            let borderClass = 'border-gray-800';
+            let iconHtml = '<i data-lucide="info" class="w-4 h-4 text-light-primary"></i>';
+            let borderClass = 'border-light-outline-variant';
             if (n.type === 'SUCCESS') {
-                iconHtml = '<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>';
+                iconHtml = '<i data-lucide="check-circle" class="w-4 h-4 text-success"></i>';
                 borderClass = 'border-emerald-500/20';
             } else if (n.type === 'ERROR') {
-                iconHtml = '<i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i>';
+                iconHtml = '<i data-lucide="alert-triangle" class="w-4 h-4 text-red-600"></i>';
                 borderClass = 'border-red-500/20';
             }
 
             const retryBtn = n.type === 'ERROR' && n.metadata && n.metadata.retryable
-                ? `<button type="button" onclick="closeNotificationDrawer(); switchView('history');" class="mt-2 py-1 px-2.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 border border-red-500/30 text-red-300 text-[11px] font-semibold cursor-pointer">
+                ? `<button type="button" onclick="closeNotificationDrawer(); switchView('history');" class="mt-2 py-1 px-2.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 border border-red-500/30 text-red-700 text-[11px] font-semibold cursor-pointer">
                        Retry in History
                    </button>`
                 : '';
 
             html += `
-                <div class="p-3 bg-gray-900/80 border ${borderClass} rounded-xl space-y-1.5 transition ${isRead ? 'opacity-70' : 'bg-gray-900 shadow-md'}">
+                <div class="p-3 bg-light-surface border ${borderClass} rounded-xl space-y-1.5 transition ${isRead ? 'opacity-70' : 'bg-light-surface shadow-md'}">
                     <div class="flex items-start justify-between">
                         <div class="flex items-center space-x-2">
                             ${iconHtml}
-                            <span class="text-xs font-bold text-gray-200">${escapeHtml(n.title)}</span>
+                            <span class="text-xs font-bold text-light-on-surface">${escapeHtml(n.title)}</span>
                         </div>
                         <div class="flex items-center space-x-1.5">
-                            <span class="text-[10px] text-gray-500 font-mono">${timeStr}</span>
-                            <button type="button" onclick="deleteNotif('${n.id}')" class="text-gray-500 hover:text-red-400 cursor-pointer">
+                            <span class="text-[10px] text-light-outline font-mono">${timeStr}</span>
+                            <button type="button" onclick="deleteNotif('${n.id}')" class="text-light-outline hover:text-red-600 cursor-pointer">
                                 <i data-lucide="trash-2" class="w-3 h-3"></i>
                             </button>
                         </div>
                     </div>
-                    <p class="text-xs text-gray-300 pl-6">${escapeHtml(n.message || '')}</p>
+                    <p class="text-xs text-light-on-surface-variant pl-6">${escapeHtml(n.message || '')}</p>
                     <div class="pl-6">${retryBtn}</div>
                 </div>
             `;
@@ -3404,7 +3404,7 @@ async function loadNotifications() {
         cont.innerHTML = html;
         if (window.lucide) lucide.createIcons();
     } catch (e) {
-        cont.innerHTML = `<div class="text-xs text-red-400 font-mono py-2">Error: ${e.message}</div>`;
+        cont.innerHTML = `<div class="text-xs text-red-600 font-mono py-2">Error: ${e.message}</div>`;
     }
 }
 
@@ -3467,3 +3467,36 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
+
+
+// =============================================================================
+// STITCH TOP NAV DROPDOWN HELPERS (Tools & User Profile)
+// =============================================================================
+function toggleToolsMenu() {
+    const dd = document.getElementById('toolsMenuDropdown');
+    if (dd) dd.classList.toggle('hidden');
+    closeUserMenu();
+}
+
+function closeToolsMenu() {
+    const dd = document.getElementById('toolsMenuDropdown');
+    if (dd) dd.classList.add('hidden');
+}
+
+function toggleUserMenu() {
+    const dd = document.getElementById('userMenuDropdown');
+    if (dd) dd.classList.toggle('hidden');
+    closeToolsMenu();
+}
+
+function closeUserMenu() {
+    const dd = document.getElementById('userMenuDropdown');
+    if (dd) dd.classList.add('hidden');
+}
+
+document.addEventListener('click', (e) => {
+    const toolsWrap = document.getElementById('toolsMenuWrapper');
+    if (toolsWrap && !toolsWrap.contains(e.target)) closeToolsMenu();
+    const userWrap = document.getElementById('userMenuWrapper');
+    if (userWrap && !userWrap.contains(e.target)) closeUserMenu();
+});

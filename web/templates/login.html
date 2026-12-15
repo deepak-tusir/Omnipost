@@ -1,227 +1,207 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign In – OmniPost Social Studio</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
+    <title>Log In — OmniPost</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+        globalThis.tailwind = globalThis.tailwind || {};
+        globalThis.tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
                     colors: {
-                        brand: {
-                            400: '#fbbf24',
-                            500: '#f59e0b',
-                            600: '#d97706',
-                            700: '#b45309',
-                        },
-                        darkbg: '#090806',
-                        cardbg: '#14120d',
-                        borderbg: '#2b261b',
-                        gray: {
-                            100: '#fcfaf5',
-                            200: '#f4efe2',
-                            300: '#dbd3be',
-                            400: '#a89e85',
-                            500: '#78705b',
-                            600: '#544e3f',
-                            700: '#353025',
-                            800: '#211e16',
-                            900: '#17150f',
-                            950: '#0d0b08',
-                        }
+                        'success': '#047857',
+                        'light-primary': '#004AC6',
+                        'light-on-primary': '#FFFFFF',
+                        'light-primary-container': '#2563EB',
+                        'light-on-primary-container': '#EEEFFF',
+                        'light-secondary': '#495C95',
+                        'light-on-secondary': '#FFFFFF',
+                        'light-tertiary': '#943700',
+                        'light-tertiary-container': '#BC4800',
+                        'light-error': '#BA1A1A',
+                        'light-error-container': '#FFDAD6',
+                        'light-on-error-container': '#93000A',
+                        'light-background': '#F8F9FF',
+                        'light-on-background': '#0B1C30',
+                        'light-surface': '#F8F9FF',
+                        'light-surface-container-lowest': '#FFFFFF',
+                        'light-surface-container-low': '#EFF4FF',
+                        'light-surface-container': '#E5EEFF',
+                        'light-surface-container-high': '#DCE9FF',
+                        'light-on-surface': '#0B1C30',
+                        'light-surface-variant': '#E2E8F0',
+                        'light-on-surface-variant': '#475569',
+                        'light-outline': '#64748B',
+                        'light-outline-variant': '#CBD5E1',
+                    },
+                    borderRadius: {
+                        'sm': '6px',
+                        'DEFAULT': '10px',
+                        'md': '12px',
+                        'lg': '16px',
+                        'xl': '20px',
+                        'full': '9999px',
+                    },
+                    spacing: {
+                        'gutter-xs': '4px',
+                        'gutter-sm': '8px',
+                        'gutter-md': '12px',
+                        'gutter-lg': '20px',
+                        'card-padding': '24px',
+                        'page-margin': '28px',
+                        'section': '32px',
+                    },
+                    fontFamily: {
+                        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+                        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+                        'body': ['"Inter"', 'sans-serif'],
+                        'mono': ['"JetBrains Mono"', 'monospace'],
+                    },
+                    fontSize: {
+                        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+                        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+                        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+                        'body-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+                        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+                        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+                        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
                     }
                 }
             }
-        }
+        };
     </script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
-        body {
-            background-color: #090806;
-            background-image:
-                radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.16), transparent 36%),
-                radial-gradient(circle at 88% 85%, rgba(234, 179, 8, 0.11), transparent 34%),
-                radial-gradient(circle at 50% 50%, rgba(180, 83, 9, 0.08), transparent 55%);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        }
-        @keyframes floatSlow {
-            0%, 100% { transform: translateY(0px) scale(1); }
-            50% { transform: translateY(-15px) scale(1.05); }
-        }
-        .animate-float {
-            animation: floatSlow 8s ease-in-out infinite;
-        }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css?v=9.0">
 </head>
-<body class="bg-darkbg text-gray-100 min-h-screen antialiased overflow-x-hidden overflow-y-auto font-sans selection:bg-amber-400 selection:text-gray-950">
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+    <div class="min-h-screen flex flex-col items-center justify-center bg-light-surface px-page-margin py-section">
 
-    <!-- Fixed Ambient Glowing Background Spheres (Never blocks scrolling) -->
-    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div class="absolute -top-32 -left-32 w-80 h-80 sm:w-96 sm:h-96 bg-amber-500/20 rounded-full blur-3xl animate-float"></div>
-        <div class="absolute -bottom-32 -right-32 w-80 h-80 sm:w-96 sm:h-96 bg-yellow-400/15 rounded-full blur-3xl animate-float" style="animation-delay: -4s;"></div>
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-orange-900/10 rounded-full blur-[120px]"></div>
-    </div>
-
-    <!-- Scrollable Responsive Wrapper -->
-    <div class="min-h-screen w-full flex flex-col items-center justify-center px-4 py-6 sm:py-10 relative z-10">
-
-        <!-- Login Container -->
-        <div class="w-full max-w-md my-auto">
-
-            <!-- Header / Logo -->
-            <div class="text-center mb-5 sm:mb-6">
-                <div class="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-yellow-400 via-amber-500 to-orange-500 shadow-xl shadow-amber-500/30 mb-3 ring-1 ring-amber-200/40">
-                    <i data-lucide="layers" class="w-6 h-6 sm:w-7 sm:h-7 text-gray-950"></i>
+        <main class="w-full max-w-[420px] flex flex-col gap-gutter-lg">
+            <!-- Brand Mark -->
+            <a href="/" class="flex items-center justify-center gap-gutter-sm">
+                <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
+                    <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">video_library</span>
                 </div>
-                <div class="flex items-center justify-center space-x-2">
-                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Omni<span class="bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 bg-clip-text text-transparent">Post</span></h1>
-                    <span class="text-[11px] font-mono text-amber-300 bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 rounded-full font-semibold">PRO</span>
-                </div>
-                <p class="text-xs sm:text-sm text-gray-400 mt-1">Multi-Platform Social Auto-Poster &amp; Cloud Studio</p>
-            </div>
+                <span class="font-headline text-headline-lg text-light-on-surface">OmniPost</span>
+            </a>
 
-            <!-- Glassmorphism Card -->
-            <div class="bg-cardbg/90 backdrop-blur-2xl border border-amber-400/15 rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-2xl shadow-black/60 relative ring-1 ring-amber-300/10">
+            <!-- Auth Card -->
+            <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-card-padding shadow-sm flex flex-col gap-gutter-lg">
+                <header class="flex flex-col gap-gutter-xs text-center">
+                    <h1 class="font-headline text-headline-lg text-light-on-surface">Welcome back</h1>
+                    <p class="font-body text-body-md text-light-on-surface-variant">Log in to manage and post your videos.</p>
+                </header>
 
                 {% if no_users_yet %}
-                <div class="mb-4 p-3 rounded-xl bg-amber-950/40 border border-amber-400/35 text-amber-100 text-xs flex items-start space-x-2.5">
-                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                <div class="p-3 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface text-body-sm flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-[18px] text-light-primary shrink-0 mt-0.5" aria-hidden="true">auto_awesome</span>
                     <div>
                         <span>No account exists on this server instance yet.</span>
-                        <a href="/signup?first_run=1" class="text-amber-300 underline font-semibold ml-1 hover:text-yellow-200">Create Admin Account &rarr;</a>
+                        <a href="/signup?first_run=1" class="text-light-primary underline font-semibold ml-1 hover:text-light-primary-container">Create Admin Account &rarr;</a>
                     </div>
                 </div>
                 {% endif %}
 
-                <div class="mb-5">
-                    <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight">Welcome Back</h2>
-                    <p class="text-xs text-gray-400 mt-1">Sign in with your email to access your publishing studio.</p>
+                <!-- Error Banner -->
+                <div id="errorBox" class="hidden p-3.5 rounded bg-light-error-container border border-light-error/30 text-light-on-error-container text-body-sm flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-[18px] text-light-error shrink-0 mt-0.5" aria-hidden="true">error</span>
+                    <span id="errorMessage" class="flex-1">Invalid email or password.</span>
                 </div>
 
-            <!-- Error Banner -->
-            <div id="errorBox" class="hidden mb-5 p-3.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-start space-x-2.5">
-                <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0 mt-0.5"></i>
-                <span id="errorMessage" class="flex-1">Invalid email or password.</span>
-            </div>
+                <!-- Success Banner -->
+                <div id="successBox" class="hidden p-3.5 rounded bg-emerald-50 border border-success/30 text-success text-body-sm flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-[18px] text-success shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+                    <span id="successMessage" class="flex-1">Signed in successfully! Redirecting...</span>
+                </div>
 
-            <!-- Success Banner -->
-            <div id="successBox" class="hidden mb-5 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs flex items-start space-x-2.5">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
-                <span id="successMessage" class="flex-1">Signed in successfully! Redirecting...</span>
-            </div>
-
-            <!-- Login Form -->
-            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-5">
-                <!-- Email Input -->
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-2">Email Address</label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                            <i data-lucide="mail" class="w-4 h-4"></i>
-                        </div>
+                <form id="loginForm" onsubmit="handleLogin(event)" class="flex flex-col gap-gutter-md">
+                    <label class="flex flex-col gap-gutter-xs">
+                        <span class="font-body text-label-md text-light-on-surface">Email address</span>
                         <input type="email" id="email" required placeholder="username@domain.com"
-                               class="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-950/85 border border-amber-200/10 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 text-white placeholder-gray-500 text-sm transition outline-none">
-                    </div>
-                </div>
-
-                <!-- Password Input -->
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <label class="block text-xs font-semibold uppercase tracking-wider text-gray-300">Password</label>
-                    </div>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                            <i data-lucide="lock" class="w-4 h-4"></i>
-                        </div>
-                        <input type="password" id="password" required placeholder="••••••••"
-                               class="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-950/85 border border-amber-200/10 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 text-white placeholder-gray-500 text-sm transition outline-none">
-                        <button type="button" onclick="togglePasswordVisibility('password', 'toggleEye')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-amber-200 transition">
-                            <i id="toggleEye" data-lucide="eye" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Remember & Security Badge -->
-                <div class="flex items-center justify-between text-xs">
-                    <label class="flex items-center space-x-2 text-gray-300 cursor-pointer select-none">
-                        <input type="checkbox" id="rememberMe" checked class="w-4 h-4 rounded border-gray-700 bg-gray-950 text-amber-400 focus:ring-amber-400 focus:ring-offset-0">
-                        <span>Remember this device</span>
+                               class="w-full rounded bg-light-surface border border-light-outline-variant px-3.5 py-2.5 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-150">
                     </label>
-                    <span class="text-gray-400 flex items-center space-x-1">
-                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
-                        <span>256-bit Encrypted</span>
-                    </span>
+
+                    <div class="flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between">
+                            <label for="password" class="font-body text-label-md text-light-on-surface">Password</label>
+                            <span class="font-body text-body-sm text-light-on-surface-variant flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[14px] text-success" aria-hidden="true">verified_user</span>
+                                <span>Encrypted</span>
+                            </span>
+                        </div>
+                        <div class="relative flex items-center">
+                            <input id="password" type="password" required placeholder="Enter your password"
+                                   class="w-full rounded bg-light-surface border border-light-outline-variant px-3.5 py-2.5 pr-10 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-150">
+                            <button type="button" onclick="togglePasswordVisibility('password', 'toggleEye')" aria-label="Show password"
+                                    class="absolute right-3 text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">
+                                <span id="toggleEye" class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-0.5">
+                        <label class="flex items-center gap-2 text-body-sm text-light-on-surface-variant cursor-pointer select-none">
+                            <input type="checkbox" id="rememberMe" checked class="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+                            <span>Remember this device</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" id="submitBtn"
+                            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-150 shadow-sm cursor-pointer mt-1 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span id="btnText" class="font-body text-label-lg">Log In</span>
+                        <span id="btnIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                    </button>
+                </form>
+            </section>
+
+            <p class="text-center font-body text-body-md text-light-on-surface-variant">
+                Don't have an account?
+                <a href="/signup" class="font-body text-label-lg text-light-primary hover:underline ml-1">Sign up free</a>
+            </p>
+
+            <!-- Legal & Developer Connections Footer -->
+            <footer class="flex flex-col items-center gap-2 pt-2 text-center text-body-sm text-light-on-surface-variant">
+                <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                    <a href="/" class="hover:text-light-on-surface underline">Home</a>
+                    <span>&bull;</span>
+                    <a href="/privacy" class="hover:text-light-on-surface underline">Privacy Policy</a>
+                    <span>&bull;</span>
+                    <a href="/terms" class="hover:text-light-on-surface underline">Terms of Service</a>
+                    <span>&bull;</span>
+                    <a href="/data-deletion" class="hover:text-light-on-surface underline">Data Deletion</a>
                 </div>
-
-                <!-- Submit Button -->
-                <button type="submit" id="submitBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 hover:from-yellow-300 hover:via-amber-400 hover:to-orange-400 text-gray-950 font-bold text-sm shadow-xl shadow-amber-500/25 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                    <span id="btnText">Sign In to Dashboard</span>
-                    <i id="btnIcon" data-lucide="arrow-right" class="w-4 h-4"></i>
-                </button>
-            </form>
-
-            <!-- Bottom Registration Link -->
-            <div class="mt-6 pt-6 border-t border-amber-400/10 text-center">
-                <p class="text-xs text-gray-400">
-                    Don't have an account yet? 
-                    <a href="/signup" class="text-amber-300 hover:text-yellow-200 font-semibold transition ml-1">Create Account &rarr;</a>
-                </p>
-            </div>
-        </div>
-
-            <!-- System Status Bar -->
-            <div class="mt-5 text-center text-[11px] text-gray-500 flex items-center justify-center space-x-3 font-mono">
-                <span class="flex items-center space-x-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>Production Server Active</span>
-                </span>
-                <span>&bull;</span>
-                <span>OmniPost v2.0</span>
-            </div>
-            <div class="mt-3 text-center text-[11px] text-gray-400 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-                <a href="/" class="hover:text-white underline">Home</a>
-                <span>&bull;</span>
-                <a href="/privacy" class="hover:text-white underline">Privacy Policy</a>
-                <span>&bull;</span>
-                <a href="/terms" class="hover:text-white underline">Terms of Service</a>
-                <span>&bull;</span>
-                <a href="/data-deletion" class="hover:text-white underline">Data Deletion</a>
-            </div>
-            <div class="mt-2.5 text-center text-[11px] text-gray-400 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-                <span class="text-gray-500">Developer Connections:</span>
-                <a href="https://www.youtube.com/@Dot.deepak" target="_blank" rel="noopener noreferrer" class="text-red-300 hover:underline">YouTube</a>
-                <span>&bull;</span>
-                <a href="https://www.instagram.com/dot.deepax/" target="_blank" rel="noopener noreferrer" class="text-pink-300 hover:underline">Instagram</a>
-                <span>&bull;</span>
-                <a href="https://www.deepaktusir.in" target="_blank" rel="noopener noreferrer" class="text-amber-300 hover:underline">Website</a>
-                <span>&bull;</span>
-                <a href="https://in.pinterest.com/deepaktusir1/" target="_blank" rel="noopener noreferrer" class="text-rose-300 hover:underline">Pinterest</a>
-            </div>
-        </div>
+                <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+                    <span class="text-light-outline">Developer Connections:</span>
+                    <a href="https://www.youtube.com/@Dot.deepak" target="_blank" rel="noopener noreferrer" class="text-red-700 hover:underline font-medium">YouTube</a>
+                    <span>&bull;</span>
+                    <a href="https://www.instagram.com/dot.deepax/" target="_blank" rel="noopener noreferrer" class="text-pink-700 hover:underline font-medium">Instagram</a>
+                    <span>&bull;</span>
+                    <a href="https://www.deepaktusir.in" target="_blank" rel="noopener noreferrer" class="text-light-primary hover:underline font-medium">Website</a>
+                    <span>&bull;</span>
+                    <a href="https://in.pinterest.com/deepaktusir1/" target="_blank" rel="noopener noreferrer" class="text-rose-700 hover:underline font-medium">Pinterest</a>
+                </div>
+            </footer>
+        </main>
     </div>
 
     <script>
-        lucide.createIcons();
-
         function togglePasswordVisibility(inputId, iconId) {
             const input = document.getElementById(inputId);
             const icon = document.getElementById(iconId);
+            if (!input || !icon) return;
             if (input.type === 'password') {
                 input.type = 'text';
-                icon.setAttribute('data-lucide', 'eye-off');
+                icon.textContent = 'visibility_off';
             } else {
                 input.type = 'password';
-                icon.setAttribute('data-lucide', 'eye');
+                icon.textContent = 'visibility';
             }
-            lucide.createIcons();
         }
 
         async function handleLogin(e) {
@@ -238,12 +218,10 @@
             errorBox.classList.add('hidden');
             successBox.classList.add('hidden');
 
-            // Button loading state
             submitBtn.disabled = true;
             btnText.textContent = 'Verifying credentials...';
             btnIcon.classList.add('animate-spin');
-            btnIcon.setAttribute('data-lucide', 'loader-2');
-            lucide.createIcons();
+            btnIcon.textContent = 'progress_activity';
 
             try {
                 const res = await fetch('/api/user/login', {
@@ -260,7 +238,6 @@
                 successBox.classList.remove('hidden');
                 btnText.textContent = 'Signed in! Redirecting...';
 
-                // Read next param from URL cleanly
                 const urlParams = new URLSearchParams(window.location.search);
                 const rawNext = urlParams.get('next') || '/';
                 const nextUrl = (rawNext.startsWith('/') && !rawNext.startsWith('/login') && !rawNext.startsWith('/signup')) ? rawNext : '/';
@@ -273,10 +250,9 @@
                 errorMessage.textContent = err.message;
                 errorBox.classList.remove('hidden');
                 submitBtn.disabled = false;
-                btnText.textContent = 'Sign In to Dashboard';
+                btnText.textContent = 'Log In';
                 btnIcon.classList.remove('animate-spin');
-                btnIcon.setAttribute('data-lucide', 'arrow-right');
-                lucide.createIcons();
+                btnIcon.textContent = 'arrow_forward';
             }
         }
     </script>
