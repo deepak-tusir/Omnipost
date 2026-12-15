@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OmniPost — Multi-Platform Social Studio &amp; Scheduler</title>
+    <link rel="icon" type="image/svg+xml" href="/static/img/omnipost-logo.svg">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script id="tailwind-config">
         globalThis.tailwind = globalThis.tailwind || {};
@@ -108,9 +109,7 @@
         <div class="space-y-3">
             <div class="h-16 flex items-center justify-between px-5 border-b border-light-outline-variant">
                 <button type="button" onclick="switchView('dashboard')" class="flex items-center gap-2.5 cursor-pointer">
-                    <div class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
-                        <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">video_library</span>
-                    </div>
+                    <img src="/static/img/omnipost-logo.svg" alt="OmniPost" class="w-9 h-9 rounded-md shadow-sm shrink-0">
                     <span class="font-headline text-headline-md text-light-on-surface">OmniPost</span>
                 </button>
                 <button type="button" onclick="closeMobileSidebar()" class="p-1.5 rounded-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low cursor-pointer" aria-label="Close Menu">
@@ -192,9 +191,7 @@
                         <span class="material-symbols-outlined text-[20px]">menu</span>
                     </button>
                     <button type="button" onclick="switchView('dashboard')" class="flex items-center gap-gutter-sm cursor-pointer">
-                        <div class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
-                            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">video_library</span>
-                        </div>
+                        <img src="/static/img/omnipost-logo.svg" alt="OmniPost" class="w-9 h-9 rounded-md shadow-sm shrink-0">
                         <span class="font-headline text-headline-md text-light-on-surface">OmniPost</span>
                     </button>
                 </div>
