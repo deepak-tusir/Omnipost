@@ -80,6 +80,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (hash && hash !== currentView) switchView(hash, false);
     });
 
+    // Clean up stale OAuth toast if browser restores page from bfcache
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted) dismissOAuthToast();
+    });
+
     // Close mobile sidebar on Escape
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeMobileSidebar();
@@ -124,6 +129,9 @@ function initViewRouter(overrideView = null) {
 function switchView(viewName, updateHash = true) {
     currentView = viewName;
     closeMobileSidebar();
+    if (viewName !== 'accounts') {
+        dismissOAuthToast();
+    }
     if (updateHash) {
         window.location.hash = viewName;
     }
@@ -686,12 +694,31 @@ async function syncMetaAccounts() {
     }
 }
 
+let oauthToastTimer = null;
+
+function dismissOAuthToast() {
+    if (oauthToastTimer) {
+        clearTimeout(oauthToastTimer);
+        oauthToastTimer = null;
+    }
+    const toast = document.getElementById('oauthToast');
+    if (toast) {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+        toast.style.display = 'none';
+        toast.innerHTML = '';
+    }
+}
+
 function checkOAuthRedirectParams() {
     let searchStr = window.location.search;
     if (!searchStr && window.location.hash && window.location.hash.includes('?')) {
         searchStr = '?' + window.location.hash.split('?').slice(1).join('?');
     }
-    if (!searchStr) return false;
+    if (!searchStr) {
+        dismissOAuthToast();
+        return false;
+    }
 
     const urlParams = new URLSearchParams(searchStr);
     const successType = urlParams.get('oauth_success');
@@ -699,43 +726,52 @@ function checkOAuthRedirectParams() {
     if (!successType && !oauthError) return false;
 
     // Clean the URL query parameters immediately to prevent any re-trigger loops
-    window.history.replaceState({}, document.title, window.location.pathname + '#accounts');
+    try {
+        window.history.replaceState({}, document.title, window.location.pathname + '#accounts');
+    } catch (_) {}
+
+    // Deduplicate within this browser tab session so Back/Forward/re-render never repeats the toast
+    const toastSig = `${successType || ''}|${oauthError || ''}|${urlParams.get('channel') || ''}|${urlParams.get('pages') || ''}|${urlParams.get('igs') || ''}`;
+    try {
+        if (sessionStorage.getItem('omnipost_last_oauth_toast') === toastSig) {
+            dismissOAuthToast();
+            return true;
+        }
+        sessionStorage.setItem('omnipost_last_oauth_toast', toastSig);
+    } catch (_) {}
 
     const toast = document.getElementById('oauthToast');
     if (!toast) return true;
 
+    if (oauthToastTimer) {
+        clearTimeout(oauthToastTimer);
+        oauthToastTimer = null;
+    }
+
     if (successType) {
         toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-emerald-500/10 border border-emerald-500/30 text-success';
+        let messageHtml = '<strong>Success!</strong> Account connected successfully.';
         if (successType === 'youtube') {
             const ch = urlParams.get('channel') || 'Channel';
-            toast.innerHTML = `
-                <div class="flex items-center space-x-2">
-                    <i data-lucide="check-circle" class="w-4 h-4 text-success"></i>
-                    <span><strong>Success!</strong> YouTube Channel '<strong>${escapeHtml(ch)}</strong>' connected successfully.</span>
-                </div>
-                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
-            `;
+            messageHtml = `<strong>Success!</strong> YouTube Channel '<strong>${escapeHtml(ch)}</strong>' connected successfully.`;
         } else if (successType === 'meta' || successType === 'facebook') {
             const pCount = urlParams.get('pages') || '0';
-            toast.innerHTML = `
-                <div class="flex items-center space-x-2">
-                    <i data-lucide="check-circle" class="w-4 h-4 text-success"></i>
-                    <span><strong>Success!</strong> Connected <strong>${escapeHtml(pCount)}</strong> Facebook Page(s) successfully.</span>
-                </div>
-                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
-            `;
+            messageHtml = `<strong>Success!</strong> Connected <strong>${escapeHtml(pCount)}</strong> Facebook Page(s) successfully.`;
         } else if (successType === 'instagram') {
             const igCount = urlParams.get('igs') || '0';
-            toast.innerHTML = `
-                <div class="flex items-center space-x-2">
-                    <i data-lucide="check-circle" class="w-4 h-4 text-success"></i>
-                    <span><strong>Success!</strong> Connected <strong>${escapeHtml(igCount)}</strong> Instagram profile(s) successfully.</span>
-                </div>
-                <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
-            `;
+            messageHtml = `<strong>Success!</strong> Connected <strong>${escapeHtml(igCount)}</strong> Instagram profile(s) successfully.`;
         }
+        toast.innerHTML = `
+            <div class="flex items-center space-x-2">
+                <i data-lucide="check-circle" class="w-4 h-4 text-success"></i>
+                <span>${messageHtml}</span>
+            </div>
+            <button type="button" onclick="dismissOAuthToast()" aria-label="Dismiss notification" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+        `;
+        toast.style.display = 'flex';
         toast.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
+        oauthToastTimer = setTimeout(dismissOAuthToast, 8000);
     } else if (oauthError) {
         toast.className = 'text-xs p-4 rounded-2xl font-mono flex items-center justify-between shadow-lg bg-red-500/10 border border-red-500/30 text-red-700';
         toast.innerHTML = `
@@ -743,10 +779,12 @@ function checkOAuthRedirectParams() {
                 <i data-lucide="alert-triangle" class="w-4 h-4 text-red-600"></i>
                 <span><strong>Connection Error:</strong> ${escapeHtml(oauthError)}</span>
             </div>
-            <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <button type="button" onclick="dismissOAuthToast()" aria-label="Dismiss notification" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
         `;
+        toast.style.display = 'flex';
         toast.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
+        oauthToastTimer = setTimeout(dismissOAuthToast, 12000);
     }
     return true;
 }
@@ -891,16 +929,83 @@ if (uploadForm) {
 
         const publishBtn = document.getElementById('publishBtn');
         const publishBtnText = document.getElementById('publishBtnText');
+        const jobTrackerCard = document.getElementById('jobTrackerCard');
+        const jobStatusBadge = document.getElementById('jobStatusBadge');
+        const progressBar = document.getElementById('progressBar');
+        const progressPercent = document.getElementById('progressPercent');
+        const progressMessage = document.getElementById('progressMessage');
+        const logTerminal = document.getElementById('logTerminal');
+        const resultsBox = document.getElementById('resultsBox');
+
         publishBtn.disabled = true;
-        publishBtnText.textContent = isScheduledMode ? 'Scheduling...' : 'Uploading & Queuing...';
+        publishBtnText.textContent = isScheduledMode ? 'Uploading & Scheduling...' : 'Uploading Video...';
+
+        if (!isScheduledMode && jobTrackerCard) {
+            jobTrackerCard.classList.remove('hidden');
+            if (resultsBox) resultsBox.classList.add('hidden');
+            if (progressBar) progressBar.style.width = '2%';
+            if (progressPercent) progressPercent.textContent = '0%';
+            if (progressMessage) progressMessage.textContent = 'Transferring video to OmniPost server...';
+            if (jobStatusBadge) {
+                jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-500/20 text-light-primary border border-blue-500/30';
+                jobStatusBadge.textContent = 'Transferring';
+            }
+            if (logTerminal) {
+                logTerminal.innerHTML = '<div class="text-light-primary">Uploading video file to OmniPost server before platform distribution...</div>';
+            }
+        }
 
         try {
-            const res = await fetch('/api/publish', {
-                method: 'POST',
-                body: formData
+            const data = await new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', '/api/publish', true);
+                xhr.timeout = 0; // Let large video uploads finish without artificial client XHR cutoff
+
+                xhr.upload.onprogress = (ev) => {
+                    if (ev.lengthComputable && ev.total > 0) {
+                        const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+                        const loadedMb = (ev.loaded / (1024 * 1024)).toFixed(1);
+                        const totalMb = (ev.total / (1024 * 1024)).toFixed(1);
+                        publishBtnText.textContent = isScheduledMode ? `Uploading (${pct}%)...` : `Uploading (${pct}%)...`;
+                        if (!isScheduledMode) {
+                            // Map local client->server transfer to 0-15% of tracker bar until background job kicks in
+                            const barPct = Math.max(2, Math.round(pct * 0.15));
+                            if (progressBar) progressBar.style.width = `${barPct}%`;
+                            if (progressPercent) progressPercent.textContent = `${pct}%`;
+                            if (progressMessage) progressMessage.textContent = `Uploading video to server (${loadedMb} MB / ${totalMb} MB)...`;
+                        }
+                    }
+                };
+
+                xhr.onload = () => {
+                    if (xhr.status === 401) {
+                        window.location.href = '/login';
+                        reject(new Error('Session expired. Redirecting to login...'));
+                        return;
+                    }
+                    let parsed = {};
+                    try {
+                        parsed = JSON.parse(xhr.responseText || '{}');
+                    } catch (_) {
+                        parsed = {};
+                    }
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        resolve(parsed);
+                    } else {
+                        const detail = parsed.detail || parsed.message || `Server returned HTTP ${xhr.status}`;
+                        reject(new Error(detail));
+                    }
+                };
+
+                xhr.onerror = () => {
+                    reject(new Error('Connection interrupted while uploading video (network drop or server restarted). Please retry.'));
+                };
+                xhr.onabort = () => {
+                    reject(new Error('Video upload was cancelled.'));
+                };
+
+                xhr.send(formData);
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.detail || 'Publishing request failed');
 
             if (data.scheduled) {
                 alert(`✓ Post Scheduled successfully for ${data.job.scheduled_time}!`);
@@ -914,9 +1019,14 @@ if (uploadForm) {
             startJobTracker(data.job_id);
 
         } catch (err) {
-            alert(`Error: ${err.message}`);
+            if (progressMessage) progressMessage.textContent = `❌ ${err.message}`;
+            if (jobStatusBadge) {
+                jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-600 border border-red-500/30';
+                jobStatusBadge.textContent = 'Upload Failed';
+            }
+            alert(`Upload / Publish Error: ${err.message}`);
             publishBtn.disabled = false;
-            publishBtnText.textContent = '🚀 Publish Everywhere';
+            publishBtnText.textContent = isScheduledMode ? '⏰ Schedule Across Accounts' : '🚀 Publish Everywhere';
         }
     });
 }
@@ -938,10 +1048,44 @@ function startJobTracker(jobId) {
 
     if (pollInterval) clearInterval(pollInterval);
 
+    let consecutivePollErrors = 0;
+    let pollInFlight = false;
+
+    const handlePollAbort = (msg) => {
+        clearInterval(pollInterval);
+        pollInterval = null;
+        if (progressMessage) progressMessage.textContent = `❌ ${msg}`;
+        if (jobStatusBadge) {
+            jobStatusBadge.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-600 border border-red-500/30';
+            jobStatusBadge.textContent = 'Connection Lost';
+        }
+        if (logTerminal) {
+            logTerminal.innerHTML += `<div class="text-red-600 font-medium">${escapeHtml(msg)}</div>`;
+            logTerminal.scrollTop = logTerminal.scrollHeight;
+        }
+        const publishBtn = document.getElementById('publishBtn');
+        const publishBtnText = document.getElementById('publishBtnText');
+        if (publishBtn) publishBtn.disabled = false;
+        if (publishBtnText) publishBtnText.textContent = isScheduledMode ? '⏰ Schedule Across Accounts' : '🚀 Publish Everywhere';
+    };
+
     pollInterval = setInterval(async () => {
+        if (pollInFlight) return;
+        pollInFlight = true;
         try {
             const res = await fetch(`/api/jobs/${jobId}`);
-            if (!res.ok) return;
+            if (res.status === 404) {
+                handlePollAbort('Publishing job state was lost (server may have restarted). Check Drafts & History.');
+                return;
+            }
+            if (!res.ok) {
+                consecutivePollErrors += 1;
+                if (consecutivePollErrors >= 6) {
+                    handlePollAbort(`Unable to reach status endpoint (HTTP ${res.status}). Check Drafts & History.`);
+                }
+                return;
+            }
+            consecutivePollErrors = 0;
             const job = await res.json();
 
             if (progressBar) progressBar.style.width = `${job.progress}%`;
@@ -966,6 +1110,7 @@ function startJobTracker(jobId) {
                     jobStatusBadge.textContent = 'Success';
                 }
                 clearInterval(pollInterval);
+                pollInterval = null;
                 finishJob(job);
             } else if (job.status === 'PARTIAL' || job.status === 'PARTIAL_SUCCESS') {
                 if (progressMessage) progressMessage.textContent = 'Finished with some platform warnings/errors.';
@@ -974,6 +1119,7 @@ function startJobTracker(jobId) {
                     jobStatusBadge.textContent = 'Partial Success';
                 }
                 clearInterval(pollInterval);
+                pollInterval = null;
                 finishJob(job);
             } else if (job.status === 'FAILED') {
                 if (progressMessage) progressMessage.textContent = '❌ Upload failed across all targets.';
@@ -982,6 +1128,7 @@ function startJobTracker(jobId) {
                     jobStatusBadge.textContent = 'Failed';
                 }
                 clearInterval(pollInterval);
+                pollInterval = null;
                 finishJob(job);
             }
 
@@ -1000,6 +1147,12 @@ function startJobTracker(jobId) {
 
         } catch (e) {
             console.error('Polling error:', e);
+            consecutivePollErrors += 1;
+            if (consecutivePollErrors >= 6) {
+                handlePollAbort('Network disconnected while polling job status. Please check Drafts & History.');
+            }
+        } finally {
+            pollInFlight = false;
         }
     }, 1200);
 }
@@ -1020,7 +1173,7 @@ function finishJob(job) {
     const publishBtn = document.getElementById('publishBtn');
     const publishBtnText = document.getElementById('publishBtnText');
     if (publishBtn) publishBtn.disabled = false;
-    if (publishBtnText) publishBtnText.textContent = '🚀 Publish Everywhere';
+    if (publishBtnText) publishBtnText.textContent = isScheduledMode ? '⏰ Schedule Across Accounts' : '🚀 Publish Everywhere';
 
     const resultsBox = document.getElementById('resultsBox');
     const resultsLinks = document.getElementById('resultsLinks');

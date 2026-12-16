@@ -4,7 +4,7 @@ import json
 import shutil
 import uuid
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
@@ -179,7 +179,11 @@ PUBLIC_EXACT_PATHS = {
     "/privacy-policy",
     "/terms",
     "/data-deletion",
-    "/favicon.ico"
+    "/favicon.ico",
+    "/robots.txt",
+    "/llms.txt",
+    "/security.txt",
+    "/.well-known/security.txt",
 }
 PUBLIC_PREFIXES = ("/static",)
 
@@ -343,6 +347,61 @@ async def data_deletion_page(request: Request):
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     return FileResponse(BASE_DIR / "web" / "static" / "img" / "omnipost-logo.svg", media_type="image/svg+xml")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt():
+    content = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Allow: /privacy\n"
+        "Allow: /privacy-policy\n"
+        "Allow: /terms\n"
+        "Allow: /data-deletion\n"
+        "Allow: /llms.txt\n"
+        "Allow: /.well-known/security.txt\n"
+        "Disallow: /api/\n"
+        "Disallow: /login\n"
+        "Disallow: /signup\n"
+        "Disallow: /uploads/\n"
+    )
+    return Response(content=content, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/llms.txt", include_in_schema=False)
+async def llms_txt(request: Request):
+    base_url = get_effective_base_url(request)
+    content = (
+        "# OmniPost\n\n"
+        "> Multi-platform short-form video creator studio for publishing and scheduling YouTube Shorts, Facebook Reels, and Instagram Reels from a unified dashboard.\n\n"
+        "## Public Pages\n"
+        f"- [Home]({base_url}/)\n"
+        f"- [Privacy Policy]({base_url}/privacy)\n"
+        f"- [Terms of Service]({base_url}/terms)\n"
+        f"- [User Data Deletion]({base_url}/data-deletion)\n"
+        f"- [Security Policy]({base_url}/.well-known/security.txt)\n\n"
+        "## Core Capabilities\n"
+        "- Multi-channel YouTube Shorts publishing via Google OAuth 2.0\n"
+        "- Multi-page Facebook Reels & Instagram Reels publishing via Meta Graph API\n"
+        "- Scheduled publishing queues, bulk upload batches, media library (2 GB quota per user), and analytics\n"
+    )
+    return Response(content=content, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/.well-known/security.txt", include_in_schema=False)
+@app.get("/security.txt", include_in_schema=False)
+async def security_txt(request: Request):
+    base_url = get_effective_base_url(request)
+    contact_email = (os.getenv("CONTACT_EMAIL") or "dtusirr@gmail.com").strip()
+    expires_iso = (datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    content = (
+        f"Contact: mailto:{contact_email}\n"
+        f"Canonical: {base_url}/.well-known/security.txt\n"
+        f"Expires: {expires_iso}\n"
+        "Preferred-Languages: en, hi\n"
+        f"Policy: {base_url}/privacy\n"
+    )
+    return Response(content=content, media_type="text/plain; charset=utf-8")
 
 
 @app.get("/login", response_class=HTMLResponse)
@@ -595,7 +654,7 @@ async def delete_schedule_api(request: Request, schedule_id: str):
 # PUBLISH / SCHEDULE PIPELINE ENDPOINT
 # ------------------------------------------------------------------------------
 @app.post("/api/publish")
-async def api_publish_video(
+def api_publish_video(
     request: Request,
     video: Optional[UploadFile] = File(None),
     existing_video_path: Optional[str] = Form(None),
@@ -625,13 +684,21 @@ async def api_publish_video(
     tag_list = [t.strip() for t in tags.split(",") if t.strip()]
     scheduled_mode = is_scheduled.lower() in ("true", "1", "yes")
 
+    defer_r2_upload_filename: Optional[str] = None
     if video and video.filename:
         saved_path, unique_filename, _, _ = validate_and_save_upload(
             video, allowed_extensions=VIDEO_EXTENSIONS, prefix_len=12
         )
-        stored_video_path, relative_url = r2_storage.persist_uploaded_file(
-            saved_path, unique_filename, cleanup_local=scheduled_mode
-        )
+        if scheduled_mode:
+            stored_video_path, relative_url = r2_storage.persist_uploaded_file(
+                saved_path, unique_filename, cleanup_local=True
+            )
+        else:
+            # Defer slow R2 backup into background publishing thread so /api/publish
+            # returns immediately instead of timing out behind reverse proxies.
+            stored_video_path = str(saved_path)
+            relative_url = f"uploads/{unique_filename}"
+            defer_r2_upload_filename = unique_filename
     elif existing_video_path:
         raw_existing = existing_video_path.strip()
         if not is_safe_media_reference(raw_existing):
@@ -711,7 +778,8 @@ async def api_publish_video(
             "privacy_status": privacy,
             "relative_web_url": relative_url,
             "platform_metadata": meta_dict,
-            "user_id": user_id
+            "user_id": user_id,
+            "defer_r2_upload_filename": defer_r2_upload_filename,
         },
         daemon=True
     ).start()
@@ -728,9 +796,33 @@ async def api_publish_video(
 async def api_job_status(request: Request, job_id: str):
     user_id = _get_user_id(request)
     job = orchestrator.get_job(job_id, user_id=user_id)
-    if not job:
+    if job:
+        return job
+
+    # Fallback to persisted DB post record if worker restarted or job left memory
+    post = get_post(job_id, user_id=user_id)
+    if not post:
         raise HTTPException(status_code=404, detail="Job not found")
-    return job
+
+    raw_status = (post.get("status") or "").upper()
+    status_map = {
+        "PUBLISHING": "RUNNING",
+        "PUBLISHED": "SUCCESS",
+        "FAILED": "FAILED",
+        "PARTIAL_SUCCESS": "PARTIAL_SUCCESS",
+        "SCHEDULED": "SUCCESS",
+    }
+    mapped_status = status_map.get(raw_status, raw_status or "FAILED")
+    return {
+        "job_id": job_id,
+        "status": mapped_status,
+        "progress": 50.0 if mapped_status == "RUNNING" else 100.0,
+        "results": post.get("results") or {},
+        "errors": post.get("errors") or {},
+        "logs": post.get("logs") or [],
+        "title": post.get("title") or "",
+        "user_id": post.get("user_id") or user_id,
+    }
 
 
 # ------------------------------------------------------------------------------
@@ -758,7 +850,7 @@ async def api_get_post(request: Request, post_id: str):
 
 
 @app.post("/api/drafts")
-async def api_save_draft(
+def api_save_draft(
     request: Request,
     title: str = Form(""),
     caption: str = Form(""),
@@ -1080,7 +1172,7 @@ async def api_ai_usage(request: Request):
 # MODULE 02: BULK UPLOAD & SCHEDULING ENDPOINTS
 # ------------------------------------------------------------------------------
 @app.post("/api/bulk/upload")
-async def api_bulk_upload(
+def api_bulk_upload(
     request: Request,
     files: List[UploadFile] = File(...),
     batch_name: Optional[str] = Form(None),
@@ -1253,7 +1345,7 @@ async def api_get_analytics_summary(request: Request, days: int = 30):
 
 
 @app.post("/api/analytics/sync")
-async def api_sync_analytics(request: Request):
+def api_sync_analytics(request: Request):
     current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
     user_id = current_user["id"] if current_user else None
     try:
@@ -1317,7 +1409,7 @@ async def api_list_media_assets(
 
 
 @app.post("/api/media/upload")
-async def api_upload_media_asset(
+def api_upload_media_asset(
     request: Request,
     file: UploadFile = File(...),
     folder_id: Optional[str] = Form(None)

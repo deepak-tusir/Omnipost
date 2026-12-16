@@ -239,9 +239,29 @@ class Orchestrator:
         scheduled_iso: Optional[str] = None,
         relative_web_url: Optional[str] = None,
         platform_metadata: Optional[Dict[str, Any]] = None,
-        user_id: Optional[str] = None
+        user_id: Optional[str] = None,
+        defer_r2_upload_filename: Optional[str] = None,
     ):
         downloaded_from_r2 = False
+        persisted_r2_ref: Optional[str] = None
+        if defer_r2_upload_filename and r2_storage.is_enabled():
+            try:
+                self.append_log(job_id, "☁️ Syncing uploaded video to cloud storage...", progress=3.0)
+                persisted_r2_ref, new_rel_url = r2_storage.persist_uploaded_file(
+                    Path(video_path), defer_r2_upload_filename, cleanup_local=False
+                )
+                if new_rel_url:
+                    relative_web_url = new_rel_url
+                try:
+                    update_post(job_id, {
+                        "video_path": persisted_r2_ref,
+                        "relative_video_url": relative_web_url or "",
+                    })
+                except Exception:
+                    pass
+            except Exception as r2_err:
+                self.append_log(job_id, f"⚠️ Cloud storage backup skipped (continuing with local copy): {r2_err}")
+
         try:
             video_file, downloaded_from_r2 = r2_storage.ensure_local_file(video_path)
         except Exception as fnf:
@@ -250,13 +270,13 @@ class Orchestrator:
             return
 
         if downloaded_from_r2:
-            self.append_log(job_id, f"☁️ Fetched media from Cloudflare R2: {video_file.name}", progress=3.0)
+            self.append_log(job_id, f"☁️ Fetched media from Cloudflare R2: {video_file.name}", progress=4.0)
 
         try:
             self._run_publish_pipeline_body(
                 job_id=job_id,
                 video_file=video_file,
-                raw_video_ref=str(video_path),
+                raw_video_ref=persisted_r2_ref or str(video_path),
                 title=title,
                 caption=caption,
                 tags=tags,
@@ -267,8 +287,12 @@ class Orchestrator:
                 platform_metadata=platform_metadata,
                 user_id=user_id,
             )
+        except Exception as unexpected_err:
+            err_str = str(unexpected_err).strip() or repr(unexpected_err)
+            self.append_log(job_id, f"❌ Unexpected pipeline error: {err_str}")
+            self.set_job_completed(job_id, {}, {"pipeline": err_str})
         finally:
-            if r2_storage.is_enabled():
+            if r2_storage.is_enabled() and (downloaded_from_r2 or persisted_r2_ref):
                 r2_storage.cleanup_temp_local(video_file)
 
     def _run_publish_pipeline_body(

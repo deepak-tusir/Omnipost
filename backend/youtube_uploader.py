@@ -7,6 +7,8 @@ import http.client
 import re
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Callable
+import httplib2
+import google_auth_httplib2
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -233,7 +235,9 @@ class YouTubeUploader:
             progress_callback(5.0, "Initiating YouTube chunked upload...")
 
         def _execute_resumable(active_creds: Credentials) -> Dict[str, Any]:
-            yt_client = build("youtube", "v3", credentials=active_creds, cache_discovery=False)
+            # Enforce 60s socket timeout per chunk so stalled sockets trigger retry instead of hanging 5-7 mins
+            authed_http = google_auth_httplib2.AuthorizedHttp(active_creds, http=httplib2.Http(timeout=60))
+            yt_client = build("youtube", "v3", http=authed_http, cache_discovery=False)
             media = MediaFileUpload(
                 str(video_file),
                 chunksize=chunk_size,

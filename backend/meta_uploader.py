@@ -31,6 +31,72 @@ class MetaUploader:
             raw_pub = f"https://{raw_pub}"
         self.public_base_url = raw_pub.rstrip("/")
 
+    def _upload_binary_with_retries(
+        self,
+        upload_url: str,
+        headers: Dict[str, str],
+        video_file: Path,
+        platform_label: str,
+        progress_callback: Optional[Callable[[float, str], None]] = None,
+        base_progress: float = 30.0,
+        max_retries: int = 2
+    ) -> requests.Response:
+        """
+        Streams video bytes to Meta rupload endpoints using bounded (connect, read)
+        socket timeouts and exponential backoff on transient failures instead of
+        hanging indefinitely until a 5-7 minute timeout fires.
+        """
+        last_error: Optional[Exception] = None
+        for attempt in range(max_retries + 1):
+            try:
+                if attempt > 0 and progress_callback:
+                    progress_callback(
+                        base_progress,
+                        f"[{platform_label}] Retrying binary upload ({attempt}/{max_retries})..."
+                    )
+                with open(video_file, "rb") as f:
+                    upload_res = requests.post(
+                        upload_url,
+                        headers=headers,
+                        data=f,
+                        timeout=(25, 120)
+                    )
+
+                if upload_res.status_code >= 500 and attempt < max_retries:
+                    last_error = RuntimeError(
+                        f"{platform_label} Binary Upload HTTP {upload_res.status_code}: {upload_res.text[:300]}"
+                    )
+                    time.sleep(min(8, 2 ** attempt))
+                    continue
+
+                if upload_res.status_code not in (200, 201):
+                    raise RuntimeError(
+                        f"{platform_label} Binary Upload Failed ({upload_res.status_code}): {upload_res.text[:300]}"
+                    )
+
+                try:
+                    up_json = upload_res.json()
+                    if isinstance(up_json, dict) and (up_json.get("success") is False or "error" in up_json):
+                        raise RuntimeError(f"{platform_label} Binary Upload API Error: {up_json}")
+                except ValueError:
+                    pass
+
+                return upload_res
+
+            except (
+                requests.exceptions.Timeout,
+                requests.exceptions.ConnectionError,
+                requests.exceptions.ChunkedEncodingError,
+            ) as net_err:
+                last_error = net_err
+                if attempt >= max_retries:
+                    break
+                time.sleep(min(8, 2 ** attempt))
+
+        raise RuntimeError(
+            f"{platform_label} Binary Upload timed out or failed after {max_retries + 1} attempts: {last_error}"
+        )
+
     # --------------------------------------------------------------------------
     # FACEBOOK PAGE REELS UPLOAD (Multi-Page & Scheduling Support)
     # --------------------------------------------------------------------------
@@ -81,25 +147,21 @@ class MetaUploader:
         if progress_callback:
             progress_callback(30.0, f"[Facebook] Uploading binary ({round(file_size/(1024*1024), 2)} MB)...")
 
-        # Phase 2: Upload binary bytes to upload_url
+        # Phase 2: Upload binary bytes to upload_url with chunk/socket timeout + retry
         headers = {
             "Authorization": f"OAuth {target_page_token}",
             "offset": "0",
             "file_size": str(file_size),
             "Content-Type": "application/octet-stream",
         }
-        with open(video_file, "rb") as f:
-            upload_res = requests.post(upload_url, headers=headers, data=f, timeout=300)
-
-        if upload_res.status_code not in (200, 201):
-            raise RuntimeError(f"Facebook binary upload failed (HTTP {upload_res.status_code}): {upload_res.text}")
-
-        try:
-            up_json = upload_res.json()
-            if up_json.get("success") is False or "error" in up_json:
-                raise RuntimeError(f"Facebook binary upload rejected: {up_json}")
-        except ValueError:
-            pass
+        upload_res = self._upload_binary_with_retries(
+            upload_url=upload_url,
+            headers=headers,
+            video_file=video_file,
+            platform_label="Facebook",
+            progress_callback=progress_callback,
+            base_progress=30.0,
+        )
 
         if progress_callback:
             progress_callback(75.0, "[Facebook] Finalizing publication...")
@@ -257,16 +319,14 @@ class MetaUploader:
                 }
                 if progress_callback:
                     progress_callback(30.0, "[Instagram] Uploading video binary chunks...")
-                with open(video_file, "rb") as f:
-                    up_res = requests.post(upload_uri, headers=headers, data=f, timeout=300)
-                if up_res.status_code not in (200, 201):
-                    raise RuntimeError(f"Instagram binary upload failed (HTTP {up_res.status_code}): {up_res.text}")
-                try:
-                    up_json = up_res.json()
-                    if up_json.get("success") is False or "error" in up_json:
-                        raise RuntimeError(f"Instagram binary upload rejected: {up_json}")
-                except ValueError:
-                    pass
+                self._upload_binary_with_retries(
+                    upload_url=upload_uri,
+                    headers=headers,
+                    video_file=video_file,
+                    platform_label="Instagram",
+                    progress_callback=progress_callback,
+                    base_progress=30.0,
+                )
 
         if "error" in data:
             error_msg = data["error"].get("message", str(data["error"]))
@@ -286,18 +346,18 @@ class MetaUploader:
             progress_callback(50.0, f"[Instagram] Container created ({container_id}). Processing...")
 
         status_url = f"{ig_api_base}/{container_id}"
-        max_attempts = 30
+        max_attempts = 45
         attempt = 0
         container_ready = False
 
         while attempt < max_attempts:
-            time.sleep(4)
+            time.sleep(3)
             attempt += 1
             try:
                 check_res = requests.get(
                     status_url,
                     params={"fields": "status_code,status", "access_token": target_token},
-                    timeout=30
+                    timeout=(15, 25)
                 )
                 if not check_res.ok:
                     continue
@@ -308,7 +368,7 @@ class MetaUploader:
 
             if progress_callback:
                 progress_callback(
-                    50.0 + min(35.0, attempt * 2),
+                    50.0 + min(35.0, attempt * 1.2),
                     f"[Instagram] Processing: {status_code or 'IN_PROGRESS'} ({attempt}/{max_attempts})..."
                 )
 
@@ -319,7 +379,7 @@ class MetaUploader:
                 raise RuntimeError(f"Instagram media processing failed: {check_data}")
 
         if not container_ready:
-            raise TimeoutError("Instagram video processing timed out after 120 seconds.")
+            raise TimeoutError("Instagram video processing timed out after 135 seconds.")
 
         # Publish container
         if progress_callback:
