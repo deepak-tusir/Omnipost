@@ -97,6 +97,41 @@ class MetaUploader:
             f"{platform_label} Binary Upload timed out or failed after {max_retries + 1} attempts: {last_error}"
         )
 
+    def _post_meta_form_with_retries(
+        self,
+        url: str,
+        payload: Dict[str, Any],
+        step_label: str,
+        timeout: tuple[int, int] = (15, 60),
+        max_retries: int = 2
+    ) -> Dict[str, Any]:
+        """Posts form/JSON API steps to Meta Graph API with retry + non-JSON gateway guard."""
+        last_error: Optional[Exception] = None
+        for attempt in range(max_retries + 1):
+            try:
+                res = requests.post(url, data=payload, timeout=timeout)
+                if res.status_code >= 500 and attempt < max_retries:
+                    last_error = RuntimeError(f"{step_label} HTTP {res.status_code}: {res.text[:300]}")
+                    time.sleep(min(6, 2 ** attempt))
+                    continue
+                try:
+                    data = res.json()
+                except ValueError:
+                    raise RuntimeError(f"{step_label} returned non-JSON response (HTTP {res.status_code}): {res.text[:300]}")
+                if not isinstance(data, dict):
+                    raise RuntimeError(f"{step_label} returned unexpected response: {str(data)[:300]}")
+                return data
+            except (
+                requests.exceptions.Timeout,
+                requests.exceptions.ConnectionError,
+                requests.exceptions.ChunkedEncodingError,
+            ) as net_err:
+                last_error = net_err
+                if attempt >= max_retries:
+                    break
+                time.sleep(min(6, 2 ** attempt))
+        raise RuntimeError(f"{step_label} failed after {max_retries + 1} attempts: {last_error}")
+
     # --------------------------------------------------------------------------
     # FACEBOOK PAGE REELS UPLOAD (Multi-Page & Scheduling Support)
     # --------------------------------------------------------------------------
@@ -132,8 +167,7 @@ class MetaUploader:
             "upload_phase": "start",
             "access_token": target_page_token
         }
-        res = requests.post(init_url, data=init_payload, timeout=30)
-        data = res.json()
+        data = self._post_meta_form_with_retries(init_url, init_payload, "Meta FB Init", timeout=(15, 30))
 
         if "error" in data:
             raise RuntimeError(f"Meta FB Init Error: {data['error'].get('message', data['error'])}")
@@ -180,8 +214,7 @@ class MetaUploader:
         else:
             finish_payload["video_state"] = "PUBLISHED"
 
-        finish_res = requests.post(init_url, data=finish_payload, timeout=30)
-        finish_data = finish_res.json()
+        finish_data = self._post_meta_form_with_retries(init_url, finish_payload, "Facebook Finish", timeout=(15, 45))
 
         if "error" in finish_data or finish_data.get("success") is False:
             err_detail = finish_data.get("error", {}).get("message") if isinstance(finish_data.get("error"), dict) else finish_data
@@ -301,12 +334,10 @@ class MetaUploader:
 
         if video_url:
             container_payload["video_url"] = video_url
-            res = requests.post(container_url, data=container_payload, timeout=60)
-            data = res.json()
+            data = self._post_meta_form_with_retries(container_url, container_payload, "Instagram Container Init", timeout=(15, 60))
         else:
             container_payload["upload_type"] = "resumable"
-            res = requests.post(container_url, data=container_payload, timeout=60)
-            data = res.json()
+            data = self._post_meta_form_with_retries(container_url, container_payload, "Instagram Container Init", timeout=(15, 60))
 
             if "uri" in data:
                 upload_uri = data["uri"]
@@ -390,8 +421,7 @@ class MetaUploader:
             "creation_id": container_id,
             "access_token": target_token
         }
-        pub_res = requests.post(publish_url, data=publish_payload, timeout=60)
-        pub_data = pub_res.json()
+        pub_data = self._post_meta_form_with_retries(publish_url, publish_payload, "Instagram Publish", timeout=(15, 60))
 
         if "error" in pub_data:
             raise RuntimeError(f"Instagram Publish Error: {pub_data['error'].get('message', pub_data['error'])}")

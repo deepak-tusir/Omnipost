@@ -531,7 +531,7 @@ async def get_accounts_api(request: Request):
 
 
 @app.post("/api/accounts/sync-meta")
-async def sync_meta_api(request: Request, payload: Optional[Dict[str, str]] = Body(None)):
+def sync_meta_api(request: Request, payload: Optional[Dict[str, str]] = Body(None)):
     user_id = _get_user_id(request)
     token = payload.get("user_token") if payload else None
     try:
@@ -544,7 +544,7 @@ async def sync_meta_api(request: Request, payload: Optional[Dict[str, str]] = Bo
 
 
 @app.post("/api/accounts/add-facebook-page")
-async def add_facebook_page_api(request: Request, payload: Dict[str, str] = Body(...)):
+def add_facebook_page_api(request: Request, payload: Dict[str, str] = Body(...)):
     user_id = _get_user_id(request)
     page_id = payload.get("page_id", "").strip()
     if not page_id:
@@ -561,7 +561,7 @@ async def add_facebook_page_api(request: Request, payload: Dict[str, str] = Body
 
 
 @app.post("/api/accounts/auth-youtube")
-async def auth_youtube_api(request: Request, payload: Dict[str, str] = Body(...)):
+def auth_youtube_api(request: Request, payload: Dict[str, str] = Body(...)):
     user_id = _get_user_id(request)
     label = payload.get("label", "Channel").strip()
     safe_slug = "".join([c if c.isalnum() else "_" for c in label]).lower()
@@ -969,7 +969,7 @@ async def api_delete_post(request: Request, post_id: str):
 
 
 @app.post("/api/posts/{post_id}/retry")
-async def api_retry_failed_targets(request: Request, post_id: str):
+def api_retry_failed_targets(request: Request, post_id: str):
     user_id = _get_user_id(request)
     post = get_post(post_id, user_id=user_id)
     if not post:
@@ -1020,20 +1020,47 @@ async def api_retry_failed_targets(request: Request, post_id: str):
 
     update_post(post_id, {"status": "PUBLISHING"}, user_id=user_id)
 
+    def _run_retry_and_sync_parent():
+        orchestrator.execute_publish_pipeline(
+            job_id=job_id,
+            video_path=retry_video_ref,
+            title=post.get("title", ""),
+            caption=post.get("caption", ""),
+            tags=tag_list,
+            targets=failed_targets,
+            privacy_status=post.get("privacy", "public"),
+            relative_web_url=post.get("relative_video_url"),
+            platform_metadata=post.get("platform_metadata"),
+            user_id=user_id,
+        )
+        try:
+            finished_job = orchestrator.get_job(job_id) or {}
+            merged_results = dict(results or {})
+            new_results = finished_job.get("results") or {}
+            if isinstance(new_results, dict):
+                merged_results.update(new_results)
+            new_errors = finished_job.get("errors") or {}
+            if new_errors and not merged_results:
+                final_parent_status = "FAILED"
+            elif new_errors:
+                final_parent_status = "PARTIAL_SUCCESS"
+            else:
+                final_parent_status = "PUBLISHED"
+            update_post(
+                post_id,
+                {
+                    "status": final_parent_status,
+                    "results": merged_results,
+                    "errors": new_errors,
+                    "logs": (post.get("logs") or []) + (finished_job.get("logs") or []),
+                },
+                user_id=user_id,
+            )
+        except Exception as sync_err:
+            print(f"[Retry] Warning syncing parent post {post_id}: {sync_err}")
+
     threading.Thread(
-        target=orchestrator.execute_publish_pipeline,
-        kwargs={
-            "job_id": job_id,
-            "video_path": retry_video_ref,
-            "title": post.get("title", ""),
-            "caption": post.get("caption", ""),
-            "tags": tag_list,
-            "targets": failed_targets,
-            "privacy_status": post.get("privacy", "public"),
-            "relative_web_url": post.get("relative_video_url"),
-            "platform_metadata": post.get("platform_metadata"),
-            "user_id": user_id
-        },
+        target=_run_retry_and_sync_parent,
         daemon=True
     ).start()
 
@@ -1122,7 +1149,7 @@ ai_assistant = AIAssistant()
 
 
 @app.post("/api/ai/generate")
-async def api_ai_generate(request: Request, payload: Dict[str, Any] = Body(...)):
+def api_ai_generate(request: Request, payload: Dict[str, Any] = Body(...)):
     user_id = _get_user_id(request)
     check_rate_limit("ai", user_id, limit=30, window_seconds=300)
     topic = payload.get("topic", "").strip()
@@ -1263,7 +1290,7 @@ async def api_delete_bulk_batch(request: Request, batch_id: str):
 
 
 @app.post("/api/bulk/batches/{batch_id}/schedule")
-async def api_schedule_bulk_batch(request: Request, batch_id: str, payload: Dict[str, Any] = Body(...)):
+def api_schedule_bulk_batch(request: Request, batch_id: str, payload: Dict[str, Any] = Body(...)):
     user_id = _get_user_id(request)
     if not get_bulk_batch(batch_id, user_id=user_id):
         raise HTTPException(status_code=404, detail="Batch not found")
@@ -1282,7 +1309,7 @@ async def api_schedule_bulk_batch(request: Request, batch_id: str, payload: Dict
 
 
 @app.post("/api/bulk/batches/{batch_id}/ai-titles")
-async def api_ai_generate_bulk_titles(request: Request, batch_id: str, payload: Optional[Dict[str, Any]] = Body(None)):
+def api_ai_generate_bulk_titles(request: Request, batch_id: str, payload: Optional[Dict[str, Any]] = Body(None)):
     user_id = _get_user_id(request)
     items = get_bulk_batch_items(batch_id, user_id=user_id)
     if not items:

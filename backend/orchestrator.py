@@ -52,6 +52,16 @@ class Orchestrator:
         initial_log = f"[{time.strftime('%H:%M:%S')}] Job created. Targets ({len(normalized_targets)}): {', '.join(target_names)}"
 
         with _LOCK:
+            # Prune finished jobs older than 1 hour when memory cache grows beyond 100 entries
+            if len(_JOBS) >= 100:
+                cutoff = time.time() - 3600
+                stale_ids = [
+                    jid for jid, jval in _JOBS.items()
+                    if jval.get("status") in ("SUCCESS", "PARTIAL_SUCCESS", "FAILED")
+                    and float(jval.get("created_at") or 0) < cutoff
+                ]
+                for sid in stale_ids:
+                    _JOBS.pop(sid, None)
             _JOBS[job_id] = {
                 "id": job_id,
                 "user_id": user_id or "",

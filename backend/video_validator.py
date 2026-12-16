@@ -19,7 +19,7 @@ def get_video_metadata(video_path: Path | str) -> Dict[str, Any]:
     ]
 
     try:
-        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True, timeout=20)
         data = json.loads(result.stdout)
         
         # Extract video stream

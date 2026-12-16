@@ -604,7 +604,12 @@ def restore_scheduled_jobs_on_startup():
             print(f"[Scheduler] Warning restoring DB scheduled posts: {de}")
 
         for job in jobs:
-            if job.get("status") != "PENDING":
+            j_status = str(job.get("status") or "").upper()
+            if j_status == "RUNNING":
+                # Previous worker terminated mid-execution; recover or mark missed
+                j_status = "PENDING"
+                job["status"] = "PENDING"
+            if j_status != "PENDING":
                 continue
             try:
                 run_date = parse_iso_datetime(job.get("scheduled_time") or "")

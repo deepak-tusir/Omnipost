@@ -89,8 +89,12 @@ class _PgConnectionWrapper:
 def get_connection():
     if IS_POSTGRES and psycopg2 is not None:
         return _PgConnectionWrapper(DATABASE_URL)
-    conn = sqlite3.connect(str(DB_PATH))
+    conn = sqlite3.connect(str(DB_PATH), timeout=30.0)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout = 15000")
+    except Exception:
+        pass
     return conn
 
 
@@ -117,6 +121,12 @@ def init_db():
     """Initializes tables for users, social accounts, posts, drafts, history, templates & analytics."""
     with get_connection() as conn:
         cursor = conn.cursor()
+        if not IS_POSTGRES:
+            try:
+                cursor.execute("PRAGMA journal_mode = WAL")
+                cursor.execute("PRAGMA synchronous = NORMAL")
+            except Exception:
+                pass
         
         # User Authentication Table (Multi-User & SaaS Login)
         cursor.execute("""

@@ -28,6 +28,16 @@ function resolveMediaHref(url) {
     return '/' + raw;
 }
 
+async function safeParseJson(res) {
+    const text = await res.text();
+    if (!text) return {};
+    try {
+        return JSON.parse(text);
+    } catch (_) {
+        return { detail: `Server returned HTTP ${res.status}: ${text.slice(0, 140)}` };
+    }
+}
+
 // =============================================================================
 // INITIALIZATION & ROUTER
 // =============================================================================
@@ -676,7 +686,7 @@ async function syncMetaAccounts() {
     }
     try {
         const res = await fetch('/api/accounts/sync-meta', { method: 'POST' });
-        const data = await res.json();
+        const data = await safeParseJson(res);
         if (res.ok) {
             alert(`Meta Sync Success! Synced ${data.synced_facebook_pages} FB Pages & ${data.synced_instagram_accounts} IG accounts.`);
             await loadAccounts();
@@ -840,7 +850,7 @@ async function addManualPageId() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ page_id: pageId })
         });
-        const data = await res.json();
+        const data = await safeParseJson(res);
         if (res.ok) {
             const addedPage = data.page || data.account || {};
             const igNote = data.instagram ? ` (+ linked Instagram ${data.instagram.name})` : '';
@@ -1250,7 +1260,7 @@ async function saveCurrentAsDraft() {
 
     try {
         const res = await fetch('/api/drafts', { method: 'POST', body: formData });
-        const data = await res.json();
+        const data = await safeParseJson(res);
         if (res.ok) {
             alert('✓ Draft saved successfully!');
             loadDashboardStats();
@@ -1736,7 +1746,7 @@ async function retryPostTargets(postId) {
     if (!confirm('Re-trigger upload for failed targets on this post?')) return;
     try {
         const res = await fetch(`/api/posts/${postId}/retry`, { method: 'POST' });
-        const data = await res.json();
+        const data = await safeParseJson(res);
         if (res.ok) {
             alert(`✓ Retry started! Job ID: ${data.job_id}`);
             switchView('create');
@@ -3073,7 +3083,7 @@ async function syncAnalytics() {
 
     try {
         const res = await fetch('/api/analytics/sync', { method: 'POST' });
-        const json = await res.json();
+        const json = await safeParseJson(res);
         if (!res.ok) throw new Error(json.detail || 'Sync failed');
 
         await loadAnalytics(currentAnalyticsDays);
