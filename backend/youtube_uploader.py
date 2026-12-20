@@ -235,8 +235,15 @@ class YouTubeUploader:
             progress_callback(5.0, "Initiating YouTube chunked upload...")
 
         def _execute_resumable(active_creds: Credentials) -> Dict[str, Any]:
-            # Enforce 60s socket timeout per chunk so stalled sockets trigger retry instead of hanging 5-7 mins
-            authed_http = google_auth_httplib2.AuthorizedHttp(active_creds, http=httplib2.Http(timeout=60))
+            # Enforce 60s socket timeout per chunk so stalled sockets trigger retry instead of hanging 5-7 mins.
+            # Also exclude HTTP 308 (YouTube Resumable Upload "Resume Incomplete") from httplib2 redirects,
+            # matching googleapiclient.http.build_http() so chunked uploads don't fail with RedirectMissingLocation.
+            raw_http = httplib2.Http(timeout=60)
+            try:
+                raw_http.redirect_codes = raw_http.redirect_codes - {308}
+            except (AttributeError, TypeError):
+                pass
+            authed_http = google_auth_httplib2.AuthorizedHttp(active_creds, http=raw_http)
             yt_client = build("youtube", "v3", http=authed_http, cache_discovery=False)
             media = MediaFileUpload(
                 str(video_file),
