@@ -86,16 +86,59 @@ class _PgConnectionWrapper:
             self._conn.close()
 
 
+class _SqliteConnectionWrapper:
+    """
+    Context-manager wrapper for sqlite3.Connection that ALWAYS closes the underlying
+    OS file descriptor on exit, preventing '[Errno 24] Too many open files' leaks.
+    """
+    def __init__(self, db_path: str):
+        self._conn = sqlite3.connect(db_path, timeout=30.0)
+        self._conn.row_factory = sqlite3.Row
+        try:
+            self._conn.execute("PRAGMA busy_timeout = 15000")
+        except Exception:
+            pass
+
+    def cursor(self):
+        return self._conn.cursor()
+
+    def execute(self, sql: str, params: Any = None):
+        if params is not None:
+            return self._conn.execute(sql, params)
+        return self._conn.execute(sql)
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if exc_type is not None:
+                self._conn.rollback()
+            else:
+                self._conn.commit()
+        finally:
+            self.close()
+
+    def __del__(self):
+        self.close()
+
+
 def get_connection():
     if IS_POSTGRES and psycopg2 is not None:
         return _PgConnectionWrapper(DATABASE_URL)
-    conn = sqlite3.connect(str(DB_PATH), timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    try:
-        conn.execute("PRAGMA busy_timeout = 15000")
-    except Exception:
-        pass
-    return conn
+    return _SqliteConnectionWrapper(str(DB_PATH))
 
 
 def _ensure_column(cursor, table: str, column: str, definition: str):

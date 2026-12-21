@@ -4,6 +4,7 @@ import json
 import shutil
 import uuid
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import List, Optional, Dict, Any
@@ -1250,13 +1251,13 @@ def api_bulk_upload(
 
 
 @app.get("/api/bulk/batches")
-async def api_list_bulk_batches(request: Request, limit: int = 30):
+def api_list_bulk_batches(request: Request, limit: int = 30):
     user_id = _get_user_id(request)
     return list_bulk_batches(limit=limit, user_id=user_id)
 
 
 @app.get("/api/bulk/batches/{batch_id}")
-async def api_get_bulk_batch(request: Request, batch_id: str):
+def api_get_bulk_batch(request: Request, batch_id: str):
     user_id = _get_user_id(request)
     if not get_bulk_batch(batch_id, user_id=user_id):
         raise HTTPException(status_code=404, detail="Batch not found")
@@ -1265,7 +1266,7 @@ async def api_get_bulk_batch(request: Request, batch_id: str):
 
 
 @app.put("/api/bulk/items/{item_id}")
-async def api_update_bulk_item(request: Request, item_id: str, payload: Dict[str, Any] = Body(...)):
+def api_update_bulk_item(request: Request, item_id: str, payload: Dict[str, Any] = Body(...)):
     user_id = _get_user_id(request)
     if isinstance(payload.get("targets"), list):
         _validate_targets_ownership(payload["targets"], user_id)
@@ -1276,17 +1277,50 @@ async def api_update_bulk_item(request: Request, item_id: str, payload: Dict[str
 
 
 @app.delete("/api/bulk/items/{item_id}")
-async def api_delete_bulk_item(request: Request, item_id: str):
+def api_delete_bulk_item(request: Request, item_id: str):
     user_id = _get_user_id(request)
     success = delete_bulk_item(item_id, user_id=user_id)
     return {"success": success}
 
 
 @app.delete("/api/bulk/batches/{batch_id}")
-async def api_delete_bulk_batch(request: Request, batch_id: str):
+def api_delete_bulk_batch(request: Request, batch_id: str):
     user_id = _get_user_id(request)
     success = delete_bulk_batch(batch_id, user_id=user_id)
     return {"success": success}
+
+
+@app.post("/api/bulk/batches/{batch_id}/recalculate")
+def api_recalculate_bulk_times(request: Request, batch_id: str, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
+    if not get_bulk_batch(batch_id, user_id=user_id):
+        raise HTTPException(status_code=404, detail="Batch not found")
+    items = get_bulk_batch_items(batch_id, user_id=user_id)
+    if not items:
+        raise HTTPException(status_code=404, detail="Batch has no items")
+
+    mode = str(payload.get("mode") or "queue").strip()
+    try:
+        interval_hours = max(0.25, min(72.0, float(payload.get("interval_hours") or 2.0)))
+    except Exception:
+        interval_hours = 2.0
+    start_time = payload.get("start_time")
+
+    pending_items = [it for it in items if str(it.get("status") or "").upper() != "SCHEDULED"]
+    target_items = pending_items if pending_items else items
+    schedule_times = calculate_schedule_times(
+        count=len(target_items),
+        mode=mode,
+        start_time_iso=start_time,
+        interval_hours=interval_hours
+    )
+    for idx, it in enumerate(target_items):
+        if idx < len(schedule_times):
+            new_time = schedule_times[idx]
+            update_bulk_item(it["id"], {"scheduled_time": new_time}, user_id=user_id)
+            it["scheduled_time"] = new_time
+
+    return {"success": True, "items": get_bulk_batch_items(batch_id, user_id=user_id)}
 
 
 @app.post("/api/bulk/batches/{batch_id}/schedule")
@@ -1319,44 +1353,53 @@ def api_ai_generate_bulk_titles(request: Request, batch_id: str, payload: Option
     tone = (payload or {}).get("tone", "viral")
 
     updated_items = []
-    for item in items:
-        try:
-            res = ai_assistant.generate_social_content(
-                topic=item["title"] or item["file_name"],
-                language=language,
-                tone=tone,
-                num_suggestions=1,
-                user_id=user_id
-            )
-            data = res.get("data", {})
-            first_title = (data.get("titles") or [""])[0]
-            gen_desc = (data.get("descriptions") or {}).get("general", "")
-            yt_tags = ", ".join(data.get("tags", {}).get("youtube", []))
 
-            updates = {
-                "title": first_title or item["title"],
-                "caption": gen_desc or item.get("caption", ""),
-                "tags": yt_tags or item.get("tags", ""),
-                "platform_metadata": {
-                    "youtube": {
-                        "title": first_title,
-                        "description": data.get("descriptions", {}).get("youtube", ""),
-                        "tags": data.get("tags", {}).get("youtube", [])
-                    },
-                    "facebook": {
-                        "description": data.get("descriptions", {}).get("facebook", ""),
-                        "tags": data.get("tags", {}).get("facebook", [])
-                    },
-                    "instagram": {
-                        "caption": data.get("descriptions", {}).get("instagram", "")
-                    }
+    def _generate_for_item(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        res = ai_assistant.generate_social_content(
+            topic=item["title"] or item["file_name"],
+            language=language,
+            tone=tone,
+            num_suggestions=1,
+            user_id=user_id
+        )
+        data = res.get("data", {})
+        first_title = (data.get("titles") or [""])[0]
+        gen_desc = (data.get("descriptions") or {}).get("general", "")
+        yt_tags = ", ".join(data.get("tags", {}).get("youtube", []))
+
+        updates = {
+            "title": first_title or item["title"],
+            "caption": gen_desc or item.get("caption", ""),
+            "tags": yt_tags or item.get("tags", ""),
+            "platform_metadata": {
+                "youtube": {
+                    "title": first_title,
+                    "description": data.get("descriptions", {}).get("youtube", ""),
+                    "tags": data.get("tags", {}).get("youtube", [])
+                },
+                "facebook": {
+                    "description": data.get("descriptions", {}).get("facebook", ""),
+                    "tags": data.get("tags", {}).get("facebook", [])
+                },
+                "instagram": {
+                    "caption": data.get("descriptions", {}).get("instagram", "")
                 }
             }
-            update_bulk_item(item["id"], updates, user_id=user_id)
-            item.update(updates)
-            updated_items.append(item)
-        except Exception as e:
-            print(f"Error AI generating for bulk item {item['id']}: {e}")
+        }
+        update_bulk_item(item["id"], updates, user_id=user_id)
+        item.update(updates)
+        return item
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        future_map = {pool.submit(_generate_for_item, it): it for it in items}
+        for fut in as_completed(future_map):
+            it = future_map[fut]
+            try:
+                res_item = fut.result()
+                if res_item:
+                    updated_items.append(res_item)
+            except Exception as e:
+                print(f"Error AI generating for bulk item {it['id']}: {e}")
 
     return {"success": True, "updated_count": len(updated_items), "items": updated_items}
 
@@ -1400,13 +1443,16 @@ async def api_export_analytics(request: Request, format: str = "csv"):
 # MODULE 04: MEDIA LIBRARY ENDPOINTS
 # =============================================================================
 @app.get("/api/media/folders")
-async def api_list_media_folders(request: Request):
+def api_list_media_folders(request: Request):
     user_id = _get_user_id(request)
-    return media_manager.list_folders(user_id=user_id)
+    try:
+        return media_manager.list_folders(user_id=user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/media/folders")
-async def api_create_media_folder(request: Request, payload: Dict[str, Any] = Body(...)):
+def api_create_media_folder(request: Request, payload: Dict[str, Any] = Body(...)):
     user_id = _get_user_id(request)
     name = payload.get("name", "").strip()
     parent_id = payload.get("parent_id")
@@ -1418,21 +1464,24 @@ async def api_create_media_folder(request: Request, payload: Dict[str, Any] = Bo
 
 
 @app.delete("/api/media/folders/{folder_id}")
-async def api_delete_media_folder(request: Request, folder_id: str):
+def api_delete_media_folder(request: Request, folder_id: str):
     user_id = _get_user_id(request)
     success = media_manager.delete_folder(folder_id, user_id=user_id)
     return {"success": success}
 
 
 @app.get("/api/media/assets")
-async def api_list_media_assets(
+def api_list_media_assets(
     request: Request,
     folder_id: Optional[str] = None,
     file_type: Optional[str] = None,
     search: Optional[str] = None
 ):
     user_id = _get_user_id(request)
-    return media_manager.list_assets(folder_id=folder_id, file_type=file_type, search=search, user_id=user_id)
+    try:
+        return media_manager.list_assets(folder_id=folder_id, file_type=file_type, search=search, user_id=user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/media/upload")
@@ -1452,14 +1501,14 @@ def api_upload_media_asset(
 
 
 @app.delete("/api/media/assets/{asset_id}")
-async def api_delete_media_asset(request: Request, asset_id: str):
+def api_delete_media_asset(request: Request, asset_id: str):
     user_id = _get_user_id(request)
     success = media_manager.delete_asset(asset_id, user_id=user_id)
     return {"success": success}
 
 
 @app.get("/api/media/quota")
-async def api_get_media_quota(request: Request):
+def api_get_media_quota(request: Request):
     user_id = _get_user_id(request)
     return media_manager.get_storage_quota_overview(user_id=user_id)
 

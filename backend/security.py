@@ -170,6 +170,11 @@ def validate_and_save_upload(
         if saved_path.exists():
             saved_path.unlink()
         raise HTTPException(status_code=400, detail="Failed to store uploaded file safely.")
+    finally:
+        try:
+            upload.file.close()
+        except Exception:
+            pass
 
     if total_bytes == 0:
         if saved_path.exists():

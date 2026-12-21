@@ -2493,6 +2493,15 @@ function initBulkDropZone() {
     });
 }
 
+function ensureDefaultBulkStart() {
+    const startInput = document.getElementById('bulkIntervalStart');
+    if (startInput && !startInput.value) {
+        const dt = new Date(Date.now() + 30 * 60000);
+        const pad = n => String(n).padStart(2, '0');
+        startInput.value = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+    }
+}
+
 function setBulkMode(mode) {
     currentBulkMode = mode;
     ['queue', 'interval', 'custom'].forEach(m => {
@@ -2509,9 +2518,43 @@ function setBulkMode(mode) {
     if (intervalCont) {
         if (mode === 'interval') {
             intervalCont.classList.remove('hidden');
+            ensureDefaultBulkStart();
         } else {
             intervalCont.classList.add('hidden');
         }
+    }
+    if (mode !== 'custom') {
+        recalculateActiveBulkBatch();
+    }
+}
+
+async function recalculateActiveBulkBatch() {
+    if (!currentBulkBatch || !currentBulkBatch.id) return;
+    if (!currentBulkBatchItems || currentBulkBatchItems.length === 0) return;
+    const rawHours = parseFloat(document.getElementById('bulkIntervalHours')?.value || '1');
+    const intervalHours = (!isNaN(rawHours) && rawHours >= 0.25) ? rawHours : 1.0;
+    const startVal = document.getElementById('bulkIntervalStart')?.value || '';
+    let startIso = null;
+    if (currentBulkMode === 'interval' && startVal) {
+        const parsedStart = new Date(startVal);
+        if (!isNaN(parsedStart.getTime())) {
+            startIso = parsedStart.toISOString();
+        }
+    }
+    try {
+        const res = await fetch(`/api/bulk/batches/${currentBulkBatch.id}/recalculate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: currentBulkMode, interval_hours: intervalHours, start_time: startIso })
+        });
+        const json = await safeParseJson(res);
+        if (!res.ok) return;
+        if (Array.isArray(json.items)) {
+            currentBulkBatchItems = json.items;
+            renderBulkBatchItems(currentBulkBatchItems);
+        }
+    } catch (e) {
+        console.error('Bulk time recalculation error:', e);
     }
 }
 
@@ -2577,8 +2620,15 @@ function handleBulkFiles(files) {
         formData.append('files', files[i]);
     }
     formData.append('mode', currentBulkMode);
-    const intervalHours = parseFloat(document.getElementById('bulkIntervalHours')?.value || '2');
-    formData.append('interval_hours', intervalHours);
+    const intervalHours = parseFloat(document.getElementById('bulkIntervalHours')?.value || '1');
+    formData.append('interval_hours', (!isNaN(intervalHours) && intervalHours >= 0.25) ? intervalHours : 1);
+    const bulkStartVal = document.getElementById('bulkIntervalStart')?.value || '';
+    if (currentBulkMode === 'interval' && bulkStartVal) {
+        const parsedStart = new Date(bulkStartVal);
+        if (!isNaN(parsedStart.getTime())) {
+            formData.append('start_time', parsedStart.toISOString());
+        }
+    }
 
     if (label) label.textContent = `Uploading ${files.length} video(s)...`;
     if (bar) bar.style.width = '0%';
@@ -2628,7 +2678,8 @@ function handleBulkFiles(files) {
             window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
             return;
         } else {
-            alert(`Bulk Upload Error: ${json.detail || 'Upload failed'}`);
+            const errDetail = json.detail || (xhr.responseText ? xhr.responseText.slice(0, 140) : '') || `Upload failed (HTTP ${xhr.status})`;
+            alert(`Bulk Upload Error: ${errDetail}`);
         }
         resetBulkUi();
     };
@@ -2655,7 +2706,16 @@ function renderBulkBatchItems(items) {
     let rowsHtml = '';
     items.forEach((item, idx) => {
         const sizeMb = (item.file_size / (1024 * 1024)).toFixed(1);
-        const isoTime = item.scheduled_time ? item.scheduled_time.slice(0, 16) : '';
+        let isoTime = '';
+        if (item.scheduled_time) {
+            const parsedDt = new Date(item.scheduled_time);
+            if (!isNaN(parsedDt.getTime())) {
+                const pad = n => String(n).padStart(2, '0');
+                isoTime = `${parsedDt.getFullYear()}-${pad(parsedDt.getMonth() + 1)}-${pad(parsedDt.getDate())}T${pad(parsedDt.getHours())}:${pad(parsedDt.getMinutes())}`;
+            } else {
+                isoTime = String(item.scheduled_time).slice(0, 16);
+            }
+        }
         const statusClass = item.status === 'SCHEDULED' 
             ? 'bg-emerald-500/10 text-success border-emerald-500/20'
             : (item.status === 'FAILED' ? 'bg-red-500/10 text-red-700 border-red-500/20' : 'bg-light-surface-variant text-light-on-surface-variant border-light-outline-variant');
@@ -2700,13 +2760,22 @@ function renderBulkBatchItems(items) {
 }
 
 async function updateBulkItemField(itemId, field, value) {
+    let payloadVal = value;
+    if (field === 'scheduled_time' && value) {
+        const dt = new Date(value);
+        if (!isNaN(dt.getTime())) {
+            payloadVal = dt.toISOString();
+        }
+    }
     try {
         const res = await fetch(`/api/bulk/items/${itemId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ [field]: value })
+            body: JSON.stringify({ [field]: payloadVal })
         });
         if (!res.ok) throw new Error('Failed to update item');
+        const target = (currentBulkBatchItems || []).find(i => i.id === itemId);
+        if (target) target[field] = payloadVal;
     } catch (e) {
         console.error('Update error:', e);
     }
@@ -2742,13 +2811,14 @@ async function triggerBulkAiTitles() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ language: 'hinglish', tone: 'viral' })
         });
-        const json = await res.json();
+        const json = await safeParseJson(res);
         if (!res.ok) throw new Error(json.detail || 'AI title generation failed');
 
         // Fetch refreshed batch items
         const bRes = await fetch(`/api/bulk/batches/${currentBulkBatch.id}`);
-        const bJson = await bRes.json();
-        currentBulkBatchItems = bJson.items;
+        const bJson = await safeParseJson(bRes);
+        if (!bRes.ok) throw new Error(bJson.detail || 'Failed to reload batch items');
+        currentBulkBatchItems = Array.isArray(bJson.items) ? bJson.items : currentBulkBatchItems;
         renderBulkBatchItems(currentBulkBatchItems);
     } catch (e) {
         alert(`AI Generation Error: ${e.message}`);
@@ -2792,21 +2862,32 @@ async function confirmScheduleBulkBatch() {
                 privacy: 'public'
             })
         });
-        const json = await res.json();
+        const json = await safeParseJson(res);
         if (!res.ok) throw new Error(json.detail || 'Scheduling failed');
 
-        const scheduled = json.result.scheduled_count;
-        alert(`Success! Scheduled ${scheduled} videos into the publishing queue.`);
+        const resultObj = json.result || {};
+        const scheduled = Number(resultObj.scheduled_count || 0);
+        const schedErrors = Array.isArray(resultObj.errors) ? resultObj.errors : [];
+        if (scheduled === 0 && schedErrors.length > 0) {
+            throw new Error(schedErrors[0]);
+        }
+        if (schedErrors.length > 0) {
+            alert(`Scheduled ${scheduled} video(s), with ${schedErrors.length} error(s):\n- ${schedErrors.slice(0, 3).join('\n- ')}`);
+        } else {
+            alert(`Success! Scheduled ${scheduled} videos into the publishing queue.`);
+        }
         
         // Refresh batch items & past batches
         const bRes = await fetch(`/api/bulk/batches/${currentBulkBatch.id}`);
-        const bJson = await bRes.json();
-        currentBulkBatchItems = bJson.items;
-        renderBulkBatchItems(currentBulkBatchItems);
+        const bJson = await safeParseJson(bRes);
+        if (bRes.ok && Array.isArray(bJson.items)) {
+            currentBulkBatchItems = bJson.items;
+            renderBulkBatchItems(currentBulkBatchItems);
+        }
         loadBulkBatches();
 
         // Switch to Queue or Calendar
-        switchView('queue');
+        if (scheduled > 0) switchView('queue');
     } catch (e) {
         alert(`Scheduling Error: ${e.message}`);
     } finally {
@@ -2820,7 +2901,10 @@ async function loadBulkBatches() {
 
     try {
         const res = await fetch('/api/bulk/batches');
-        const batches = await res.json();
+        const batches = await safeParseJson(res);
+        if (!res.ok || !Array.isArray(batches)) {
+            throw new Error((batches && batches.detail) || 'Failed to load bulk batches');
+        }
 
         if (!batches || batches.length === 0) {
             listCont.innerHTML = '<div class="text-xs text-light-outline font-mono py-4 text-center">No previous batches found.</div>';
@@ -2858,16 +2942,17 @@ async function loadBulkBatches() {
         listCont.innerHTML = html;
         if (window.lucide) lucide.createIcons();
     } catch (e) {
-        listCont.innerHTML = `<div class="text-xs text-red-600 font-mono py-2">Error: ${e.message}</div>`;
+        listCont.innerHTML = `<div class="text-xs text-red-600 font-mono py-2">Error: ${escapeHtml(e.message)}</div>`;
     }
 }
 
 async function viewBulkBatch(batchId) {
     try {
         const res = await fetch(`/api/bulk/batches/${batchId}`);
-        const data = await res.json();
+        const data = await safeParseJson(res);
+        if (!res.ok) throw new Error(data.detail || 'Failed to load batch');
         currentBulkBatch = { id: batchId };
-        currentBulkBatchItems = data.items;
+        currentBulkBatchItems = Array.isArray(data.items) ? data.items : [];
 
         const ws = document.getElementById('bulkBatchWorkspace');
         if (ws) ws.classList.remove('hidden');
@@ -2908,8 +2993,8 @@ let hasAutoSyncedAnalytics = false;
 async function loadAnalytics(days = currentAnalyticsDays) {
     try {
         const res = await fetch(`/api/analytics/summary?days=${days}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error('Failed to load analytics');
+        const data = await safeParseJson(res);
+        if (!res.ok) throw new Error(data.detail || 'Failed to load analytics');
 
         const ovCheck = data.overview || {};
         const totalConns = (currentAccounts.youtube?.length || 0) + (currentAccounts.facebook?.length || 0) + (currentAccounts.instagram?.length || 0);
@@ -3114,7 +3199,10 @@ async function loadMediaFolders() {
 
     try {
         const res = await fetch('/api/media/folders');
-        const folders = await res.json();
+        const folders = await safeParseJson(res);
+        if (!res.ok || !Array.isArray(folders)) {
+            throw new Error((folders && folders.detail) || 'Failed to load media folders');
+        }
 
         let html = `
             <button type="button" onclick="selectMediaFolder(null)" id="mediaFolderBtn-all" class="media-folder-pill py-1.5 px-3 rounded-xl text-xs font-semibold ${currentMediaFolderId === null ? 'bg-light-primary text-light-on-primary font-semibold shadow-sm' : 'bg-light-surface border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface'} cursor-pointer">
@@ -3175,7 +3263,7 @@ async function submitCreateFolder() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: name })
         });
-        const json = await res.json();
+        const json = await safeParseJson(res);
         if (!res.ok) throw new Error(json.detail || 'Folder creation failed');
 
         closeNewFolderModal();
@@ -3206,12 +3294,15 @@ async function loadMediaAssets() {
         const searchInput = document.getElementById('mediaSearchInput');
         const search = searchInput ? searchInput.value.trim() : '';
         let url = `/api/media/assets?limit=100`;
-        if (currentMediaFolderId) url += `&folder_id=${currentMediaFolderId}`;
-        if (currentMediaTypeFilter !== 'all') url += `&file_type=${currentMediaTypeFilter}`;
+        if (currentMediaFolderId) url += `&folder_id=${encodeURIComponent(currentMediaFolderId)}`;
+        if (currentMediaTypeFilter !== 'all') url += `&file_type=${encodeURIComponent(currentMediaTypeFilter)}`;
         if (search) url += `&search=${encodeURIComponent(search)}`;
 
         const res = await fetch(url);
-        const assets = await res.json();
+        const assets = await safeParseJson(res);
+        if (!res.ok || !Array.isArray(assets)) {
+            throw new Error((assets && assets.detail) || 'Failed to load media assets');
+        }
 
         if (!assets || assets.length === 0) {
             grid.innerHTML = '<div class="col-span-full py-12 text-center text-light-outline font-mono text-xs">No media assets in this folder. Click \'Upload Media\' to add.</div>';
@@ -3273,7 +3364,7 @@ async function loadMediaAssets() {
         grid.innerHTML = html;
         if (window.lucide) lucide.createIcons();
     } catch (e) {
-        grid.innerHTML = `<div class="col-span-full py-8 text-center text-red-600 font-mono text-xs">Error: ${e.message}</div>`;
+        grid.innerHTML = `<div class="col-span-full py-8 text-center text-red-600 font-mono text-xs">Error: ${escapeHtml(e.message)}</div>`;
     }
 }
 
@@ -3367,7 +3458,8 @@ function uploadMediaFile(inputEl) {
                 window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
                 return;
             }
-            alert(`Media Upload Error: ${json.detail || 'Upload failed'}`);
+            const mediaErr = json.detail || (xhr.responseText ? xhr.responseText.slice(0, 140) : '') || `Upload failed (HTTP ${xhr.status})`;
+            alert(`Media Upload Error: ${mediaErr}`);
         }
     };
 
@@ -3402,7 +3494,8 @@ async function deleteMediaAsset(assetId) {
 async function loadMediaQuota() {
     try {
         const res = await fetch('/api/media/quota');
-        const q = await res.json();
+        const q = await safeParseJson(res);
+        if (!res.ok) return;
 
         const qText = document.getElementById('mediaQuotaText');
         const qBar = document.getElementById('mediaQuotaBar');
