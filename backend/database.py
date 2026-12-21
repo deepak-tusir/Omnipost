@@ -431,6 +431,7 @@ def init_db():
         _ensure_column(cursor, "account_analytics", "user_id", "TEXT DEFAULT ''")
         _ensure_column(cursor, "post_analytics", "user_id", "TEXT DEFAULT ''")
         _ensure_column(cursor, "post_analytics", "title", "TEXT DEFAULT ''")
+        _ensure_column(cursor, "analytics_snapshots", "user_id", "TEXT DEFAULT ''")
         for tbl in (
             "posts",
             "templates",
@@ -1413,22 +1414,29 @@ def get_cross_platform_comparison(user_id: Optional[str] = None) -> List[Dict[st
     return list(grouped.values())
 
 
-def save_analytics_snapshot(snapshot_date: str, platform: str, total_views: int, total_likes: int):
+def save_analytics_snapshot(snapshot_date: str, platform: str, total_views: int, total_likes: int, user_id: str = ""):
     snap_id = f"snap_{uuid.uuid4().hex[:10]}"
     now_iso = datetime.now().isoformat()
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO analytics_snapshots (id, snapshot_date, platform, total_views, total_likes, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (snap_id, snapshot_date, platform, total_views, total_likes, now_iso))
+            INSERT INTO analytics_snapshots (id, snapshot_date, platform, total_views, total_likes, created_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (snap_id, snapshot_date, platform, total_views, total_likes, now_iso, user_id or ""))
         conn.commit()
 
 
-def get_analytics_snapshots(limit: int = 30) -> List[Dict[str, Any]]:
+def get_analytics_snapshots(limit: int = 30, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    safe_limit = max(1, min(3650, int(limit or 30)))
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM analytics_snapshots ORDER BY snapshot_date ASC LIMIT ?", (limit,))
+        if user_id:
+            cursor.execute(
+                "SELECT * FROM analytics_snapshots WHERE user_id = ? ORDER BY snapshot_date ASC LIMIT ?",
+                (user_id, safe_limit)
+            )
+        else:
+            cursor.execute("SELECT * FROM analytics_snapshots ORDER BY snapshot_date ASC LIMIT ?", (safe_limit,))
         return [dict(r) for r in cursor.fetchall()]
 
 
@@ -1813,7 +1821,7 @@ def backfill_legacy_user_ownership(admin_user_id: str) -> None:
         for tbl in (
             "posts", "templates", "ai_generations", "ai_usage_logs",
             "bulk_upload_batches", "bulk_upload_items",
-            "media_folders", "media_files", "notifications"
+            "media_folders", "media_files", "notifications", "analytics_snapshots"
         ):
             try:
                 cursor.execute(f"UPDATE {tbl} SET user_id = ? WHERE user_id IS NULL OR user_id = ''", (admin_user_id,))

@@ -8,6 +8,7 @@ Provides:
 """
 import os
 import re
+import hmac
 import time
 import base64
 import hashlib
@@ -117,6 +118,35 @@ def sanitize_filename(raw_name: Optional[str]) -> Tuple[str, str]:
     return f"{clean_stem}{clean_ext}", clean_ext
 
 
+def _validate_media_magic_bytes(header: bytes, ext: str) -> None:
+    """Verifies that file header magic bytes match the declared media extension."""
+    if not header or len(header) < 4:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File is too small or corrupted for declared {ext} media format."
+        )
+
+    valid = False
+    if ext in (".jpg", ".jpeg"):
+        valid = header.startswith(b"\xff\xd8\xff")
+    elif ext == ".png":
+        valid = header.startswith(b"\x89PNG\r\n\x1a\n")
+    elif ext == ".webp":
+        valid = len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP"
+    elif ext in (".mp4", ".m4v", ".mov"):
+        valid = len(header) >= 12 and header[4:8] == b"ftyp"
+    elif ext in (".webm", ".mkv"):
+        valid = header.startswith(b"\x1a\x45\xdf\xa3")
+    elif ext == ".avi":
+        valid = len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"AVI "
+
+    if not valid:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid or spoofed media content for {ext} extension."
+        )
+
+
 def validate_and_save_upload(
     upload: UploadFile,
     allowed_extensions: Set[str],
@@ -124,7 +154,7 @@ def validate_and_save_upload(
     max_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
 ) -> Tuple[Path, str, int, str]:
     """
-    Validates extension, enforces byte limit while streaming, and writes safely inside UPLOAD_DIR.
+    Validates extension and magic bytes, enforces byte limit while streaming, and writes safely inside UPLOAD_DIR.
     Returns (saved_path, unique_filename, total_bytes, original_safe_name).
     """
     if not upload or not upload.filename:
@@ -146,6 +176,7 @@ def validate_and_save_upload(
 
     total_bytes = 0
     chunk_size = 1024 * 1024  # 1 MB chunks
+    magic_checked = False
     try:
         upload.file.seek(0)
         with open(saved_path, "wb") as out:
@@ -153,6 +184,15 @@ def validate_and_save_upload(
                 chunk = upload.file.read(chunk_size)
                 if not chunk:
                     break
+                if not magic_checked:
+                    try:
+                        _validate_media_magic_bytes(chunk[:16], ext)
+                    except HTTPException:
+                        out.close()
+                        if saved_path.exists():
+                            saved_path.unlink()
+                        raise
+                    magic_checked = True
                 total_bytes += len(chunk)
                 if total_bytes > max_bytes:
                     out.close()
@@ -231,3 +271,35 @@ def sanitize_accounts_map(accounts: Dict[str, List[Dict[str, Any]]]) -> Dict[str
         plat: [sanitize_account_for_client(a) for a in (items or [])]
         for plat, items in (accounts or {}).items()
     }
+
+
+def sign_oauth_state(prefix: str, user_id: Optional[str] = None) -> str:
+    """Creates an HMAC-SHA256 signed OAuth state binding prefix, user_id, and nonce."""
+    clean_prefix = re.sub(r"[^a-zA-Z0-9_-]+", "", prefix or "oauth") or "oauth"
+    uid_part = str(user_id) if (user_id and re.fullmatch(r"usr_[a-f0-9]+", str(user_id))) else "anon"
+    nonce = secrets.token_hex(8)
+    payload = f"{clean_prefix}.{uid_part}.{nonce}"
+    sig = hmac.new(get_master_secret().encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    return f"{payload}.{sig}"
+
+
+def parse_verified_oauth_state(state: Optional[str]) -> Tuple[bool, Optional[str]]:
+    """
+    Verifies HMAC-signed OAuth state.
+    Returns (is_valid, extracted_user_id_or_None).
+    """
+    if not state or not isinstance(state, str):
+        return False, None
+    parts = state.split(".")
+    if len(parts) != 4:
+        return False, None
+    prefix, uid_part, nonce, sig = parts
+    if not prefix or not nonce or not sig:
+        return False, None
+    if uid_part != "anon" and not re.fullmatch(r"usr_[a-f0-9]+", uid_part):
+        return False, None
+    payload = f"{prefix}.{uid_part}.{nonce}"
+    expected = hmac.new(get_master_secret().encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    if not hmac.compare_digest(expected, sig):
+        return False, None
+    return True, (uid_part if uid_part.startswith("usr_") else None)

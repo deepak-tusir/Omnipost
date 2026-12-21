@@ -492,7 +492,7 @@ class AnalyticsManager:
         # =====================================================================
         # 4. UPDATE LOCAL OMNIPOST PUBLISHED POSTS TOO
         # =====================================================================
-        posts = list_posts(limit=100)
+        posts = list_posts(limit=100, user_id=user_id)
         user_account_ids = {
             str(a.get("id"))
             for plist in accounts.values()
@@ -562,7 +562,8 @@ class AnalyticsManager:
             snapshot_date=today_str,
             platform="all",
             total_views=overview["total_views"],
-            total_likes=overview["total_likes"]
+            total_likes=overview["total_likes"],
+            user_id=uid_scope
         )
 
         return sync_results
@@ -571,12 +572,13 @@ class AnalyticsManager:
         """
         Gathers full dashboard analytics summary scoped to the active user.
         """
+        safe_days = max(1, min(3650, int(days or 30)))
         overview = get_analytics_overview(user_id=user_id)
         accounts = list_account_analytics(user_id=user_id)
         top_posts = get_top_posts_analytics(limit=5, user_id=user_id)
         lowest_posts = get_lowest_posts_analytics(limit=5, user_id=user_id)
         cross_platform = get_cross_platform_comparison(user_id=user_id)
-        snapshots = get_analytics_snapshots(limit=days)
+        snapshots = get_analytics_snapshots(limit=safe_days, user_id=user_id)
 
         return {
             "overview": overview,

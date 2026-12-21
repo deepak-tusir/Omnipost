@@ -245,7 +245,7 @@
 
                 const urlParams = new URLSearchParams(window.location.search);
                 const rawNext = urlParams.get('next') || '/';
-                const nextUrl = (rawNext.startsWith('/') && !rawNext.startsWith('/login') && !rawNext.startsWith('/signup')) ? rawNext : '/';
+                const nextUrl = (rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\') && !rawNext.startsWith('/login') && !rawNext.startsWith('/signup')) ? rawNext : '/';
 
                 setTimeout(() => {
                     window.location.href = nextUrl;

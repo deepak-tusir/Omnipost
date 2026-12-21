@@ -23,6 +23,7 @@ from backend.config import (
 )
 from backend.accounts_manager import AccountsManager
 from backend.database import save_account_analytics
+from backend.security import sign_oauth_state
 
 TOKENS_DIR = BASE_DIR / "tokens"
 TOKENS_DIR.mkdir(parents=True, exist_ok=True)
@@ -126,7 +127,7 @@ class OAuthManager:
             "https://www.googleapis.com/auth/userinfo.profile"
         ]
         if not state:
-            state = f"yt_{user_id or 'default'}_{uuid.uuid4().hex[:8]}"
+            state = sign_oauth_state("yt", user_id)
 
         params = {
             "client_id": client_id,
@@ -248,8 +249,7 @@ class OAuthManager:
 
         if not state:
             prefix = "meta_ig" if focus == "instagram" else ("meta_fb" if focus == "facebook" else "meta")
-            u_part = f"_u_{user_id}" if user_id else ""
-            state = f"{prefix}{u_part}_{uuid.uuid4().hex[:8]}"
+            state = sign_oauth_state(prefix, user_id)
 
         # Support Meta 'Facebook Login for Business' / 'Unified Login' Configuration ID
         ig_config_id = (os.getenv("META_IG_CONFIG_ID") or "").strip()
@@ -358,8 +358,7 @@ class OAuthManager:
             raise ValueError("INSTAGRAM_APP_ID is not configured.")
 
         if not state:
-            u_part = f"_u_{user_id}" if user_id else ""
-            state = f"igdirect{u_part}_{uuid.uuid4().hex[:8]}"
+            state = sign_oauth_state("igdirect", user_id)
 
         params = {
             "enable_fb_login": "0",

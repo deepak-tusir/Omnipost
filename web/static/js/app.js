@@ -1515,7 +1515,9 @@ async function loadQueueItems() {
             return;
         }
 
+        window._queuePostsById = {};
         container.innerHTML = posts.map(p => {
+            window._queuePostsById[p.id] = p;
             const targetsStr = (p.targets || []).map(t => t.name || t.platform).join(', ');
             const dateFormatted = new Date(p.scheduled_time).toLocaleString();
 
@@ -1523,13 +1525,13 @@ async function loadQueueItems() {
                 <div class="p-4 rounded-xl bg-light-surface border border-light-outline-variant flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div class="space-y-1">
                         <div class="text-sm font-semibold text-light-on-surface">${escapeHtml(p.title)}</div>
-                        <div class="text-xs text-light-on-surface-variant font-mono">Scheduled: <span class="text-light-primary">${dateFormatted}</span> • Targets: ${escapeHtml(targetsStr)}</div>
+                        <div class="text-xs text-light-on-surface-variant font-mono">Scheduled: <span class="text-light-primary">${escapeHtml(dateFormatted)}</span> • Targets: ${escapeHtml(targetsStr)}</div>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button type="button" onclick="openRescheduleModal('${p.id}', '${p.scheduled_time}')" class="py-1.5 px-3 rounded-lg bg-light-surface-variant hover:bg-light-surface-container text-light-on-surface-variant text-xs font-mono transition cursor-pointer">
+                        <button type="button" onclick="openRescheduleModalById('${escapeHtml(p.id)}')" class="py-1.5 px-3 rounded-lg bg-light-surface-variant hover:bg-light-surface-container text-light-on-surface-variant text-xs font-mono transition cursor-pointer">
                             Reschedule
                         </button>
-                        <button type="button" onclick="deletePost('${p.id}')" class="py-1.5 px-3 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-600 text-xs font-mono transition cursor-pointer">
+                        <button type="button" onclick="deletePost('${escapeHtml(p.id)}')" class="py-1.5 px-3 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-600 text-xs font-mono transition cursor-pointer">
                             Cancel
                         </button>
                     </div>
@@ -1541,6 +1543,11 @@ async function loadQueueItems() {
     } catch (e) {
         console.error('Failed to load queue items:', e);
     }
+}
+
+function openRescheduleModalById(postId) {
+    const p = (window._queuePostsById || {})[postId];
+    openRescheduleModal(postId, p ? p.scheduled_time : '');
 }
 
 function openRescheduleModal(postId, currentIso) {
@@ -1893,33 +1900,43 @@ async function loadTemplates() {
             return;
         }
 
-        container.innerHTML = templates.map(t => `
+        window._templatesById = {};
+        container.innerHTML = templates.map(t => {
+            window._templatesById[t.id] = t;
+            return `
             <div class="p-4 rounded-xl bg-light-surface border border-light-outline-variant space-y-3 flex flex-col justify-between">
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-semibold text-light-on-surface">${escapeHtml(t.name)}</span>
-                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary border border-light-outline-variant">${t.platform}</span>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary border border-light-outline-variant">${escapeHtml(t.platform || 'all')}</span>
                     </div>
                     ${t.title ? `<div class="text-xs text-light-on-surface-variant font-medium">${escapeHtml(t.title)}</div>` : ''}
                     <p class="text-xs text-light-on-surface-variant line-clamp-3">${escapeHtml(t.caption || '')}</p>
                     ${t.tags ? `<div class="text-[10px] text-light-primary font-mono truncate">#${escapeHtml(t.tags)}</div>` : ''}
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-light-outline-variant">
-                    <button type="button" onclick="applyTemplate('${escapeHtml(t.title || '')}', '${escapeHtml(t.caption || '')}', '${escapeHtml(t.tags || '')}')" class="text-xs text-light-primary hover:underline font-medium cursor-pointer">
+                    <button type="button" onclick="applyTemplateById('${escapeHtml(t.id)}')" class="text-xs text-light-primary hover:underline font-medium cursor-pointer">
                         Apply to Post →
                     </button>
-                    <button type="button" onclick="deleteTemplate('${t.id}')" class="text-xs text-red-600 hover:text-red-700 font-mono cursor-pointer">
+                    <button type="button" onclick="deleteTemplate('${escapeHtml(t.id)}')" class="text-xs text-red-600 hover:text-red-700 font-mono cursor-pointer">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
             </div>
-        `).join('');
+        `;
+        }).join('');
 
         if (window.lucide) lucide.createIcons();
     } catch (e) {
         console.error('Failed to load templates:', e);
         container.innerHTML = `<div class="text-xs text-red-600 font-mono py-8 text-center col-span-3">Error loading templates: ${escapeHtml(e.message)}</div>`;
     }
+}
+
+function applyTemplateById(tplId) {
+    const t = (window._templatesById || {})[tplId];
+    if (!t) return;
+    applyTemplate(t.title || '', t.caption || '', t.tags || '');
 }
 
 function applyTemplate(title, caption, tags) {

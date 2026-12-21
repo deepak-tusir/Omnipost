@@ -84,7 +84,8 @@ from backend.security import (
     resolve_upload_path,
     is_safe_media_reference,
     sanitize_account_for_client,
-    sanitize_accounts_map
+    sanitize_accounts_map,
+    parse_verified_oauth_state
 )
 from backend.r2_storage import r2_storage
 from backend.auth_manager import (
@@ -838,7 +839,8 @@ def api_dashboard_stats(request: Request):
 @app.get("/api/posts")
 def api_list_posts(request: Request, status: Optional[str] = None, limit: int = 150):
     user_id = _get_user_id(request)
-    return list_posts(status_filter=status, limit=limit, user_id=user_id)
+    safe_limit = max(1, min(500, int(limit or 150)))
+    return list_posts(status_filter=status, limit=safe_limit, user_id=user_id)
 
 
 @app.get("/api/posts/{post_id}")
@@ -944,15 +946,23 @@ def api_save_draft(
         return {"success": True, "post": created, "message": "Draft created successfully"}
 
 
+_SAFE_POST_PATCH_FIELDS = {
+    "title", "caption", "tags", "targets", "platform_metadata", "privacy", "scheduled_time"
+}
+
+
 @app.put("/api/posts/{post_id}")
 async def api_update_post(request: Request, post_id: str, payload: Dict[str, Any] = Body(...)):
     user_id = _get_user_id(request)
     post = get_post(post_id, user_id=user_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    if isinstance(payload.get("targets"), list):
-        _validate_targets_ownership(payload["targets"], user_id)
-    updated = update_post(post_id, payload, user_id=user_id)
+    safe_updates = {k: v for k, v in (payload or {}).items() if k in _SAFE_POST_PATCH_FIELDS}
+    if not safe_updates:
+        raise HTTPException(status_code=400, detail="No valid editable post fields supplied.")
+    if isinstance(safe_updates.get("targets"), list):
+        _validate_targets_ownership(safe_updates["targets"], user_id)
+    updated = update_post(post_id, safe_updates, user_id=user_id)
     return {"success": True, "post": updated}
 
 
@@ -1108,10 +1118,16 @@ async def api_get_queue_settings():
 
 
 @app.post("/api/queue/settings")
-async def api_update_queue_settings(payload: Dict[str, Any] = Body(...)):
-    is_active = payload.get("is_active", True)
+async def api_update_queue_settings(request: Request, payload: Dict[str, Any] = Body(...)):
+    _require_admin(request)
+    is_active = bool(payload.get("is_active", True))
     slots = payload.get("slots", ["09:00", "14:00", "19:00"])
-    timezone = payload.get("timezone", "Asia/Kolkata")
+    if not isinstance(slots, list) or not slots:
+        raise HTTPException(status_code=400, detail="slots must be a non-empty list")
+    slots = [str(s).strip() for s in slots[:12] if re.fullmatch(r"\d{2}:\d{2}", str(s).strip())]
+    if not slots:
+        raise HTTPException(status_code=400, detail="slots must contain HH:MM times")
+    timezone = str(payload.get("timezone", "Asia/Kolkata") or "Asia/Kolkata").strip()[:64]
     updated = update_queue_settings(is_active=is_active, slots=slots, timezone=timezone)
     return {"success": True, "settings": updated}
 
@@ -1186,7 +1202,8 @@ def api_ai_generate(request: Request, payload: Dict[str, Any] = Body(...)):
 @app.get("/api/ai/history")
 async def api_ai_history(request: Request, limit: int = 40):
     user_id = _get_user_id(request)
-    return list_ai_generations(limit=limit, user_id=user_id)
+    safe_limit = max(1, min(200, int(limit or 40)))
+    return list_ai_generations(limit=safe_limit, user_id=user_id)
 
 
 @app.delete("/api/ai/history/{gen_id}")
@@ -1219,13 +1236,16 @@ def api_bulk_upload(
     user_id = _get_user_id(request)
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
+    if len(files) > 50:
+        raise HTTPException(status_code=400, detail="Maximum 50 files allowed per bulk batch")
+    safe_interval_hours = max(0.25, min(72.0, float(interval_hours or 2.0)))
 
     batch = create_bulk_batch(batch_name=batch_name, mode=mode, user_id=user_id)
     schedule_times = calculate_schedule_times(
         count=len(files),
         mode=mode,
         start_time_iso=start_time,
-        interval_hours=interval_hours
+        interval_hours=safe_interval_hours
     )
 
     created_items = []
@@ -1261,7 +1281,8 @@ def api_bulk_upload(
 @app.get("/api/bulk/batches")
 def api_list_bulk_batches(request: Request, limit: int = 30):
     user_id = _get_user_id(request)
-    return list_bulk_batches(limit=limit, user_id=user_id)
+    safe_limit = max(1, min(200, int(limit or 30)))
+    return list_bulk_batches(limit=safe_limit, user_id=user_id)
 
 
 @app.get("/api/bulk/batches/{batch_id}")
@@ -1417,15 +1438,14 @@ def api_ai_generate_bulk_titles(request: Request, batch_id: str, payload: Option
 # =============================================================================
 @app.get("/api/analytics/summary")
 def api_get_analytics_summary(request: Request, days: int = 30):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
-    return analytics_manager.get_summary(days=days, user_id=user_id)
+    user_id = _get_user_id(request)
+    safe_days = max(1, min(3650, int(days or 30)))
+    return analytics_manager.get_summary(days=safe_days, user_id=user_id)
 
 
 @app.post("/api/analytics/sync")
 def api_sync_analytics(request: Request):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    user_id = _get_user_id(request)
     try:
         results = analytics_manager.sync_social_analytics(user_id=user_id)
         return {"success": True, "result": results}
@@ -1435,10 +1455,12 @@ def api_sync_analytics(request: Request):
 
 @app.get("/api/analytics/export")
 def api_export_analytics(request: Request, format: str = "csv"):
-    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-    user_id = current_user["id"] if current_user else None
+    user_id = _get_user_id(request)
+    fmt = (format or "csv").strip().lower()
+    if fmt not in ("csv", "json"):
+        raise HTTPException(status_code=400, detail="Unsupported export format. Use 'csv' or 'json'.")
     try:
-        if format == "csv":
+        if fmt == "csv":
             csv_data = analytics_manager.generate_csv_report(user_id=user_id)
             return Response(
                 content=csv_data,
@@ -1530,7 +1552,8 @@ def api_get_media_quota(request: Request):
 @app.get("/api/notifications")
 async def api_list_notifications(request: Request, unread_only: bool = False, limit: int = 50):
     user_id = _get_user_id(request)
-    return notification_manager.get_notifications(unread_only=unread_only, limit=limit, user_id=user_id)
+    safe_limit = max(1, min(200, int(limit or 50)))
+    return notification_manager.get_notifications(unread_only=unread_only, limit=safe_limit, user_id=user_id)
 
 
 @app.get("/api/notifications/unread-count")
@@ -1562,15 +1585,20 @@ async def api_delete_notification(request: Request, notif_id: str):
 
 
 @app.get("/api/notifications/preferences")
-async def api_get_notification_preferences():
-    return notification_manager.get_preferences()
+async def api_get_notification_preferences(request: Request):
+    user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    prefs = dict(notification_manager.get_preferences() or {})
+    if not user or user.get("role") != "admin":
+        prefs["email_recipient"] = ""
+    return prefs
 
 
 @app.post("/api/notifications/preferences")
-async def api_update_notification_preferences(payload: Dict[str, Any] = Body(...)):
-    in_app = payload.get("in_app", True)
-    email_enabled = payload.get("email_enabled", False)
-    email_recipient = payload.get("email_recipient", "")
+async def api_update_notification_preferences(request: Request, payload: Dict[str, Any] = Body(...)):
+    _require_admin(request)
+    in_app = bool(payload.get("in_app", True))
+    email_enabled = bool(payload.get("email_enabled", False))
+    email_recipient = str(payload.get("email_recipient", "") or "").strip()[:254]
     success = notification_manager.update_preferences(
         in_app=in_app,
         email_enabled=email_enabled,
@@ -1582,11 +1610,22 @@ async def api_update_notification_preferences(payload: Dict[str, Any] = Body(...
 # =============================================================================
 # 1-CLICK OAUTH SOCIAL CONNECT ENDPOINTS
 # =============================================================================
-def _extract_user_id_from_state(state: Optional[str]) -> Optional[str]:
-    if not state:
-        return None
-    m = re.search(r"(usr_[a-f0-9]+)", str(state))
-    return m.group(1) if m else None
+def _resolve_oauth_callback_user_id(request: Request, state: Optional[str]) -> Optional[str]:
+    """Verifies HMAC-signed OAuth state and binds callback strictly to the originating user."""
+    current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
+    session_uid = current_user.get("id") if current_user else None
+
+    if state:
+        is_valid, state_uid = parse_verified_oauth_state(state)
+        if not is_valid:
+            raise ValueError("Invalid or tampered OAuth state token.")
+        if session_uid and state_uid and session_uid != state_uid:
+            raise ValueError("OAuth session mismatch. Please restart social connect from your account.")
+        return state_uid or session_uid
+
+    if session_uid:
+        return session_uid
+    raise ValueError("Missing OAuth state verification token.")
 
 
 def get_effective_base_url(request: Request) -> str:
@@ -1665,13 +1704,9 @@ async def api_auth_youtube_callback(
     if not code:
         return RedirectResponse(url=f"/?oauth_error=No+code+received#accounts", status_code=303)
 
-    user_id = _extract_user_id_from_state(state)
-    if not user_id:
-        current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-        user_id = current_user["id"] if current_user else None
-
-    redirect_uri = f"{base_url}/api/auth/youtube/callback"
     try:
+        user_id = _resolve_oauth_callback_user_id(request, state)
+        redirect_uri = f"{base_url}/api/auth/youtube/callback"
         res = oauth_manager.handle_youtube_callback(code=code, redirect_uri=redirect_uri, user_id=user_id)
         ch_name = urllib.parse.quote(res.get("channel_name", "YouTube Channel"))
         notification_manager.notify_publish_success(
@@ -1743,13 +1778,9 @@ async def api_auth_instagram_callback(
     if not code:
         return RedirectResponse(url=f"/?oauth_error=No+code+received#accounts", status_code=303)
 
-    user_id = _extract_user_id_from_state(state)
-    if not user_id:
-        current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-        user_id = current_user["id"] if current_user else None
-
-    redirect_uri = f"{base_url}/api/auth/instagram/callback"
     try:
+        user_id = _resolve_oauth_callback_user_id(request, state)
+        redirect_uri = f"{base_url}/api/auth/instagram/callback"
         res = oauth_manager.handle_instagram_callback(code=code, redirect_uri=redirect_uri, user_id=user_id)
         username = res.get("username", "Instagram Profile")
         notification_manager.notify_publish_success(
@@ -1798,13 +1829,9 @@ async def api_auth_meta_callback(
     if not code:
         return RedirectResponse(url=f"/?oauth_error=No+code+received#accounts", status_code=303)
 
-    user_id = _extract_user_id_from_state(state)
-    if not user_id:
-        current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
-        user_id = current_user["id"] if current_user else None
-
-    redirect_uri = f"{base_url}/api/auth/meta/callback"
     try:
+        user_id = _resolve_oauth_callback_user_id(request, state)
+        redirect_uri = f"{base_url}/api/auth/meta/callback"
         res = oauth_manager.handle_meta_callback(code=code, redirect_uri=redirect_uri, user_id=user_id)
         fb_c = res.get("facebook_pages_count", 0)
         ig_c = res.get("instagram_accounts_count", 0)
