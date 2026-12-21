@@ -1550,9 +1550,13 @@ function openRescheduleModal(postId, currentIso) {
     if (!modal) return;
 
     if (idInput) idInput.value = postId;
-    if (timeInput && currentIso) {
-        const date = new Date(currentIso);
-        timeInput.value = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    if (timeInput) {
+        let date = currentIso ? new Date(currentIso) : new Date(Date.now() + 15 * 60000);
+        if (isNaN(date.getTime()) || date.getTime() <= Date.now()) {
+            date = new Date(Date.now() + 15 * 60000);
+        }
+        const pad = n => String(n).padStart(2, '0');
+        timeInput.value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
     }
     modal.classList.remove('hidden');
 }
@@ -1565,7 +1569,15 @@ function closeRescheduleModal() {
 async function confirmReschedule() {
     const postId = document.getElementById('reschedulePostId')?.value;
     const timeInput = document.getElementById('rescheduleTimeInput')?.value;
-    if (!postId || !timeInput) return;
+    if (!postId || !timeInput) {
+        alert('Please select a new date and time.');
+        return;
+    }
+    const targetDt = new Date(timeInput);
+    if (isNaN(targetDt.getTime())) {
+        alert('Invalid date/time selected.');
+        return;
+    }
 
     try {
         const res = await fetch('/api/calendar/reschedule', {
@@ -1573,16 +1585,18 @@ async function confirmReschedule() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 post_id: postId,
-                new_time: new Date(timeInput).toISOString()
+                new_time: targetDt.toISOString()
             })
         });
+        const data = await safeParseJson(res);
         if (res.ok) {
             closeRescheduleModal();
             loadQueueItems();
             loadDashboardStats();
+            if (typeof renderCalendar === 'function' && currentView === 'calendar') renderCalendar();
             alert('✓ Post rescheduled successfully!');
         } else {
-            alert('Failed to reschedule post');
+            alert(`Failed to reschedule post: ${data.detail || 'Unknown error'}`);
         }
     } catch (e) {
         alert(`Error: ${e.message}`);

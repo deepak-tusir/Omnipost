@@ -1080,7 +1080,7 @@ async def api_get_calendar_events(request: Request):
 
 
 @app.post("/api/calendar/reschedule")
-async def api_calendar_reschedule(request: Request, payload: Dict[str, Any] = Body(...)):
+def api_calendar_reschedule(request: Request, payload: Dict[str, Any] = Body(...)):
     user_id = _get_user_id(request)
     post_id = payload.get("post_id")
     new_time = payload.get("new_time")
@@ -1089,12 +1089,17 @@ async def api_calendar_reschedule(request: Request, payload: Dict[str, Any] = Bo
 
     if not get_post(post_id, user_id=user_id):
         raise HTTPException(status_code=404, detail="Scheduled post not found")
-    
+
     # Update in scheduler & DB
-    success = reschedule_job(post_id, new_time, user_id=user_id)
-    if not success:
-        reschedule_post(post_id, new_time, user_id=user_id)
-    return {"success": True, "post_id": post_id, "new_time": new_time}
+    try:
+        success = reschedule_job(post_id, new_time, user_id=user_id)
+        if not success:
+            reschedule_post(post_id, new_time, user_id=user_id)
+        return {"success": True, "post_id": post_id, "new_time": new_time}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/queue/settings")
