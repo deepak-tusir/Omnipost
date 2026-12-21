@@ -830,19 +830,19 @@ async def api_job_status(request: Request, job_id: str):
 # BLUEPRINT PHASE 1: DASHBOARD, POSTS, DRAFTS, CALENDAR & TEMPLATES ENDPOINTS
 # ------------------------------------------------------------------------------
 @app.get("/api/dashboard/stats")
-async def api_dashboard_stats(request: Request):
+def api_dashboard_stats(request: Request):
     user_id = _get_user_id(request)
     return get_dashboard_stats(user_id=user_id)
 
 
 @app.get("/api/posts")
-async def api_list_posts(request: Request, status: Optional[str] = None, limit: int = 150):
+def api_list_posts(request: Request, status: Optional[str] = None, limit: int = 150):
     user_id = _get_user_id(request)
     return list_posts(status_filter=status, limit=limit, user_id=user_id)
 
 
 @app.get("/api/posts/{post_id}")
-async def api_get_post(request: Request, post_id: str):
+def api_get_post(request: Request, post_id: str):
     user_id = _get_user_id(request)
     post = get_post(post_id, user_id=user_id)
     if not post:
@@ -1117,30 +1117,33 @@ async def api_update_queue_settings(payload: Dict[str, Any] = Body(...)):
 
 
 @app.get("/api/templates")
-async def api_list_templates(request: Request):
+def api_list_templates(request: Request):
     user_id = _get_user_id(request)
     return list_templates(user_id=user_id)
 
 
 @app.post("/api/templates")
-async def api_create_template(request: Request, payload: Dict[str, Any] = Body(...)):
+def api_create_template(request: Request, payload: Dict[str, Any] = Body(...)):
     user_id = _get_user_id(request)
     name = payload.get("name", "").strip()
     if not name:
         raise HTTPException(status_code=400, detail="Template name is required")
-    tpl = create_template(
-        name=name,
-        title=payload.get("title", ""),
-        caption=payload.get("caption", ""),
-        tags=payload.get("tags", ""),
-        platform=payload.get("platform", "all"),
-        user_id=user_id
-    )
-    return {"success": True, "template": tpl}
+    try:
+        tpl = create_template(
+            name=name,
+            title=payload.get("title", ""),
+            caption=payload.get("caption", ""),
+            tags=payload.get("tags", ""),
+            platform=payload.get("platform", "all"),
+            user_id=user_id
+        )
+        return {"success": True, "template": tpl}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.delete("/api/templates/{template_id}")
-async def api_delete_template(request: Request, template_id: str):
+def api_delete_template(request: Request, template_id: str):
     user_id = _get_user_id(request)
     success = delete_template(template_id, user_id=user_id)
     if not success:
@@ -1413,7 +1416,7 @@ def api_ai_generate_bulk_titles(request: Request, batch_id: str, payload: Option
 # MODULE 03: ANALYTICS DASHBOARD ENDPOINTS
 # =============================================================================
 @app.get("/api/analytics/summary")
-async def api_get_analytics_summary(request: Request, days: int = 30):
+def api_get_analytics_summary(request: Request, days: int = 30):
     current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
     user_id = current_user["id"] if current_user else None
     return analytics_manager.get_summary(days=days, user_id=user_id)
@@ -1431,17 +1434,20 @@ def api_sync_analytics(request: Request):
 
 
 @app.get("/api/analytics/export")
-async def api_export_analytics(request: Request, format: str = "csv"):
+def api_export_analytics(request: Request, format: str = "csv"):
     current_user = getattr(request.state, "user", None) or auth_manager.get_current_user(request)
     user_id = current_user["id"] if current_user else None
-    if format == "csv":
-        csv_data = analytics_manager.generate_csv_report(user_id=user_id)
-        return Response(
-            content=csv_data,
-            media_type="text/csv",
-            headers={"Content-Disposition": "attachment; filename=omnipost_analytics_report.csv"}
-        )
-    return analytics_manager.get_summary(user_id=user_id)
+    try:
+        if format == "csv":
+            csv_data = analytics_manager.generate_csv_report(user_id=user_id)
+            return Response(
+                content=csv_data,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": "attachment; filename=omnipost_analytics_report.csv"}
+            )
+        return analytics_manager.get_summary(user_id=user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # =============================================================================

@@ -223,7 +223,7 @@ Return strictly JSON matching this structure:
                 }
             }
             try:
-                with httpx.Client(timeout=25.0) as client:
+                with httpx.Client(timeout=httpx.Timeout(18.0, connect=6.0)) as client:
                     resp = client.post(url, json=payload)
                 if resp.status_code == 200:
                     data = resp.json()
@@ -267,7 +267,7 @@ Return strictly JSON matching this structure:
                 "temperature": 0.75
             }
             try:
-                with httpx.Client(timeout=30.0) as client:
+                with httpx.Client(timeout=httpx.Timeout(20.0, connect=6.0)) as client:
                     resp = client.post(url, headers=headers, json=payload)
                 if resp.status_code == 200:
                     data = resp.json()

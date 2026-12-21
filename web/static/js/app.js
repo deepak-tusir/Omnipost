@@ -1612,10 +1612,15 @@ async function loadHistoryPosts() {
 
     try {
         const res = await fetch('/api/posts');
-        allHistoryPosts = await res.json();
+        const data = await safeParseJson(res);
+        if (!res.ok || !Array.isArray(data)) {
+            throw new Error((data && data.detail) || `Failed to load posts (HTTP ${res.status})`);
+        }
+        allHistoryPosts = data;
         renderFilteredHistory();
     } catch (e) {
         console.error('Failed to load history:', e);
+        container.innerHTML = `<div class="text-xs text-red-600 font-mono py-8 text-center">Error loading posts: ${escapeHtml(e.message)}</div>`;
     }
 }
 
@@ -1878,7 +1883,10 @@ async function loadTemplates() {
 
     try {
         const res = await fetch('/api/templates');
-        const templates = await res.json();
+        const templates = await safeParseJson(res);
+        if (!res.ok || !Array.isArray(templates)) {
+            throw new Error((templates && templates.detail) || `Failed to load templates (HTTP ${res.status})`);
+        }
 
         if (!templates || templates.length === 0) {
             container.innerHTML = `<div class="text-xs text-light-outline font-mono py-8 text-center col-span-3">No templates created yet. Click "+ New Template" to create one!</div>`;
@@ -1910,6 +1918,7 @@ async function loadTemplates() {
         if (window.lucide) lucide.createIcons();
     } catch (e) {
         console.error('Failed to load templates:', e);
+        container.innerHTML = `<div class="text-xs text-red-600 font-mono py-8 text-center col-span-3">Error loading templates: ${escapeHtml(e.message)}</div>`;
     }
 }
 
@@ -1953,11 +1962,16 @@ async function submitCreateTemplate() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name, title, caption, tags })
         });
+        const data = await safeParseJson(res);
         if (res.ok) {
+            if (document.getElementById('tplNameInput')) document.getElementById('tplNameInput').value = '';
+            if (document.getElementById('tplTitleInput')) document.getElementById('tplTitleInput').value = '';
+            if (document.getElementById('tplCaptionInput')) document.getElementById('tplCaptionInput').value = '';
+            if (document.getElementById('tplTagsInput')) document.getElementById('tplTagsInput').value = '';
             closeNewTemplateModal();
             loadTemplates();
         } else {
-            alert('Failed to save template');
+            alert(`Failed to save template: ${data.detail || `HTTP ${res.status}`}`);
         }
     } catch (e) {
         alert(`Error: ${e.message}`);
@@ -2037,7 +2051,7 @@ async function saveMetaSettingsFromView() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-        const data = await res.json();
+        const data = await safeParseJson(res);
         if (res.ok) {
             alert('✓ Meta settings saved and pages synced successfully!');
             await loadAccounts();
@@ -2106,7 +2120,7 @@ async function saveAiKeysFromView() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-        const data = await res.json();
+        const data = await safeParseJson(res);
         if (res.ok) {
             alert('✓ AI API Keys saved successfully!');
             await loadSettings();
@@ -2162,8 +2176,8 @@ async function triggerAiGeneration() {
                 num_suggestions: count
             })
         });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.detail || 'Failed to generate content');
+        const json = await safeParseJson(res);
+        if (!res.ok) throw new Error(json.detail || `Failed to generate content (HTTP ${res.status})`);
 
         renderAiResults(json.result);
         loadAiHistory();
