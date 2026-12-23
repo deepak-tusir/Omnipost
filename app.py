@@ -553,10 +553,12 @@ def add_facebook_page_api(request: Request, payload: Dict[str, str] = Body(...))
         raise HTTPException(status_code=400, detail="Page ID is required.")
     try:
         res = accounts_mgr.add_facebook_page_by_id(page_id, user_id=user_id)
+        if isinstance(res, dict) and isinstance(res.get("page"), dict):
+            res["page"] = sanitize_account_for_client(res["page"])
         if isinstance(res, dict) and isinstance(res.get("account"), dict):
             res["account"] = sanitize_account_for_client(res["account"])
-        if isinstance(res, dict) and isinstance(res.get("instagram_account"), dict):
-            res["instagram_account"] = sanitize_account_for_client(res["instagram_account"])
+        if isinstance(res, dict) and isinstance(res.get("instagram"), dict):
+            res["instagram"] = sanitize_account_for_client(res["instagram"])
         return res
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

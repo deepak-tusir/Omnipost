@@ -1,8 +1,9 @@
 import json
 import os
 import re
+import urllib.parse
 from pathlib import Path
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, Tuple
 import requests
 from dotenv import set_key
 
@@ -165,6 +166,85 @@ class AccountsManager:
             print(f"[AccountsManager] Token exchange warning: {e}")
         return short_token
 
+    @staticmethod
+    def _normalize_page_identifier(raw_input: str) -> str:
+        """Extracts a Facebook Page numeric ID or username slug from a raw ID or facebook.com URL."""
+        val = (raw_input or "").strip()
+        if not val:
+            return ""
+        if "facebook.com" in val.lower() or "fb.com" in val.lower():
+            if not val.startswith(("http://", "https://")):
+                val = f"https://{val}"
+            parsed = urllib.parse.urlparse(val)
+            qs = urllib.parse.parse_qs(parsed.query)
+            if qs.get("id"):
+                return qs["id"][0].strip()
+            parts = [p for p in parsed.path.split("/") if p and p.lower() not in ("pages", "p", "pg")]
+            if parts:
+                # URLs like /pages/PageName/1234567890 -> prefer trailing numeric ID if present
+                for seg in reversed(parts):
+                    if seg.isdigit():
+                        return seg
+                return parts[0].strip()
+        return val.strip("/")
+
+    def _fetch_paginated_graph_list(
+        self,
+        url: str,
+        params: Dict[str, Any],
+        timeout: int = 15,
+        max_pages: int = 10
+    ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        """Follows Graph API paging.next links so large or sparse page lists are never truncated."""
+        items: List[Dict[str, Any]] = []
+        next_url: Optional[str] = url
+        next_params: Optional[Dict[str, Any]] = dict(params or {})
+
+        for _ in range(max_pages):
+            if not next_url:
+                break
+            res = requests.get(next_url, params=next_params, timeout=timeout)
+            data = res.json()
+            if "error" in data:
+                err_obj = data["error"]
+                err_msg = err_obj.get("message", str(err_obj)) if isinstance(err_obj, dict) else str(err_obj)
+                if not items:
+                    return items, err_msg
+                break
+            items.extend(data.get("data", []) or [])
+            next_url = (data.get("paging") or {}).get("next")
+            next_params = None  # paging.next already includes cursor & access_token
+        return items, None
+
+    def _discover_business_portfolio_pages(self, token: str, page_fields: str) -> List[Dict[str, Any]]:
+        """Fetches Facebook Pages held inside Business Portfolios (/me/businesses -> owned_pages/client_pages)."""
+        discovered: List[Dict[str, Any]] = []
+        try:
+            biz_items, _ = self._fetch_paginated_graph_list(
+                f"{META_BASE_URL}/me/businesses",
+                {"fields": "id,name", "access_token": token, "limit": 50},
+                timeout=12,
+                max_pages=5
+            )
+            for biz in biz_items:
+                biz_id = biz.get("id")
+                if not biz_id:
+                    continue
+                for edge in ("owned_pages", "client_pages"):
+                    try:
+                        edge_pages, _ = self._fetch_paginated_graph_list(
+                            f"{META_BASE_URL}/{biz_id}/{edge}",
+                            {"fields": page_fields, "access_token": token, "limit": 100},
+                            timeout=12,
+                            max_pages=5
+                        )
+                        discovered.extend(edge_pages)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        return discovered
+
     def sync_meta_accounts(self, user_access_token: Optional[str] = None, user_id: Optional[str] = None) -> Dict[str, Any]:
         """
         Auto-discovers ALL Facebook Pages and ALL connected Instagram Business
@@ -190,28 +270,22 @@ class AccountsManager:
         token = self.exchange_for_long_lived_token(raw_token, persist_to_env=(user_access_token is None))
         db_save_user_meta_token(effective_user_id, token)
 
+        page_fields = "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}"
         url = f"{META_BASE_URL}/me/accounts"
-        params = {
-            "fields": "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
-            "access_token": token,
-            "limit": 100
-        }
-
-        res = requests.get(url, params=params, timeout=30)
-        data = res.json()
+        pages_found, pages_error = self._fetch_paginated_graph_list(
+            url,
+            {"fields": page_fields, "access_token": token, "limit": 100},
+            timeout=30
+        )
 
         # Fallback if a Graph version or permission rejects connected_instagram_account
-        if "error" in data and "connected_instagram_account" in str(data.get("error", "")):
-            params["fields"] = "id,name,access_token,instagram_business_account{id,username}"
-            res = requests.get(url, params=params, timeout=30)
-            data = res.json()
-
-        pages_error = None
-        if "error" in data:
-            pages_error = data["error"].get("message", str(data["error"])) if isinstance(data.get("error"), dict) else str(data.get("error"))
-            pages_found = []
-        else:
-            pages_found = data.get("data", [])
+        if pages_error and "connected_instagram_account" in pages_error:
+            page_fields = "id,name,access_token,instagram_business_account{id,username}"
+            pages_found, pages_error = self._fetch_paginated_graph_list(
+                url,
+                {"fields": page_fields, "access_token": token, "limit": 100},
+                timeout=30
+            )
         synced_fb = 0
         synced_ig = 0
         discovered_fb_ids = set()
@@ -264,54 +338,55 @@ class AccountsManager:
 
         # 1b. Query Business Integration SUAT endpoints (Unified Login / Business Portfolio)
         try:
-            aig_res = requests.get(
+            aig_items, _ = self._fetch_paginated_graph_list(
                 f"{META_BASE_URL}/me/assigned_instagram_accounts",
-                params={
+                {
                     "fields": "id,username,profile_picture_url,followers_count",
                     "access_token": token,
                     "limit": 100
                 },
                 timeout=15
             )
-            if aig_res.ok:
-                aig_data = aig_res.json()
-                for ig_obj in aig_data.get("data", []):
-                    ig_id = str(ig_obj.get("id") or "")
-                    if not ig_id or ig_id in discovered_ig_ids:
-                        continue
-                    ig_uname = ig_obj.get("username") or f"ig_{ig_id}"
-                    db_save_social_account(
-                        user_id=effective_user_id,
-                        platform="instagram",
-                        account_data={
-                            "id": ig_id,
-                            "name": f"@{ig_uname}",
-                            "access_token": token,
-                            "avatar": ig_obj.get("profile_picture_url", ""),
-                            "subscriber_count": int(ig_obj.get("followers_count", 0) or 0),
-                            "is_active": True
-                        }
-                    )
-                    discovered_ig_ids.add(ig_id)
-                    synced_ig += 1
+            for ig_obj in aig_items:
+                ig_id = str(ig_obj.get("id") or "")
+                if not ig_id or ig_id in discovered_ig_ids:
+                    continue
+                ig_uname = ig_obj.get("username") or f"ig_{ig_id}"
+                db_save_social_account(
+                    user_id=effective_user_id,
+                    platform="instagram",
+                    account_data={
+                        "id": ig_id,
+                        "name": f"@{ig_uname}",
+                        "access_token": token,
+                        "avatar": ig_obj.get("profile_picture_url", ""),
+                        "subscriber_count": int(ig_obj.get("followers_count", 0) or 0),
+                        "is_active": True
+                    }
+                )
+                discovered_ig_ids.add(ig_id)
+                synced_ig += 1
         except Exception:
             pass
 
         try:
-            ap_res = requests.get(
+            ap_items, _ = self._fetch_paginated_graph_list(
                 f"{META_BASE_URL}/me/assigned_pages",
-                params={
-                    "fields": "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
+                {
+                    "fields": page_fields,
                     "access_token": token,
                     "limit": 100
                 },
                 timeout=15
             )
-            if ap_res.ok:
-                for ap_obj in ap_res.json().get("data", []):
-                    _save_page_and_linked_ig(ap_obj, fallback_token=token)
+            for ap_obj in ap_items:
+                _save_page_and_linked_ig(ap_obj, fallback_token=token)
         except Exception:
             pass
+
+        # 1c. Discover pages owned/managed inside Business Portfolios (/me/businesses)
+        for biz_page in self._discover_business_portfolio_pages(token, page_fields):
+            _save_page_and_linked_ig(biz_page)
 
         # 2. Inspect granted permissions & granular_scopes (discovers Business Portfolio Pages & IG IDs)
         granted_perms = set()
@@ -429,27 +504,75 @@ class AccountsManager:
             )
 
         token = self.exchange_for_long_lived_token(raw_token, persist_to_env=False)
-        clean_id = page_id.strip()
+        clean_id = self._normalize_page_identifier(page_id)
+        if not clean_id:
+            raise ValueError("Please enter a valid Facebook Page ID or Facebook Page URL.")
+
+        page_fields = "id,name,access_token,tasks,instagram_business_account{id,username},connected_instagram_account{id,username}"
         url = f"{META_BASE_URL}/{clean_id}"
-        params = {
-            "fields": "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
-            "access_token": token
-        }
+        params = {"fields": page_fields, "access_token": token}
         res = requests.get(url, params=params, timeout=15)
         data = res.json()
 
         if "error" in data and "connected_instagram_account" in str(data.get("error", "")):
-            params["fields"] = "id,name,access_token,instagram_business_account{id,username}"
+            page_fields = "id,name,access_token,tasks,instagram_business_account{id,username}"
+            params["fields"] = page_fields
             res = requests.get(url, params=params, timeout=15)
             data = res.json()
 
+        # Fallback: search paginated /me/accounts, /me/assigned_pages, and Business Portfolios
+        resolved_id = str(data.get("id") or clean_id)
+        if "error" in data or not data.get("access_token"):
+            candidate_lists = []
+            try:
+                me_pages, _ = self._fetch_paginated_graph_list(
+                    f"{META_BASE_URL}/me/accounts",
+                    {"fields": page_fields, "access_token": token, "limit": 100},
+                    timeout=15
+                )
+                candidate_lists.extend(me_pages)
+            except Exception:
+                pass
+            try:
+                assigned_pages, _ = self._fetch_paginated_graph_list(
+                    f"{META_BASE_URL}/me/assigned_pages",
+                    {"fields": page_fields, "access_token": token, "limit": 100},
+                    timeout=15
+                )
+                for ap in assigned_pages:
+                    if not ap.get("access_token"):
+                        ap["access_token"] = token
+                candidate_lists.extend(assigned_pages)
+            except Exception:
+                pass
+            candidate_lists.extend(self._discover_business_portfolio_pages(token, page_fields))
+
+            for cand in candidate_lists:
+                cid = str(cand.get("id") or "")
+                cname = str(cand.get("name") or "").strip().lower()
+                if (cid and cid in (clean_id, resolved_id)) or (cname and cname == clean_id.lower()):
+                    if cand.get("access_token"):
+                        data = cand
+                        break
+
         if "error" in data:
-            raise RuntimeError(f"Meta Page Error: {data['error'].get('message', data['error'])}")
+            err_msg = data["error"].get("message", data["error"]) if isinstance(data.get("error"), dict) else str(data.get("error"))
+            raise RuntimeError(
+                f"Meta Page Error: {err_msg}. "
+                "Check that you pasted the Page ID (from Facebook Page -> About -> Page Transparency) "
+                "AND ticked this Page inside Meta Login -> Edit settings."
+            )
 
         page_name = data.get("name", f"Page {clean_id}")
         page_token = data.get("access_token")
         if not page_token:
-            raise RuntimeError(f"Could not retrieve Page Access Token for '{page_name}'. Ensure your user profile has 'Manage Page' or 'Full control' access.")
+            tasks = data.get("tasks") or []
+            task_note = f" Current tasks: {', '.join(tasks)}." if tasks else ""
+            raise RuntimeError(
+                f"Meta did not grant a Page Access Token for '{page_name}' (ID: {data.get('id', clean_id)}).{task_note} "
+                "Fix: 1) On Facebook Page -> Settings -> Page Access, confirm your profile has 'Facebook access with full control' (not just Task Access), "
+                "and 2) Click 'Connect Facebook Page' above -> 'Edit previous settings' -> make sure '{page_name}' is ticked."
+            )
 
         page_data = {
             "id": str(data.get("id")),

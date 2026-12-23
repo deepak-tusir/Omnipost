@@ -305,6 +305,7 @@ class OAuthManager:
             "redirect_uri": redirect_uri,
             "response_type": "code",
             "scope": ",".join(scopes),
+            "auth_type": "rerequest",
             "state": state
         }
         return f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urllib.parse.urlencode(params)}"
