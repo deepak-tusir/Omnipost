@@ -508,14 +508,14 @@ class AccountsManager:
         if not clean_id:
             raise ValueError("Please enter a valid Facebook Page ID or Facebook Page URL.")
 
-        page_fields = "id,name,access_token,tasks,instagram_business_account{id,username},connected_instagram_account{id,username}"
+        page_fields = "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}"
         url = f"{META_BASE_URL}/{clean_id}"
         params = {"fields": page_fields, "access_token": token}
         res = requests.get(url, params=params, timeout=15)
         data = res.json()
 
         if "error" in data and "connected_instagram_account" in str(data.get("error", "")):
-            page_fields = "id,name,access_token,tasks,instagram_business_account{id,username}"
+            page_fields = "id,name,access_token,instagram_business_account{id,username}"
             params["fields"] = page_fields
             res = requests.get(url, params=params, timeout=15)
             data = res.json()
@@ -571,7 +571,7 @@ class AccountsManager:
             raise RuntimeError(
                 f"Meta did not grant a Page Access Token for '{page_name}' (ID: {data.get('id', clean_id)}).{task_note} "
                 "Fix: 1) On Facebook Page -> Settings -> Page Access, confirm your profile has 'Facebook access with full control' (not just Task Access), "
-                "and 2) Click 'Connect Facebook Page' above -> 'Edit previous settings' -> make sure '{page_name}' is ticked."
+                f"and 2) Click 'Connect Facebook Page' above -> 'Edit previous settings' -> make sure '{page_name}' is ticked."
             )
 
         page_data = {
