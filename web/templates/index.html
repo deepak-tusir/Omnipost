@@ -1645,6 +1645,24 @@
                         </button>
                     </div>
 
+                    <div id="queueBulkActionBar" class="hidden flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-light-surface border border-light-outline-variant">
+                        <label class="inline-flex items-center space-x-2 text-xs font-medium text-light-on-surface cursor-pointer">
+                            <input type="checkbox" id="queueSelectAllCheckbox" onchange="toggleSelectAllPosts('queue', this.checked)" class="rounded border-light-outline-variant text-light-primary focus:ring-light-primary bg-light-surface">
+                            <span>Select All</span>
+                            <span id="queueSelectedCountBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary border border-light-outline-variant">0 selected</span>
+                        </label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="queueBulkRescheduleBtn" onclick="openBulkRescheduleModal('queue')" disabled class="py-1.5 px-3 rounded-lg bg-light-primary hover:bg-light-primary-container disabled:opacity-40 disabled:cursor-not-allowed text-light-on-primary text-xs font-semibold transition inline-flex items-center space-x-1.5 cursor-pointer">
+                                <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+                                <span>Bulk Reschedule</span>
+                            </button>
+                            <button type="button" id="queueBulkDeleteBtn" onclick="bulkDeleteSelectedPosts('queue')" disabled class="py-1.5 px-3 rounded-lg bg-red-600/15 hover:bg-red-600/25 disabled:opacity-40 disabled:cursor-not-allowed border border-red-500/30 text-red-700 text-xs font-semibold transition inline-flex items-center space-x-1.5 cursor-pointer">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span>Delete Selected</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div id="fullQueueListContainer" class="space-y-3">
                         <div class="text-xs text-light-outline font-mono py-8 text-center">Loading queue...</div>
                     </div>
@@ -1669,6 +1687,25 @@
 
                         <div class="w-full sm:w-64">
                             <input type="text" id="histSearchInput" oninput="searchHistory(this.value)" placeholder="Search title or tags..." class="w-full bg-light-surface border border-light-outline-variant rounded-xl px-3 py-1.5 text-xs text-light-on-surface placeholder:text-light-outline focus:outline-none focus:border-light-primary">
+                        </div>
+                    </div>
+
+                    <!-- Bulk Edit Bar -->
+                    <div id="historyBulkActionBar" class="hidden flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-light-surface border border-light-outline-variant">
+                        <label class="inline-flex items-center space-x-2 text-xs font-medium text-light-on-surface cursor-pointer">
+                            <input type="checkbox" id="historySelectAllCheckbox" onchange="toggleSelectAllPosts('history', this.checked)" class="rounded border-light-outline-variant text-light-primary focus:ring-light-primary bg-light-surface">
+                            <span>Select All Visible</span>
+                            <span id="historySelectedCountBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-primary border border-light-outline-variant">0 selected</span>
+                        </label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="historyBulkRescheduleBtn" onclick="openBulkRescheduleModal('history')" disabled class="py-1.5 px-3 rounded-lg bg-light-primary hover:bg-light-primary-container disabled:opacity-40 disabled:cursor-not-allowed text-light-on-primary text-xs font-semibold transition inline-flex items-center space-x-1.5 cursor-pointer">
+                                <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+                                <span>Bulk Reschedule</span>
+                            </button>
+                            <button type="button" id="historyBulkDeleteBtn" onclick="bulkDeleteSelectedPosts('history')" disabled class="py-1.5 px-3 rounded-lg bg-red-600/15 hover:bg-red-600/25 disabled:opacity-40 disabled:cursor-not-allowed border border-red-500/30 text-red-700 text-xs font-semibold transition inline-flex items-center space-x-1.5 cursor-pointer">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span>Delete Selected</span>
+                            </button>
                         </div>
                     </div>
 
@@ -2059,6 +2096,48 @@
     </div>
 
     <!-- ========================================================================= -->
+    <!-- MODAL: BULK RESCHEDULE SELECTED POSTS MODAL -->
+    <!-- ========================================================================= -->
+    <div id="bulkRescheduleModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-light-outline-variant pb-3">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="calendar-clock" class="w-5 h-5 text-light-primary"></i>
+                    <h3 class="text-base font-semibold text-light-on-surface">Bulk Reschedule (<span id="bulkRescheduleCountLabel">0</span> Posts)</h3>
+                </div>
+                <button type="button" onclick="closeBulkRescheduleModal()" class="text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <input type="hidden" id="bulkRescheduleSource" value="queue">
+                <div>
+                    <label class="block text-xs font-medium text-light-on-surface-variant mb-1">Scheduling Pattern</label>
+                    <select id="bulkRescheduleMode" onchange="toggleBulkRescheduleInterval()" class="w-full bg-light-surface border border-light-outline-variant rounded-lg px-3 py-2 text-light-on-surface text-xs focus:outline-none focus:border-light-primary">
+                        <option value="interval">Space posts by interval (Every N hours)</option>
+                        <option value="same">Same date & time for all selected</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-light-on-surface-variant mb-1">Start Date & Time</label>
+                    <input type="datetime-local" id="bulkRescheduleStartInput" class="w-full bg-light-surface border border-light-outline-variant rounded-lg px-3 py-2 text-light-on-surface text-sm focus:outline-none focus:border-light-primary">
+                </div>
+                <div id="bulkRescheduleIntervalRow">
+                    <label class="block text-xs font-medium text-light-on-surface-variant mb-1">Interval Between Posts (Hours)</label>
+                    <input type="number" id="bulkRescheduleIntervalInput" value="1" min="0.25" max="72" step="0.25" class="w-full bg-light-surface border border-light-outline-variant rounded-lg px-3 py-2 text-light-on-surface text-sm font-mono focus:outline-none focus:border-light-primary">
+                    <span class="text-[10px] text-light-outline mt-1 block">Example: 0.5 = 30 mins, 1 = 1 hour, 2 = 2 hours apart</span>
+                </div>
+
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeBulkRescheduleModal()" class="py-2 px-3 rounded-lg bg-light-surface-variant text-light-on-surface-variant hover:text-light-on-surface text-xs cursor-pointer">Cancel</button>
+                    <button type="button" id="bulkRescheduleConfirmBtn" onclick="confirmBulkReschedule()" class="py-2 px-4 rounded-lg bg-light-primary hover:bg-light-primary-container text-light-on-primary font-semibold text-xs cursor-pointer">Apply to Selected</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
     <!-- MODAL: NEW TEMPLATE MODAL -->
     <!-- ========================================================================= -->
     <div id="newTemplateModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2226,7 +2305,7 @@
     </div>
 
     <!-- Application Script -->
-    <script src="/static/js/app.js?v=12.0"></script>
+    <script src="/static/js/app.js?v=13.0"></script>
     <script>
         lucide.createIcons();
     </script>

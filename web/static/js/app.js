@@ -1504,6 +1504,7 @@ async function saveQueueSettings() {
 
 async function loadQueueItems() {
     const container = document.getElementById('fullQueueListContainer');
+    const bulkBar = document.getElementById('queueBulkActionBar');
     if (!container) return;
 
     try {
@@ -1511,10 +1512,15 @@ async function loadQueueItems() {
         const posts = await res.json();
 
         if (!posts || posts.length === 0) {
+            if (bulkBar) bulkBar.classList.add('hidden');
             container.innerHTML = `<div class="text-xs text-light-outline font-mono py-8 text-center">No pending scheduled posts. Schedule one from Create Post!</div>`;
             return;
         }
 
+        if (bulkBar) {
+            bulkBar.classList.remove('hidden');
+            bulkBar.classList.add('flex');
+        }
         window._queuePostsById = {};
         container.innerHTML = posts.map(p => {
             window._queuePostsById[p.id] = p;
@@ -1523,11 +1529,14 @@ async function loadQueueItems() {
 
             return `
                 <div class="p-4 rounded-xl bg-light-surface border border-light-outline-variant flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div class="space-y-1">
-                        <div class="text-sm font-semibold text-light-on-surface">${escapeHtml(p.title)}</div>
-                        <div class="text-xs text-light-on-surface-variant font-mono">Scheduled: <span class="text-light-primary">${escapeHtml(dateFormatted)}</span> • Targets: ${escapeHtml(targetsStr)}</div>
+                    <div class="flex items-start space-x-3 min-w-0">
+                        <input type="checkbox" class="queue-post-checkbox mt-1 rounded border-light-outline-variant text-light-primary focus:ring-light-primary bg-light-surface cursor-pointer shrink-0" data-post-id="${escapeHtml(p.id)}" onchange="updateBulkSelectionUI('queue')">
+                        <div class="space-y-1 min-w-0">
+                            <div class="text-sm font-semibold text-light-on-surface break-words">${escapeHtml(p.title)}</div>
+                            <div class="text-xs text-light-on-surface-variant font-mono">Scheduled: <span class="text-light-primary">${escapeHtml(dateFormatted)}</span> • Targets: ${escapeHtml(targetsStr)}</div>
+                        </div>
                     </div>
-                    <div class="flex items-center space-x-2">
+                    <div class="flex items-center space-x-2 shrink-0">
                         <button type="button" onclick="openRescheduleModalById('${escapeHtml(p.id)}')" class="py-1.5 px-3 rounded-lg bg-light-surface-variant hover:bg-light-surface-container text-light-on-surface-variant text-xs font-mono transition cursor-pointer">
                             Reschedule
                         </button>
@@ -1539,9 +1548,151 @@ async function loadQueueItems() {
             `;
         }).join('');
 
+        updateBulkSelectionUI('queue');
         if (window.lucide) lucide.createIcons();
     } catch (e) {
         console.error('Failed to load queue items:', e);
+    }
+}
+
+function getSelectedPostIds(source) {
+    const cls = source === 'history' ? '.history-post-checkbox' : '.queue-post-checkbox';
+    return Array.from(document.querySelectorAll(`${cls}:checked`))
+        .map(cb => cb.getAttribute('data-post-id'))
+        .filter(Boolean);
+}
+
+function updateBulkSelectionUI(source) {
+    const prefix = source === 'history' ? 'history' : 'queue';
+    const cls = source === 'history' ? '.history-post-checkbox' : '.queue-post-checkbox';
+    const allBoxes = Array.from(document.querySelectorAll(cls));
+    const checkedCount = allBoxes.filter(cb => cb.checked).length;
+
+    const selectAll = document.getElementById(`${prefix}SelectAllCheckbox`);
+    if (selectAll) {
+        selectAll.checked = allBoxes.length > 0 && checkedCount === allBoxes.length;
+        selectAll.indeterminate = checkedCount > 0 && checkedCount < allBoxes.length;
+    }
+    const badge = document.getElementById(`${prefix}SelectedCountBadge`);
+    if (badge) badge.textContent = `${checkedCount} selected`;
+
+    const resBtn = document.getElementById(`${prefix}BulkRescheduleBtn`);
+    const delBtn = document.getElementById(`${prefix}BulkDeleteBtn`);
+    if (resBtn) resBtn.disabled = checkedCount === 0;
+    if (delBtn) delBtn.disabled = checkedCount === 0;
+}
+
+function toggleSelectAllPosts(source, isChecked) {
+    const cls = source === 'history' ? '.history-post-checkbox' : '.queue-post-checkbox';
+    document.querySelectorAll(cls).forEach(cb => {
+        cb.checked = !!isChecked;
+    });
+    updateBulkSelectionUI(source);
+}
+
+function toggleBulkRescheduleInterval() {
+    const mode = document.getElementById('bulkRescheduleMode')?.value || 'interval';
+    const row = document.getElementById('bulkRescheduleIntervalRow');
+    if (row) row.classList.toggle('hidden', mode !== 'interval');
+}
+
+function openBulkRescheduleModal(source) {
+    const ids = getSelectedPostIds(source);
+    if (ids.length === 0) {
+        alert('Please select at least one post first.');
+        return;
+    }
+    const modal = document.getElementById('bulkRescheduleModal');
+    if (!modal) return;
+
+    const srcInput = document.getElementById('bulkRescheduleSource');
+    const countLabel = document.getElementById('bulkRescheduleCountLabel');
+    const startInput = document.getElementById('bulkRescheduleStartInput');
+    if (srcInput) srcInput.value = source;
+    if (countLabel) countLabel.textContent = String(ids.length);
+    if (startInput) {
+        const d = new Date(Date.now() + 20 * 60000);
+        const pad = n => String(n).padStart(2, '0');
+        startInput.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    toggleBulkRescheduleInterval();
+    modal.classList.remove('hidden');
+}
+
+function closeBulkRescheduleModal() {
+    const modal = document.getElementById('bulkRescheduleModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function confirmBulkReschedule() {
+    const source = document.getElementById('bulkRescheduleSource')?.value || 'queue';
+    const ids = getSelectedPostIds(source);
+    const mode = document.getElementById('bulkRescheduleMode')?.value || 'interval';
+    const rawStart = document.getElementById('bulkRescheduleStartInput')?.value;
+    const intervalHours = parseFloat(document.getElementById('bulkRescheduleIntervalInput')?.value || '1');
+    const btn = document.getElementById('bulkRescheduleConfirmBtn');
+
+    if (ids.length === 0 || !rawStart) {
+        alert('Please select posts and a valid start date/time.');
+        return;
+    }
+    const startDt = new Date(rawStart);
+    if (isNaN(startDt.getTime())) {
+        alert('Invalid date/time selected.');
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('/api/posts/bulk-reschedule', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                post_ids: ids,
+                mode,
+                start_time: startDt.toISOString(),
+                interval_hours: isNaN(intervalHours) ? 1.0 : intervalHours
+            })
+        });
+        const data = await safeParseJson(res);
+        if (!res.ok) {
+            throw new Error(data.detail || `Failed (HTTP ${res.status})`);
+        }
+        closeBulkRescheduleModal();
+        await Promise.all([loadQueueItems(), loadHistoryPosts(), loadDashboardStats()]);
+        if (typeof renderCalendar === 'function' && currentView === 'calendar') renderCalendar();
+        alert(`✓ Rescheduled ${data.rescheduled_count} post(s) successfully!`);
+    } catch (e) {
+        alert(`Bulk Reschedule Failed: ${e.message}`);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function bulkDeleteSelectedPosts(source) {
+    const ids = getSelectedPostIds(source);
+    if (ids.length === 0) {
+        alert('Please select at least one post to delete.');
+        return;
+    }
+    if (!confirm(`Delete ${ids.length} selected post(s)? Any active schedules for these posts will also be cancelled.`)) {
+        return;
+    }
+    try {
+        const res = await fetch('/api/posts/bulk-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ post_ids: ids })
+        });
+        const data = await safeParseJson(res);
+        if (!res.ok) {
+            throw new Error(data.detail || `Failed (HTTP ${res.status})`);
+        }
+        await Promise.all([loadQueueItems(), loadHistoryPosts(), loadDashboardStats()]);
+        if (typeof renderCalendar === 'function' && currentView === 'calendar') renderCalendar();
+        alert(`✓ Deleted ${data.deleted_count} post(s) successfully!`);
+    } catch (e) {
+        alert(`Bulk Delete Failed: ${e.message}`);
     }
 }
 
@@ -1668,11 +1819,17 @@ function renderFilteredHistory(search = '') {
         );
     }
 
+    const bulkBar = document.getElementById('historyBulkActionBar');
     if (filtered.length === 0) {
+        if (bulkBar) bulkBar.classList.add('hidden');
         container.innerHTML = `<div class="text-xs text-light-outline font-mono py-8 text-center">No posts found matching filter.</div>`;
         return;
     }
 
+    if (bulkBar) {
+        bulkBar.classList.remove('hidden');
+        bulkBar.classList.add('flex');
+    }
     container.innerHTML = filtered.map(p => {
         const st = (p.status || '').toUpperCase();
         let badgeColor = 'bg-blue-600/20 text-light-primary border-blue-500/30';
@@ -1690,6 +1847,7 @@ function renderFilteredHistory(search = '') {
         return `
             <div class="p-4 rounded-xl bg-light-surface border border-light-outline-variant flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div class="flex items-start space-x-3 min-w-0 w-full">
+                    <input type="checkbox" class="history-post-checkbox mt-2.5 rounded border-light-outline-variant text-light-primary focus:ring-light-primary bg-light-surface cursor-pointer shrink-0" data-post-id="${escapeHtml(p.id)}" onchange="updateBulkSelectionUI('history')">
                     <div class="w-10 h-10 rounded-lg bg-light-surface-container-low border border-light-outline-variant flex items-center justify-center shrink-0 text-light-primary">
                         <i data-lucide="video" class="w-5 h-5"></i>
                     </div>
@@ -1727,6 +1885,7 @@ function renderFilteredHistory(search = '') {
         `;
     }).join('');
 
+    updateBulkSelectionUI('history');
     if (window.lucide) lucide.createIcons();
 }
 

@@ -38,6 +38,7 @@ from backend.scheduler import (
     list_scheduled_jobs,
     cancel_scheduled_job,
     reschedule_job,
+    parse_iso_datetime,
     restore_scheduled_jobs_on_startup,
     trigger_due_sweep_if_needed
 )
@@ -979,6 +980,106 @@ async def api_delete_post(request: Request, post_id: str):
     if not deleted:
         raise HTTPException(status_code=404, detail="Post not found")
     return {"success": True, "message": "Post deleted"}
+
+
+@app.post("/api/posts/bulk-delete")
+def api_bulk_delete_posts(request: Request, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
+    raw_ids = payload.get("post_ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise HTTPException(status_code=400, detail="post_ids must be a non-empty list.")
+
+    seen = set()
+    post_ids = []
+    for pid in raw_ids:
+        s_id = str(pid or "").strip()
+        if s_id and s_id not in seen:
+            seen.add(s_id)
+            post_ids.append(s_id)
+        if len(post_ids) >= 200:
+            break
+
+    if not post_ids:
+        raise HTTPException(status_code=400, detail="No valid post IDs provided.")
+
+    deleted_count = 0
+    skipped_ids = []
+    for pid in post_ids:
+        post = get_post(pid, user_id=user_id)
+        if not post:
+            skipped_ids.append(pid)
+            continue
+        cancel_scheduled_job(pid, user_id=user_id)
+        if delete_post(pid, user_id=user_id):
+            deleted_count += 1
+        else:
+            skipped_ids.append(pid)
+
+    return {"success": True, "deleted_count": deleted_count, "skipped_ids": skipped_ids}
+
+
+@app.post("/api/posts/bulk-reschedule")
+def api_bulk_reschedule_posts(request: Request, payload: Dict[str, Any] = Body(...)):
+    user_id = _get_user_id(request)
+    raw_ids = payload.get("post_ids")
+    start_time = str(payload.get("start_time") or "").strip()
+    mode = str(payload.get("mode") or "interval").strip().lower()
+    if mode not in ("interval", "same"):
+        mode = "interval"
+
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise HTTPException(status_code=400, detail="post_ids must be a non-empty list.")
+    if not start_time:
+        raise HTTPException(status_code=400, detail="start_time is required.")
+
+    try:
+        start_dt = parse_iso_datetime(start_time)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid start_time format.")
+    if start_dt.timestamp() <= datetime.now(timezone.utc).timestamp():
+        raise HTTPException(status_code=400, detail="New scheduled start_time must be in the future.")
+
+    try:
+        interval_hours = max(0.25, min(72.0, float(payload.get("interval_hours") or 1.0)))
+    except Exception:
+        interval_hours = 1.0
+
+    seen = set()
+    post_ids = []
+    for pid in raw_ids:
+        s_id = str(pid or "").strip()
+        if s_id and s_id not in seen:
+            seen.add(s_id)
+            post_ids.append(s_id)
+        if len(post_ids) >= 200:
+            break
+
+    if not post_ids:
+        raise HTTPException(status_code=400, detail="No valid post IDs provided.")
+
+    rescheduled_count = 0
+    skipped_ids = []
+    for pid in post_ids:
+        post = get_post(pid, user_id=user_id)
+        if not post or not (post.get("video_path") or post.get("relative_video_url")):
+            skipped_ids.append(pid)
+            continue
+
+        offset_hours = (rescheduled_count * interval_hours) if mode == "interval" else 0.0
+        target_iso = (start_dt + timedelta(hours=offset_hours)).isoformat()
+        ok = reschedule_job(pid, target_iso, user_id=user_id)
+        if not ok:
+            reschedule_post(pid, target_iso, user_id=user_id)
+        rescheduled_count += 1
+
+    if rescheduled_count == 0:
+        raise HTTPException(status_code=400, detail="No eligible posts with video media were found to reschedule.")
+
+    return {
+        "success": True,
+        "rescheduled_count": rescheduled_count,
+        "skipped_ids": skipped_ids
+    }
 
 
 @app.post("/api/posts/{post_id}/retry")
